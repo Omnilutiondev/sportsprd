@@ -11,13 +11,18 @@ from ..config import settings
 
 log = logging.getLogger("sportsprd.subq")
 
-SYSTEM_PROMPT = (
-    "You are a risk gate for a site that publishes statistical sports estimates. "
-    "It shows probabilities, calibration and track record only: no odds, no picks, no betting advice. "
-    "Given one estimate's context, decide whether it should publish, be held for review, or abstain. "
-    "Abstain only for data-quality or internal-consistency concerns, never for sporting opinion. "
-    'Respond with JSON only: {"decision": "publish|review|abstain", "risk": "low|medium|high", "reason": "short text"}'
-)
+QUESTION = "publish"
+GATE = {
+    "type": "noul",
+    "instructions": (
+        "Should this statistical sports estimate be published to the public board right now? "
+        "Judge only data quality and internal consistency, not sporting opinion."
+    ),
+    "criteria": {
+        "true": "The inputs are fresh, the probability is inside the model's calibrated range, and nothing looks inconsistent or stale.",
+        "false": "The inputs are stale, inconsistent, out of range, or otherwise unreliable for publication.",
+    },
+}
 
 
 def configured() -> bool:
@@ -28,41 +33,43 @@ def _post(url: str, headers: dict, payload: dict, timeout: int = 20):
     return requests.post(url, headers=headers, json=payload, timeout=timeout)
 
 
+def _decision(noul: float) -> tuple[str, str]:
+    if noul >= settings.subq_publish_threshold:
+        return "publish", "low"
+    if noul >= settings.subq_abstain_threshold:
+        return "review", "medium"
+    return "abstain", "high"
+
+
 def review(conn, prediction_id: str, context: dict) -> dict | None:
     """Optional publish gate. Never on the critical path: failure falls back to publish."""
     if settings.subq_mode == "off" or not configured():
         return None
 
     existing = conn.execute(
-        "SELECT decision FROM subq_decisions WHERE prediction_id = ?", (prediction_id,)
+        "SELECT decision, risk, reason FROM subq_decisions WHERE prediction_id = ?", (prediction_id,)
     ).fetchone()
     if existing:
-        return {"decision": existing["decision"], "cached": True}
+        return {"decision": existing["decision"], "risk": existing["risk"], "cached": True}
 
     started = time.perf_counter()
     decision, risk, reason, fallback = "publish", "unknown", "", None
     try:
         resp = _post(
-            f"{settings.subq_api_base.rstrip('/')}/chat/completions",
+            f"{settings.subq_api_base.rstrip('/')}/systemone",
             {"Authorization": f"Bearer {settings.subq_api_key}", "Content-Type": "application/json"},
-            {
-                "model": settings.subq_model,
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": json.dumps(context)},
-                ],
-            },
+            {"model": settings.subq_model, "state": context, "questions": {QUESTION: GATE}},
         )
+        if resp.status_code == 402:
+            raise RuntimeError("subq: insufficient credits")
+        if resp.status_code == 401:
+            raise RuntimeError("subq: invalid key")
         resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
-        decision = str(parsed.get("decision", "publish")).lower()
-        if decision not in ("publish", "review", "abstain"):
-            decision = "publish"
-        risk = str(parsed.get("risk", "unknown")).lower()
-        reason = str(parsed.get("reason", ""))[:300]
+        data = resp.json()
+        answers = data.get("answers") or data
+        noul = float(answers[QUESTION]["noul"])
+        decision, risk = _decision(noul)
+        reason = f"noul={noul:.3f}"
     except Exception as exc:  # noqa: BLE001
         fallback = str(exc)[:200]
         log.warning("subq_unavailable", extra={"status": "error", "detail": fallback})

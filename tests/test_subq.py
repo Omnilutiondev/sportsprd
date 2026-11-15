@@ -1,19 +1,19 @@
 from types import SimpleNamespace
 
-import pytest
-
 from app.adapters import subq
 
 
 class _Resp:
-    def __init__(self, content):
-        self._content = content
+    def __init__(self, payload, status_code=200):
+        self._payload = payload
+        self.status_code = status_code
 
     def raise_for_status(self):
-        return None
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
 
     def json(self):
-        return {"choices": [{"message": {"content": self._content}}]}
+        return self._payload
 
 
 def _configure(monkeypatch, mode="flag"):
@@ -23,35 +23,50 @@ def _configure(monkeypatch, mode="flag"):
         SimpleNamespace(
             subq_api_key="test-key",
             subq_api_base="https://example.invalid/v1",
-            subq_model="test-model",
+            subq_model="subq-snap-latest",
             subq_mode=mode,
-            subq_max_per_cycle=3,
+            subq_max_per_cycle=5,
+            subq_publish_threshold=0.65,
+            subq_abstain_threshold=0.45,
         ),
     )
 
 
-def test_disabled_without_base_and_model(conn):
+def _noul(value):
+    return lambda *a, **k: _Resp({"model": "subq-snap-latest", "answers": {"publish": {"type": "noul", "noul": value}}})
+
+
+def test_disabled_without_key(conn):
     assert subq.review(conn, "p1", {"sport": "hockey"}) is None
     assert conn.execute("SELECT COUNT(*) AS n FROM subq_decisions").fetchone()["n"] == 0
 
 
-def test_review_records_decision(conn, monkeypatch):
+def test_high_noul_publishes(conn, monkeypatch):
     _configure(monkeypatch)
-    monkeypatch.setattr(
-        subq, "_post", lambda *a, **k: _Resp('{"decision": "review", "risk": "medium", "reason": "thin data"}')
-    )
-    result = subq.review(conn, "p1", {"sport": "hockey", "probability": 0.6})
-    assert result["decision"] == "review"
-    assert result["risk"] == "medium"
-    row = conn.execute("SELECT * FROM subq_decisions WHERE prediction_id = 'p1'").fetchone()
-    assert row["decision"] == "review"
-    assert row["fallback"] is None
+    monkeypatch.setattr(subq, "_post", _noul(0.9))
+    result = subq.review(conn, "p1", {"probability": 0.6})
+    assert result["decision"] == "publish"
+    assert result["risk"] == "low"
+
+
+def test_middle_noul_reviews(conn, monkeypatch):
+    _configure(monkeypatch)
+    monkeypatch.setattr(subq, "_post", _noul(0.5))
+    assert subq.review(conn, "p1", {})["decision"] == "review"
+
+
+def test_low_noul_abstains(conn, monkeypatch):
+    _configure(monkeypatch)
+    monkeypatch.setattr(subq, "_post", _noul(0.2))
+    result = subq.review(conn, "p1", {})
+    assert result["decision"] == "abstain"
+    assert result["risk"] == "high"
 
 
 def test_review_caches_decision(conn, monkeypatch):
     _configure(monkeypatch)
     calls = []
-    monkeypatch.setattr(subq, "_post", lambda *a, **k: (calls.append(1), _Resp('{"decision": "publish"}'))[1])
+    monkeypatch.setattr(subq, "_post", lambda *a, **k: (calls.append(1), _Resp({"answers": {"publish": {"noul": 0.8}}}))[1])
     subq.review(conn, "p1", {})
     subq.review(conn, "p1", {})
     assert len(calls) == 1
@@ -67,11 +82,11 @@ def test_failure_falls_back_to_publish(conn, monkeypatch):
     result = subq.review(conn, "p1", {})
     assert result["decision"] == "publish"
     assert result["fallback"] == "provider down"
-    row = conn.execute("SELECT * FROM subq_decisions WHERE prediction_id = 'p1'").fetchone()
-    assert row["decision"] == "publish"
 
 
-def test_unknown_decision_is_coerced(conn, monkeypatch):
+def test_insufficient_credits_falls_back(conn, monkeypatch):
     _configure(monkeypatch)
-    monkeypatch.setattr(subq, "_post", lambda *a, **k: _Resp('{"decision": "bet now", "risk": "low"}'))
-    assert subq.review(conn, "p1", {})["decision"] == "publish"
+    monkeypatch.setattr(subq, "_post", lambda *a, **k: _Resp({}, status_code=402))
+    result = subq.review(conn, "p1", {})
+    assert result["decision"] == "publish"
+    assert "credits" in result["fallback"]

@@ -206,6 +206,19 @@ def data_quality():
 def ops():
     conn = _conn()
     try:
+        subq_counts = {
+            r["decision"]: r["n"]
+            for r in conn.execute(
+                "SELECT decision, COUNT(*) AS n FROM subq_decisions GROUP BY decision"
+            ).fetchall()
+        }
+        subq_recent = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT decision, risk, reason, latency_ms, fallback, created_at FROM subq_decisions "
+                "ORDER BY id DESC LIMIT 5"
+            ).fetchall()
+        ]
         return {
             "facts": game.facts(conn),
             "clocks": game.open_clocks(conn),
@@ -213,6 +226,7 @@ def ops():
             "vetting": game.vetting_queue(conn),
             "runs": journal.recent_runs(conn, 8),
             "reputation": game.model_reputation(conn),
+            "subq": {"counts": subq_counts, "recent": subq_recent},
         }
     finally:
         conn.close()

@@ -76,6 +76,7 @@ sudo bash scripts/restore.sh /var/backups/sportsprd/sportsprd-YYYYMMDDTHHMMSSZ.t
 
 - Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
 - Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from the odds provider's event list.
+- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.65 publish / 0.45 abstain, flag-only by default, max 5 reviews per cycle, cached per prediction, falls back to publish on any error.
 - Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
 - Evidence: ESPN public NHL news API plus Tavily search (Firecrawl fallback), allowlisted, headlines and snippets only, sanitized.
 
