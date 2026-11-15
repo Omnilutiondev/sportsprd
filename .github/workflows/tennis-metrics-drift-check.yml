@@ -10,6 +10,9 @@ on:
       - '.github/workflows/tennis-metrics-drift-check.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   drift-check:
     runs-on: ubuntu-latest
