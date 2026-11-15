@@ -47,7 +47,7 @@ The sports app is standalone. Reuse **patterns and contracts**, not the Papercli
 | Mastra | **Skip** | Not needed |
 | Upstash service | **Skip** | Local SQLite patterns instead |
 | SubQ | **Add** | Optional publish/abstain/risk decision gate |
-| Tavily / Firecrawl / DuckDuckGo | **Add** | Evidence and vetting layer |
+| Tavily / Firecrawl / official RSS | **Add** | Evidence and vetting layer; DuckDuckGo manual only |
 
 ## 3. Architecture
 
@@ -128,7 +128,7 @@ Rules:
 |---|---|
 | `SportsDataProvider` | NHL, tennis, volleyball, esports fixtures/results |
 | `OddsProvider` | The Odds API, OddsPapi, MoviOdds, ESPN/PuckAPI, OddiWire/PandaScore |
-| `SearchProvider` | Tavily primary, Firecrawl optional, DuckDuckGo fallback |
+| `SearchProvider` | Tavily primary, Firecrawl optional, official RSS fallback; DuckDuckGo manual only |
 | `LLMProvider` | Optional prompt parsing and explanation generation |
 | `SubQDecisionProvider` | Publish/abstain, risk, conflict decisions |
 | `QueueStore` | SQLite WAL jobs, leases, retries, dead letter |
@@ -448,7 +448,7 @@ Deliverables:
 
 - Tavily adapter
 - Firecrawl adapter
-- DuckDuckGo fallback
+- official RSS/allowlisted fallback; DuckDuckGo manual only
 - evidence extraction
 - citations
 - source reliability
@@ -624,6 +624,18 @@ Retention:
 - models: champion + 2 challengers
 - backups: 7 daily, 4 weekly, 3 monthly
 
+## 15A. ClodHost compliance constraints
+
+These are hard constraints from the ClodHost terms.
+
+- **No SSH.** All server interaction goes through the official ClodHost chat interface. Do not add SSH deploy keys or GitHub Actions SSH deployment.
+- **No automated use of the included Claude account.** Do not use ClodHost chat credentials from scripts, cron, queues, webhooks, bots, relays, or self-prompting agents.
+- **No background sub-agent loops.** The Run & Improve Pod uses deterministic Python jobs. If an LLM is needed, use a separate user-supplied external API key, not the included ClodHost Claude account.
+- **No scraping in violation of third-party terms.** Use authorized APIs and official RSS feeds. Do not ship OddsPortal, Pinnacle, or DuckDuckGo scrapers as automated production sources.
+- **Email/SMS are transactional only.** ClodHost limits: 100 emails and 100 texts per account per 24 hours. No marketing or bulk mail. Park email/SMS until there is an opt-in transactional use case.
+- **Gambling is not specifically named in the terms.** The relevant clauses are law compliance and not facilitating illegal activity. Keep the app non-commercial, no bet acceptance, no money handling, no bookmaker integration, no affiliate links, age gate, and jurisdiction restrictions. Keep the Bet Builder behind a feature flag and ask ClodHost support for written confirmation before making it public.
+- **Resource limits.** The S plan is 4 GB RAM / 40 GB disk. Keep the app within 1 uvicorn worker, 2 search workers, and the local/Kaggle split.
+
 ## 16. Risks and mitigations
 
 | Risk | Mitigation |
@@ -646,7 +658,7 @@ Retention:
 - odds provider keys
 - search provider keys
 - GitHub Actions secrets
-- deploy SSH key
+- chat-driven deploy path (no SSH)
 - final confirmation of volleyball/esports shadow mode
 
 ## 18. Definition of done for launch
