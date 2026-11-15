@@ -85,7 +85,40 @@ def fail(conn, job_id: str, error: str) -> str:
         return "retry"
 
 
+def reap(conn) -> dict:
+    """Return expired leases to the queue and close runs abandoned by a killed process."""
+    now = _now()
+    now_s = _iso(now)
+    requeued = 0
+    dead = 0
+    cutoff = _iso(now - timedelta(minutes=30))
+    with db.tx(conn):
+        rows = conn.execute(
+            "SELECT id, attempts FROM jobs WHERE status = 'running' AND lease_until IS NOT NULL AND lease_until < ?",
+            (now_s,),
+        ).fetchall()
+        for row in rows:
+            if int(row["attempts"]) >= MAX_ATTEMPTS:
+                conn.execute(
+                    "UPDATE jobs SET status = 'dead', lease_until = NULL, last_error = ?, updated_at = ? WHERE id = ?",
+                    ("lease expired", now_s, row["id"]),
+                )
+                dead += 1
+            else:
+                conn.execute(
+                    "UPDATE jobs SET status = 'pending', lease_until = NULL, run_after = ?, updated_at = ? WHERE id = ?",
+                    (now_s, now_s, row["id"]),
+                )
+                requeued += 1
+        conn.execute(
+            "UPDATE run_journal SET status = 'failed', finished_at = ? WHERE status = 'running' AND started_at < ?",
+            (now_s, cutoff),
+        )
+    return {"requeued": requeued, "dead": dead}
+
+
 def drain(conn, handlers: dict[str, Callable], worker: str = "worker", max_jobs: int = 100) -> dict:
+    reaped = reap(conn)
     processed = 0
     failed = 0
     while processed < max_jobs:
@@ -106,7 +139,7 @@ def drain(conn, handlers: dict[str, Callable], worker: str = "worker", max_jobs:
                 fail(conn, job["id"], str(exc))
                 failed += 1
             processed += 1
-    return {"processed": processed, "failed": failed}
+    return {"processed": processed, "failed": failed, "reaped": reaped}
 
 
 def stats(conn) -> dict:

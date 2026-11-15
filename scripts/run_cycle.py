@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fcntl
 import json
 import sys
 from datetime import datetime, timedelta, timezone
@@ -44,9 +45,27 @@ def _facts(conn) -> dict:
     return facts
 
 
+LOCK_PATH = "/var/lib/sports-prediction/sportsprd-maintenance.lock"
+
+
+def _lock():
+    handle = open(LOCK_PATH, "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    return handle
+
+
 def main() -> int:
+    lock = _lock()
+    if lock is None:
+        print(json.dumps({"skipped": "maintenance lock held by another job"}))
+        return 0
     db.init_db()
     conn = db.connect()
+    drained: dict = {"failed": 0}
     try:
         with journal.run(conn, "cycle", {"worker": "systemd"}) as run:
             game.resolve_clock(conn, "ingest", "hockey")
@@ -88,6 +107,15 @@ def main() -> int:
                     "DELETE FROM run_journal WHERE status = 'completed' AND started_at < ?",
                     ((datetime.now(timezone.utc) - timedelta(days=90)).isoformat().replace("+00:00", "Z"),),
                 )
+                conn.execute("DELETE FROM run_steps WHERE run_id NOT IN (SELECT id FROM run_journal)")
+                conn.execute("DELETE FROM run_checkpoints WHERE run_id NOT IN (SELECT id FROM run_journal)")
+                conn.execute(
+                    "DELETE FROM evidence WHERE retrieved_at < ?",
+                    ((datetime.now(timezone.utc) - timedelta(days=180)).isoformat().replace("+00:00", "Z"),),
+                )
+
+            if drained["failed"]:
+                run.mark_failed(f"{drained['failed']} job(s) failed")
 
             print(
                 json.dumps(
@@ -101,7 +129,8 @@ def main() -> int:
             )
     finally:
         conn.close()
-    return 0
+        lock.close()
+    return 1 if drained.get("failed") else 0
 
 
 if __name__ == "__main__":

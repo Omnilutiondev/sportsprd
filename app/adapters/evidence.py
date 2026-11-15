@@ -4,11 +4,13 @@ import hashlib
 import html
 import logging
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import requests
 
 from .. import db
+from ..services import journal
 
 log = logging.getLogger("sportsprd.evidence")
 
@@ -83,7 +85,17 @@ def refresh(conn, session: requests.Session | None = None, days: int = 7) -> dic
         lookup.append({"event_id": row["event_id"], "name": row["home_name"], "abbreviation": row["home_abbrev"]})
         lookup.append({"event_id": row["event_id"], "name": row["away_name"], "abbreviation": row["away_abbrev"]})
 
-    articles = fetch_articles(session)
+    started = time.perf_counter()
+    try:
+        articles = fetch_articles(session)
+    except Exception as exc:
+        journal.record_provider_attempt(
+            conn, SOURCE, "news", "error", int((time.perf_counter() - started) * 1000), str(exc)[:200]
+        )
+        raise
+    journal.record_provider_attempt(
+        conn, SOURCE, "news", "ok", int((time.perf_counter() - started) * 1000), None
+    )
     inserted = 0
     with db.tx(conn):
         conn.execute(

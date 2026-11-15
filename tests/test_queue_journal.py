@@ -63,6 +63,15 @@ def test_journal_records_run_and_steps(conn):
     assert steps[0]["status"] == "ok"
 
 
+def test_journal_mark_failed_sets_status(conn):
+    _clean(conn)
+    with journal.run(conn, "partial") as run:
+        run.mark_failed("2 jobs failed")
+    row = conn.execute("SELECT status, meta_json FROM run_journal WHERE id = ?", (run.run_id,)).fetchone()
+    assert row["status"] == "failed"
+    assert "2 jobs failed" in row["meta_json"]
+
+
 def test_journal_marks_failure(conn):
     _clean(conn)
     try:

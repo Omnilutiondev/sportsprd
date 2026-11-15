@@ -9,6 +9,7 @@ import requests
 
 from .. import db
 from ..config import settings
+from ..services import journal
 
 log = logging.getLogger("sportsprd.nhl")
 
@@ -22,6 +23,7 @@ class NHLClient:
     def __init__(self, base: str | None = None, pause: float = 0.15) -> None:
         self.base = (base or settings.nhl_api_base).rstrip("/")
         self.pause = pause
+        self.on_attempt = None
         self.session = requests.Session()
         self.session.headers.update(
             {"User-Agent": "sportsprd/0.1 (data ingestion; contact via site)", "Accept": "application/json"}
@@ -30,15 +32,20 @@ class NHLClient:
     def _get(self, path: str) -> dict:
         url = f"{self.base}{path}"
         last: Exception | None = None
+        started = time.perf_counter()
         for attempt in range(3):
             try:
                 resp = self.session.get(url, timeout=20)
                 if resp.status_code == 200:
+                    if self.on_attempt:
+                        self.on_attempt(path, "ok", int((time.perf_counter() - started) * 1000), None)
                     return resp.json()
                 last = RuntimeError(f"HTTP {resp.status_code} for {url}")
             except Exception as exc:  # noqa: BLE001
                 last = exc
             time.sleep(0.6 * (attempt + 1))
+        if self.on_attempt:
+            self.on_attempt(path, "error", int((time.perf_counter() - started) * 1000), str(last)[:200])
         raise RuntimeError(f"NHL request failed: {last}")
 
     def schedule(self, day: str | date) -> dict:
@@ -120,6 +127,9 @@ def ingest_week(conn, client: NHLClient, day: str | date) -> dict:
 
 def backfill(conn, start: date, end: date | None = None, client: NHLClient | None = None) -> dict:
     client = client or NHLClient()
+    client.on_attempt = lambda operation, status, latency_ms, detail=None: journal.record_provider_attempt(
+        conn, "nhl-api", operation, status, latency_ms, detail
+    )
     cursor = start
     stop = end or date.today()
     total = {"events": 0, "teams": 0, "finals": 0, "weeks": 0}

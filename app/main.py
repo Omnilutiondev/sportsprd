@@ -4,6 +4,7 @@ import logging
 import shutil
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -71,13 +72,11 @@ def healthz():
             row = conn.execute(
                 "SELECT MAX(start_time_utc) AS last_event, MAX(updated_at) AS last_ingest, COUNT(*) AS n FROM events"
             ).fetchone()
+            now = datetime.now(timezone.utc)
             stale = False
             if row["last_ingest"]:
-                from datetime import datetime, timezone
-
                 ingested = datetime.fromisoformat(row["last_ingest"].replace("Z", "+00:00"))
-                age = (datetime.now(timezone.utc) - ingested).total_seconds()
-                stale = age > 86400
+                stale = (now - ingested).total_seconds() > 5400
             checks["events"] = {
                 "status": "ok" if row["n"] and not stale else ("stale" if row["n"] else "empty"),
                 "count": row["n"],
@@ -85,12 +84,55 @@ def healthz():
                 "last_ingest": row["last_ingest"],
                 "stale": stale,
             }
-            pending = conn.execute(
-                "SELECT COUNT(*) AS n FROM predictions WHERE published_at IS NOT NULL"
-            ).fetchone()["n"]
-            checks["predictions"] = {"status": "ok", "published": pending}
-            if not models or not row["n"]:
+            if not models or not row["n"] or stale:
                 ok = False
+
+            cycle = conn.execute(
+                "SELECT MAX(finished_at) AS ts FROM run_journal WHERE kind = 'cycle' AND status = 'completed'"
+            ).fetchone()
+            cycle_age = None
+            if cycle and cycle["ts"]:
+                cycle_age = (now - datetime.fromisoformat(cycle["ts"].replace("Z", "+00:00"))).total_seconds()
+            checks["cycle"] = {
+                "status": "ok" if cycle_age is not None and cycle_age < 4500 else "stale",
+                "age_seconds": int(cycle_age) if cycle_age is not None else None,
+            }
+            if cycle_age is None or cycle_age >= 4500:
+                ok = False
+
+            cutoff_24h = (now - timedelta(hours=24)).isoformat().replace("+00:00", "Z")
+            dead = conn.execute(
+                "SELECT COUNT(*) AS n FROM jobs WHERE status = 'dead' AND updated_at > ?", (cutoff_24h,)
+            ).fetchone()["n"]
+            checks["dead_jobs"] = {"status": "ok" if dead == 0 else "fail", "last_24h": dead}
+            if dead:
+                ok = False
+
+            cutoff_10m = (now - timedelta(minutes=10)).isoformat().replace("+00:00", "Z")
+            stuck = conn.execute(
+                "SELECT COUNT(*) AS n FROM jobs WHERE status = 'running' AND updated_at < ?", (cutoff_10m,)
+            ).fetchone()["n"]
+            checks["stuck_jobs"] = {"status": "ok" if stuck == 0 else "fail", "count": stuck}
+            if stuck:
+                ok = False
+
+            pub = conn.execute(
+                "SELECT MAX(published_at) AS ts FROM predictions WHERE status = 'published'"
+            ).fetchone()["ts"]
+            pub_age = None
+            if pub:
+                pub_age = (now - datetime.fromisoformat(pub.replace("Z", "+00:00"))).total_seconds()
+            checks["predictions"] = {
+                "status": "ok" if pub_age is not None and pub_age < 7200 else "stale",
+                "published_age_seconds": int(pub_age) if pub_age is not None else None,
+            }
+            if pub_age is None or pub_age >= 7200:
+                ok = False
+
+            breached = conn.execute(
+                "SELECT COUNT(*) AS n FROM clocks WHERE status = 'breached'"
+            ).fetchone()["n"]
+            checks["breached_clocks"] = {"status": "ok" if breached == 0 else "warn", "count": breached}
         finally:
             conn.close()
     except Exception as exc:  # noqa: BLE001
@@ -105,6 +147,24 @@ def healthz():
             ok = False
     except Exception as exc:  # noqa: BLE001
         checks["disk"] = {"status": "error", "detail": str(exc)}
+
+    try:
+        backup_dir = Path("/var/backups/sportsprd")
+        archives = sorted(backup_dir.glob("sportsprd-*.tar.gz")) + sorted(backup_dir.glob("sports-*.sqlite.gz"))
+        if archives:
+            newest = max(archives, key=lambda p: p.stat().st_mtime)
+            age_hours = (time.time() - newest.stat().st_mtime) / 3600
+            checks["backup"] = {
+                "status": "ok" if age_hours < 26 else "stale",
+                "age_hours": round(age_hours, 1),
+                "file": newest.name,
+            }
+            if age_hours >= 48:
+                ok = False
+        else:
+            checks["backup"] = {"status": "missing"}
+    except Exception as exc:  # noqa: BLE001
+        checks["backup"] = {"status": "error", "detail": str(exc)}
 
     body = {"status": "ok" if ok else "degraded", "version": APP_VERSION, "checks": checks}
     return JSONResponse(body, status_code=200 if ok else 503)

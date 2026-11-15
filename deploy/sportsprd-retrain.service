@@ -10,6 +10,7 @@ Group=www-data
 WorkingDirectory=/opt/sports-prediction
 EnvironmentFile=/etc/sports-prediction/env
 ExecStart=/bin/bash /opt/sports-prediction/scripts/weekly_retrain.sh
+TimeoutStartSec=45min
 Nice=15
 MemoryMax=1200M
 NoNewPrivileges=yes

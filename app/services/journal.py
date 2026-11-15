@@ -16,6 +16,12 @@ class Run:
     def __init__(self, conn, run_id: str) -> None:
         self.conn = conn
         self.run_id = run_id
+        self.failed = False
+        self.error: str | None = None
+
+    def mark_failed(self, reason: str) -> None:
+        self.failed = True
+        self.error = reason[:300]
 
     @contextmanager
     def step(self, name: str) -> Iterator[None]:
@@ -67,10 +73,14 @@ def run(conn, kind: str, meta: dict | None = None) -> Iterator[Run]:
             )
         raise
     else:
+        status = "failed" if handle.failed else "completed"
+        meta_final = meta or {}
+        if handle.error:
+            meta_final = {**meta_final, "error": handle.error}
         with db.tx(conn):
             conn.execute(
-                "UPDATE run_journal SET status = 'completed', finished_at = ? WHERE id = ?",
-                (time_now(), run_id),
+                "UPDATE run_journal SET status = ?, finished_at = ?, meta_json = ? WHERE id = ?",
+                (status, time_now(), json.dumps(meta_final), run_id),
             )
 
 
