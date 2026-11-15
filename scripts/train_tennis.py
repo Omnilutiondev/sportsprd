@@ -11,6 +11,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
+from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -122,10 +123,19 @@ def main() -> int:
             "pass": model_val < base_val - 0.005,
         }
 
+        all_rows = train + val + test
+        x_all, y_all = xy(all_rows)
+        try:
+            final_model = clone(best_model)
+        except TypeError:
+            final_model = type(best_model)()
+        final_model.fit(x_all, y_all)
+        train_end = max(r["start_time_utc"][:10] for r in all_rows)
+
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M")
         version = f"tennis-moneyline-{stamp}"
         path = model_registry.artifact_dir() / f"{version}.joblib"
-        joblib.dump({"model": best_model, "calibrator": calibrator, "features": TENNIS_FEATURES}, path)
+        joblib.dump({"model": final_model, "calibrator": calibrator, "features": TENNIS_FEATURES}, path)
 
         metrics_all = {
             "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
@@ -140,7 +150,7 @@ def main() -> int:
                     "# Model card — tennis moneyline (live)",
                     "",
                     f"Selected estimator: {best_name}",
-                    f"Training window: through {TRAIN_END}",
+                    f"Training window: through {train_end} (walk-forward evaluation from {TRAIN_END})",
                     f"Validation window: {TRAIN_END} to {VAL_END}",
                     "Features: causal Elo, form, matches, rest, tour. No odds inputs.",
                     "",
@@ -160,7 +170,18 @@ def main() -> int:
             )
         )
 
-        status = "active" if (gate["pass"] or args.promote) else "shadow"
+        status = (
+            model_registry.choose_status(
+                conn,
+                sport="tennis",
+                market="moneyline",
+                validation_log_loss=model_val,
+                train_end=train_end,
+                force=args.promote,
+            )
+            if gate["pass"]
+            else "shadow"
+        )
         model_registry.register(
             conn,
             version=version,
@@ -169,7 +190,7 @@ def main() -> int:
             artifact=path,
             metrics=metrics_all,
             train_start="2020-01-06",
-            train_end=TRAIN_END,
+            train_end=train_end,
             card=card,
             status=status,
         )

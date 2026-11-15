@@ -1,9 +1,9 @@
 # Model card — hockey moneyline
 
-Version date: 2026-11-15T1820
+Version date: 2026-11-15T2308
 Target: home win
 Selected estimator: logistic
-Training window: through 2024-06-30
+Training window: through 2026-11-15 (walk-forward evaluation from 2024-06-30)
 Validation window: 2024-06-30 to 2025-12-31
 Calibration: isotonic, fitted on validation only
 

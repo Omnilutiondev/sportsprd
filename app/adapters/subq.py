@@ -41,14 +41,20 @@ def _decision(noul: float) -> tuple[str, str]:
     return "abstain", "high"
 
 
+def cached(conn, prediction_id: str, model_version: str | None):
+    """A verdict only counts while the model that produced the estimate is still the one in use."""
+    return conn.execute(
+        "SELECT decision, risk FROM subq_decisions WHERE prediction_id = ? AND model_version IS ?",
+        (prediction_id, model_version),
+    ).fetchone()
+
+
 def review(conn, prediction_id: str, context: dict) -> dict | None:
     """Optional publish gate. Never on the critical path: failure falls back to publish."""
     if settings.subq_mode == "off" or not configured():
         return None
 
-    existing = conn.execute(
-        "SELECT decision, risk, reason FROM subq_decisions WHERE prediction_id = ?", (prediction_id,)
-    ).fetchone()
+    existing = cached(conn, prediction_id, context.get("model_version"))
     if existing:
         return {"decision": existing["decision"], "risk": existing["risk"], "cached": True}
 
@@ -77,8 +83,8 @@ def review(conn, prediction_id: str, context: dict) -> dict | None:
     latency = int((time.perf_counter() - started) * 1000)
     with db.tx(conn):
         conn.execute(
-            "INSERT OR REPLACE INTO subq_decisions (prediction_id, decision, risk, reason, model, latency_ms, fallback, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?)",
-            (prediction_id, decision, risk, reason, settings.subq_model, latency, fallback, db.utcnow()),
+            "INSERT OR REPLACE INTO subq_decisions (prediction_id, decision, risk, reason, model, model_version, latency_ms, fallback, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (prediction_id, decision, risk, reason, settings.subq_model, context.get("model_version"), latency, fallback, db.utcnow()),
         )
     return {"decision": decision, "risk": risk, "reason": reason, "fallback": fallback, "latency_ms": latency}

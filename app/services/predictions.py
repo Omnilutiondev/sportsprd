@@ -230,10 +230,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
             for candidate in review_candidates:
                 if review_budget <= 0:
                     break
-                already = conn.execute(
-                    "SELECT 1 FROM subq_decisions WHERE prediction_id = ?", (candidate["prediction_id"],)
-                ).fetchone()
-                if already:
+                if subq.cached(conn, candidate["prediction_id"], candidate["context"].get("model_version")):
                     continue
                 review_budget -= 1
                 verdict = subq.review(conn, candidate["prediction_id"], candidate["context"])

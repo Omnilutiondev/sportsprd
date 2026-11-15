@@ -1,7 +1,7 @@
 # Model card — tennis moneyline (live)
 
 Selected estimator: gbm
-Training window: through 2024-12-31
+Training window: through 2026-05-25 (walk-forward evaluation from 2024-12-31)
 Validation window: 2024-12-31 to 2025-12-31
 Features: causal Elo, form, matches, rest, tour. No odds inputs.
 

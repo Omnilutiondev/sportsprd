@@ -78,7 +78,7 @@ def search(query: str, limit: int = 5) -> tuple[list[dict], str]:
     return [], "none"
 
 
-def refresh(conn, max_events: int = 5) -> dict:
+def refresh(conn, max_events: int = 15) -> dict:
     now = db.utcnow()
     horizon = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat().replace("+00:00", "Z")
     events = [
@@ -90,6 +90,8 @@ def refresh(conn, max_events: int = 5) -> dict:
             LEFT JOIN teams th ON th.id = e.home_team_id
             LEFT JOIN teams ta ON ta.id = e.away_team_id
             WHERE e.sport IN ('hockey', 'tennis') AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?
+              AND EXISTS (SELECT 1 FROM predictions p WHERE p.event_id = e.id AND p.status = 'published')
+              AND NOT EXISTS (SELECT 1 FROM evidence v WHERE v.event_id = e.id)
             ORDER BY e.start_time_utc LIMIT ?
             """,
             (now, horizon, max_events),

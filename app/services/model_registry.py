@@ -64,6 +64,40 @@ def register(
                     )
 
 
+def choose_status(
+    conn,
+    *,
+    sport: str,
+    market: str,
+    validation_log_loss: float,
+    train_end: str | None,
+    force: bool = False,
+) -> str:
+    """Champion/challenger policy.
+
+    A refit on a wider training window leaves the walk-forward validation score
+    unchanged, so it cannot clear a "beat the champion" margin. Treat that case
+    as a promotion as long as it is not materially worse.
+    """
+    if force:
+        return "active"
+    active = conn.execute(
+        "SELECT metrics_json, train_end FROM model_versions WHERE sport = ? AND market = ? AND status = 'active'",
+        (sport, market),
+    ).fetchone()
+    if not active:
+        return "active"
+    try:
+        active_val = json.loads(active["metrics_json"])["validation_calibrated"]["log_loss"]
+    except (KeyError, TypeError, ValueError):
+        return "active"
+    if validation_log_loss < active_val - 0.002:
+        return "active"
+    if (train_end or "") > (active["train_end"] or "") and validation_log_loss <= active_val + 0.0005:
+        return "active"
+    return "challenger"
+
+
 def active_models(conn) -> dict[str, dict]:
     rows = conn.execute(
         "SELECT * FROM model_versions WHERE status = 'active' ORDER BY sport, market"

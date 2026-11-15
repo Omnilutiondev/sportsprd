@@ -11,6 +11,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
+from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -158,26 +159,32 @@ def fit_head(records: list[dict], target: str) -> dict:
         result["baselines"] = {"base_rate": metrics(y_test, np.full_like(test_cal, base))}
         result["base_rate"] = base
     result["metrics"]["baselines"] = result["baselines"]
+
+    # Production artifact: refit on every completed game, including the holdout.
+    # Reported metrics stay walk-forward; the deployed model uses all available data.
+    all_rows = train + val + test
+    x_all, y_all = xy(all_rows)
+    try:
+        final_model = clone(best_model)
+    except TypeError:
+        final_model = type(best_model)()
+    final_model.fit(x_all, y_all)
+    result["model"] = final_model
+    result["train_end"] = max(r["start_time_utc"][:10] for r in all_rows)
     return result
 
 
 def decide_status(conn, market: str, payload: dict, force: bool = False) -> str:
     if not payload["gate"]["pass"]:
         return "shadow"
-    if force:
-        return "active"
-    active = conn.execute(
-        "SELECT metrics_json FROM model_versions WHERE sport = 'hockey' AND market = ? AND status = 'active'",
-        (market,),
-    ).fetchone()
-    if not active:
-        return "active"
-    try:
-        active_val = json.loads(active["metrics_json"])["validation_calibrated"]["log_loss"]
-    except (KeyError, TypeError, ValueError):
-        return "active"
-    new_val = payload["metrics"]["validation_calibrated"]["log_loss"]
-    return "active" if new_val < active_val - 0.002 else "challenger"
+    return model_registry.choose_status(
+        conn,
+        sport="hockey",
+        market=market,
+        validation_log_loss=payload["metrics"]["validation_calibrated"]["log_loss"],
+        train_end=payload.get("train_end", TRAIN_END),
+        force=force,
+    )
 
 
 def main() -> int:
@@ -215,7 +222,7 @@ def main() -> int:
                         f"Version date: {stamp}",
                         f"Target: {'home win' if market == 'moneyline' else f'total goals >= {TOTAL_LINE}'}",
                         f"Selected estimator: {payload['selected']}",
-                        f"Training window: through {TRAIN_END}",
+                        f"Training window: through {payload.get('train_end', TRAIN_END)} (walk-forward evaluation from {TRAIN_END})",
                         f"Validation window: {TRAIN_END} to {VAL_END}",
                         "Calibration: isotonic, fitted on validation only",
                         "",
@@ -245,7 +252,7 @@ def main() -> int:
                 artifact=path,
                 metrics=payload["metrics"],
                 train_start="2017-09-01",
-                train_end=TRAIN_END,
+                train_end=payload.get("train_end", TRAIN_END),
                 card=card,
                 status=status,
             )

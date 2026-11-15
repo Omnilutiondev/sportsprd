@@ -1,0 +1,70 @@
+from datetime import datetime, timedelta, timezone
+
+from app import db
+from app.adapters import search
+
+
+def _seed(conn):
+    now = db.utcnow()
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat().replace("+00:00", "Z")
+    with db.tx(conn):
+        for tid, name in (("h1", "Bruins"), ("a1", "Rangers"), ("h2", "Stars"), ("a2", "Kings")):
+            conn.execute(
+                "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES (?,?,?,?,NULL,?,?)",
+                (tid, "hockey", "NHL", name, "nhl", now),
+            )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','hockey','NHL',?,'h1','a1','scheduled',0,'nhl',?,?)",
+            (future, now, now),
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e2','hockey','NHL',?,'h2','a2','scheduled',0,'nhl',?,?)",
+            (future, now, now),
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e3','hockey','NHL',?,'h1','a2','scheduled',0,'nhl',?,?)",
+            (future, now, now),
+        )
+        for eid in ("e1", "e2"):
+            conn.execute(
+                "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, model_version, status, created_at, published_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (f"p-{eid}", eid, "hockey", "moneyline", "home", 0.6, 0.2, "v1", "published", now, now),
+            )
+        conn.execute(
+            "INSERT INTO evidence (id, event_id, sport, source, url, title, retrieved_at, reliability) "
+            "VALUES ('ev1','e1','hockey','espn','https://example.com/1','Existing',?,0.6)",
+            (now,),
+        )
+
+
+def test_refresh_only_queries_published_events_without_evidence(conn, monkeypatch):
+    _seed(conn)
+    queried = []
+
+    def fake_search(query, limit=5):
+        queried.append(query)
+        return ([{"title": "Preview", "url": "https://example.com/preview", "snippet": "x", "published": None}], "tavily")
+
+    monkeypatch.setattr(search, "search", fake_search)
+    result = search.refresh(conn, max_events=5)
+
+    assert result["events"] == 1  # only e2: e1 has evidence, e3 has no published prediction
+    assert len(queried) == 1
+    assert "Stars" in queried[0]
+    linked = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = 'e2'").fetchone()["n"]
+    assert linked == 1
+
+
+def test_refresh_skips_when_nothing_needs_evidence(conn, monkeypatch):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute("INSERT INTO evidence (id, event_id, sport, source, url, title, retrieved_at, reliability) VALUES ('ev2','e2','hockey','espn','https://example.com/2','Existing',?,0.6)", (db.utcnow(),))
+    called = []
+    monkeypatch.setattr(search, "search", lambda *a, **k: (called.append(1), ([], "none"))[1])
+    result = search.refresh(conn, max_events=5)
+    assert result["events"] == 0
+    assert called == []

@@ -35,10 +35,10 @@ def _odds_job(conn, payload):
 
 
 def _search_job(conn, payload):
-    if not _due(conn, "search_fetch", 6):
+    if not _due(conn, "search_fetch", 12):
         return {"skipped": True}
     try:
-        result = search.refresh(conn, max_events=5)
+        result = search.refresh(conn, max_events=15)
     except Exception as exc:  # noqa: BLE001
         game.set_fact(conn, "search_fetch", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}

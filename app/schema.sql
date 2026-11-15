@@ -319,6 +319,7 @@ CREATE TABLE IF NOT EXISTS subq_decisions (
     risk TEXT,
     reason TEXT,
     model TEXT,
+    model_version TEXT,
     latency_ms INTEGER,
     fallback TEXT,
     created_at TEXT NOT NULL

@@ -72,6 +72,17 @@ def test_review_caches_decision(conn, monkeypatch):
     assert len(calls) == 1
 
 
+def test_cache_is_invalidated_when_model_version_changes(conn, monkeypatch):
+    _configure(monkeypatch)
+    calls = []
+    monkeypatch.setattr(subq, "_post", lambda *a, **k: (calls.append(1), _Resp({"answers": {"publish": {"noul": 0.8}}}))[1])
+    subq.review(conn, "p1", {"model_version": "v1"})
+    subq.review(conn, "p1", {"model_version": "v2"})
+    assert len(calls) == 2
+    assert subq.cached(conn, "p1", "v2")
+    assert not subq.cached(conn, "p1", "v1")
+
+
 def test_failure_falls_back_to_publish(conn, monkeypatch):
     _configure(monkeypatch)
 
