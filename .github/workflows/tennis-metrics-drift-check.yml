@@ -1,0 +1,32 @@
+name: Tennis Metrics Drift Check
+
+on:
+  pull_request:
+    paths:
+      - 'artifacts/tennis/metrics.json'
+      - 'artifacts/tennis/holdout_predictions.csv'
+      - 'scripts/check_metrics_drift.py'
+      - 'requirements-baseline-ci.txt'
+      - '.github/workflows/tennis-metrics-drift-check.yml'
+  workflow_dispatch:
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: requirements-baseline-ci.txt
+
+      - name: Install pinned dependencies
+        run: pip install --disable-pip-version-check --no-cache-dir -r requirements-baseline-ci.txt
+
+      - name: Check metrics drift
+        run: python scripts/check_metrics_drift.py --metrics artifacts/tennis/metrics.json --holdout artifacts/tennis/holdout_predictions.csv --model-key main_calibrated --tolerance 1e-6

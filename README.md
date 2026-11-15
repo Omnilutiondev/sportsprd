@@ -19,3 +19,12 @@ This repository now includes a GitHub Actions workflow to download hockey traini
 - Scheduled: workflow runs weekly
 
 The workflow uses `scripts/fetch_kaggle_hockey_data.sh` and downloads data into `data/hockey/`.
+
+## Tennis baseline notebook and drift check
+
+- Kaggle notebook: `notebooks/sportsprd-baseline.ipynb`
+- Training script (same logic): `scripts/train_sportsprd_baseline.py`
+- CI drift check workflow: `.github/workflows/tennis-metrics-drift-check.yml`
+
+The drift check validates that metrics recomputed from `artifacts/tennis/holdout_predictions.csv`
+match `artifacts/tennis/metrics.json` and fails fast when they diverge.
