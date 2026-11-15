@@ -64,6 +64,9 @@ def run() -> int:
             failures.append("evidence citations missing")
         if page.locator("#ops-panel .ops-sub").count() < 3:
             failures.append("operations panel missing")
+        if page.locator("#tennis-grid > *").count() == 0:
+            failures.append("tennis board did not render")
+        page.locator("#tennis").screenshot(path=str(OUT / "ui-tennis.png"))
         page.locator("#record").screenshot(path=str(OUT / "ui-record.png"))
         page.locator("#data").screenshot(path=str(OUT / "ui-data.png"))
 

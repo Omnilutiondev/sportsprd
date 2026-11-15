@@ -1,6 +1,51 @@
 import pytest
 
-from app.services.features import build_hockey_features
+from app.services.features import (
+    TENNIS_FEATURES,
+    build_hockey_features,
+    build_tennis_features,
+)
+
+
+def _tennis_event(eid, day, home, away, hs=None, as_=None, final=False):
+    return {
+        "id": eid,
+        "sport": "tennis",
+        "league": "ATP",
+        "start_time_utc": f"{day}T12:00:00Z",
+        "home_team_id": home,
+        "away_team_id": away,
+        "home_score": hs,
+        "away_score": as_,
+        "is_final": final,
+    }
+
+
+def test_tennis_features_exclude_rest():
+    assert "rest_diff" not in TENNIS_FEATURES
+
+
+def test_tennis_elo_is_causal_and_cold_start_flags():
+    events = [
+        _tennis_event("t1", "2026-01-01", "A", "B", 1, 0, final=True),
+        _tennis_event("t2", "2026-01-02", "A", "B"),
+    ]
+    records = build_tennis_features(events)
+    assert records[0]["features"]["home_cold"] == 1.0
+    assert records[0]["features"]["elo_home"] == 1500.0
+    assert records[1]["features"]["elo_home"] > 1500.0  # sees t1, not its own result
+    assert records[1]["features"]["elo_diff"] > 0
+
+
+def test_tennis_state_updates_after_result():
+    events = [
+        _tennis_event("t1", "2026-01-01", "A", "B", 1, 0, final=True),
+        _tennis_event("t2", "2026-01-02", "C", "D", 1, 0, final=True),
+        _tennis_event("t3", "2026-01-03", "A", "B"),
+    ]
+    records = build_tennis_features(events)
+    assert records[2]["features"]["elo_home"] > records[0]["features"]["elo_home"]
+    assert records[2]["features"]["form10_diff"] > 0
 
 
 def _event(eid, day, home, away, hs=None, as_=None, final=False):

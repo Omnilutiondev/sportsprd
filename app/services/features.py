@@ -27,6 +27,92 @@ HOCKEY_FEATURES = [
 
 TOTAL_LINE = 5.5
 
+TENNIS_FEATURES = [
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form10_diff",
+    "matches_diff",
+    "tour_atp",
+    "elo_avg",
+    "form10_avg",
+    "home_cold",
+    "away_cold",
+]
+
+
+@dataclass
+class TennisState:
+    elo: float = 1500.0
+    wins: deque = field(default_factory=lambda: deque(maxlen=10))
+    matches: int = 0
+    last_date: date | None = None
+
+
+def build_tennis_features(events: list[dict]) -> list[dict]:
+    """Chronological causal pass for tennis. Home/away are neutral by construction."""
+    states: dict[str, TennisState] = {}
+    seen: set[str] = set()
+    out: list[dict] = []
+    k_factor = 32.0
+
+    for ev in events:
+        if ev["id"] in seen:
+            continue
+        seen.add(ev["id"])
+        home_id, away_id = ev["home_team_id"], ev["away_team_id"]
+        home = states.setdefault(home_id, TennisState())
+        away = states.setdefault(away_id, TennisState())
+        day = _parse_day(ev["start_time_utc"])
+
+        def form(state: TennisState) -> float:
+            return sum(state.wins) / len(state.wins) if state.wins else 0.5
+
+        rest_home = (day - home.last_date).days if home.last_date else None
+        rest_away = (day - away.last_date).days if away.last_date else None
+        rest_diff = 0.0
+        if rest_home is not None and rest_away is not None:
+            rest_diff = float(min(rest_home, 60) - min(rest_away, 60))
+
+        features = {
+            "elo_diff": home.elo - away.elo,
+            "elo_home": home.elo,
+            "elo_away": away.elo,
+            "form10_diff": form(home) - form(away),
+            "matches_diff": float(home.matches - away.matches),
+            "tour_atp": 1.0 if (ev.get("league") or "").upper() == "ATP" else 0.0,
+            "elo_avg": (home.elo + away.elo) / 2,
+            "form10_avg": (form(home) + form(away)) / 2,
+            "home_cold": 1.0 if home.matches < 5 else 0.0,
+            "away_cold": 1.0 if away.matches < 5 else 0.0,
+        }
+
+        record = {
+            "event_id": ev["id"],
+            "sport": "tennis",
+            "start_time_utc": ev["start_time_utc"],
+            "home_team_id": home_id,
+            "away_team_id": away_id,
+            "features": features,
+            "is_final": bool(ev.get("is_final")),
+            "home_win": None,
+        }
+
+        if ev.get("is_final") and ev.get("home_score") is not None:
+            home_won = 1 if int(ev["home_score"]) > int(ev["away_score"]) else 0
+            record["home_win"] = home_won
+            expected = 1.0 / (1.0 + 10 ** (-((home.elo - away.elo) / 400.0)))
+            home.elo += k_factor * (home_won - expected)
+            away.elo -= k_factor * (home_won - expected)
+            home.wins.append(home_won)
+            away.wins.append(1 - home_won)
+            home.matches += 1
+            away.matches += 1
+            home.last_date = away.last_date = day
+
+        out.append(record)
+    return out
+
 
 @dataclass
 class TeamState:

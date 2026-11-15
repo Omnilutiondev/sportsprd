@@ -68,15 +68,15 @@ sudo bash scripts/restore.sh /var/backups/sportsprd/sportsprd-YYYYMMDDTHHMMSSZ.t
 - A model is published only if its calibrated validation log loss beats the base rate by at least 0.005. Otherwise it is registered as `shadow` and no estimates are published.
 - Hockey moneyline: active (validation 0.6699 vs 0.6886 base; held-out 0.6765 vs 0.6915).
 - Hockey totals: shadow (validation edge 0.0017 — below the gate).
-- Tennis: shadow (no future fixtures in the current data tier).
+- Tennis moneyline (live): active (validation 0.6193 vs 0.6921 base; held-out 0.6222, accuracy 65.0%, AUC 0.710). Cold-start players are forced to abstain.
+- Tennis Sackmann baseline: shadow (kept as a backtest reference).
 
 ## Data
 
 - Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
-- Tennis: Sackmann archive, CC BY-NC-SA 4.0.
-- Evidence: ESPN public NHL news API, allowlisted, headlines and snippets only, sanitized.
-
-Odds and prices are never used as model inputs and never displayed.
+- Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from the odds provider's event list.
+- Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
+- Evidence: ESPN public NHL news API plus Tavily search (Firecrawl fallback), allowlisted, headlines and snippets only, sanitized.
 
 ## Guardrails
 

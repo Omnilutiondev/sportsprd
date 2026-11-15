@@ -10,4 +10,5 @@ if ! flock -n 9; then
 fi
 
 .venv/bin/python scripts/train_hockey.py
+.venv/bin/python scripts/train_tennis.py
 .venv/bin/python scripts/backtest.py

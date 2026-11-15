@@ -74,7 +74,7 @@ def predictions(
     try:
         rows = conn.execute(
             f"""
-            SELECT p.*, e.start_time_utc, e.home_team_id, e.away_team_id,
+            SELECT p.*, e.start_time_utc, e.league, e.home_team_id, e.away_team_id,
                    th.name AS home_name, ta.name AS away_name,
                    th.abbreviation AS home_abbrev, ta.abbreviation AS away_abbrev,
                    s.correct, s.outcome

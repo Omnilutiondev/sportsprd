@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import joblib
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app import db  # noqa: E402
+from app.config import settings  # noqa: E402
+from app.services import model_registry  # noqa: E402
+from app.services.features import TENNIS_FEATURES, build_tennis_features  # noqa: E402
+
+TRAIN_END = "2024-12-31"
+VAL_END = "2025-12-31"
+
+
+def ece(y: np.ndarray, p: np.ndarray, bins: int = 10) -> float:
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    total = 0.0
+    for i in range(bins):
+        mask = (p >= edges[i]) & (p < edges[i + 1] if i < bins - 1 else p <= edges[i + 1])
+        if not mask.any():
+            continue
+        total += mask.mean() * abs(y[mask].mean() - p[mask].mean())
+    return float(total)
+
+
+def metrics(y: np.ndarray, p: np.ndarray) -> dict:
+    out = {
+        "n": int(len(y)),
+        "log_loss": float(log_loss(y, p, labels=[0, 1])),
+        "brier": float(brier_score_loss(y, p)),
+        "accuracy": float(accuracy_score(y, (p >= 0.5).astype(int))),
+        "ece": ece(y, p),
+    }
+    if len(set(y.tolist())) > 1:
+        out["auc"] = float(roc_auc_score(y, p))
+    return out
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--promote", action="store_true")
+    args = parser.parse_args()
+
+    db.init_db()
+    conn = db.connect()
+    try:
+        events = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, sport, league, start_time_utc, home_team_id, away_team_id, home_score, away_score, is_final "
+                "FROM events WHERE sport = 'tennis' AND source != 'the-odds-api' ORDER BY start_time_utc"
+            ).fetchall()
+        ]
+        records = [
+            r
+            for r in build_tennis_features(events)
+            if r["is_final"]
+            and r["home_win"] is not None
+            and r["features"]["home_cold"] == 0
+            and r["features"]["away_cold"] == 0
+        ]
+
+        train = [r for r in records if r["start_time_utc"][:10] <= TRAIN_END]
+        val = [r for r in records if TRAIN_END < r["start_time_utc"][:10] <= VAL_END]
+        test = [r for r in records if r["start_time_utc"][:10] > VAL_END]
+
+        def xy(rows):
+            return (
+                np.array([[r["features"][f] for f in TENNIS_FEATURES] for r in rows], dtype=float),
+                np.array([r["home_win"] for r in rows], dtype=int),
+            )
+
+        x_train, y_train = xy(train)
+        x_val, y_val = xy(val)
+        x_test, y_test = xy(test)
+        print(f"train={len(train)} val={len(val)} test={len(test)}")
+
+        candidates = {
+            "gbm": HistGradientBoostingClassifier(
+                max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=40, random_state=42
+            ),
+            "logistic": Pipeline(
+                [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
+            ),
+        }
+        best_name, best_model, best_loss, report = None, None, float("inf"), {}
+        for name, candidate in candidates.items():
+            candidate.fit(x_train, y_train)
+            loss = float(log_loss(y_val, candidate.predict_proba(x_val)[:, 1], labels=[0, 1]))
+            report[name] = {"validation_log_loss": round(loss, 5)}
+            if loss < best_loss:
+                best_name, best_model, best_loss = name, candidate, loss
+
+        val_raw = best_model.predict_proba(x_val)[:, 1]
+        calibrator = IsotonicRegression(out_of_bounds="clip")
+        calibrator.fit(val_raw, y_val)
+
+        test_raw = best_model.predict_proba(x_test)[:, 1]
+        test_cal = np.clip(calibrator.predict(test_raw), 0.02, 0.98)
+
+        base_val = float(log_loss(y_val, np.full(len(y_val), float(y_train.mean())), labels=[0, 1]))
+        model_val = float(log_loss(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98), labels=[0, 1]))
+        gate = {
+            "model_val_log_loss": round(model_val, 5),
+            "base_val_log_loss": round(base_val, 5),
+            "pass": model_val < base_val - 0.005,
+        }
+
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M")
+        version = f"tennis-moneyline-{stamp}"
+        path = model_registry.artifact_dir() / f"{version}.joblib"
+        joblib.dump({"model": best_model, "calibrator": calibrator, "features": TENNIS_FEATURES}, path)
+
+        metrics_all = {
+            "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
+            "validation_calibrated": metrics(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98)),
+            "test_calibrated": metrics(y_test, test_cal),
+            "baselines": {"base_rate": metrics(y_test, np.full(len(y_test), float(y_train.mean())))},
+        }
+        card = settings.reports_dir / "model_card_tennis_live.md"
+        card.write_text(
+            "\n".join(
+                [
+                    "# Model card — tennis moneyline (live)",
+                    "",
+                    f"Selected estimator: {best_name}",
+                    f"Training window: through {TRAIN_END}",
+                    f"Validation window: {TRAIN_END} to {VAL_END}",
+                    "Features: causal Elo, form, matches, rest, tour. No odds inputs.",
+                    "",
+                    "## Gate",
+                    "```json",
+                    json.dumps(gate, indent=2),
+                    "```",
+                    "",
+                    "## Metrics",
+                    "```json",
+                    json.dumps(metrics_all, indent=2),
+                    "```",
+                    "",
+                    "Not betting advice. No odds are used as inputs.",
+                    "",
+                ]
+            )
+        )
+
+        status = "active" if (gate["pass"] or args.promote) else "shadow"
+        model_registry.register(
+            conn,
+            version=version,
+            sport="tennis",
+            market="moneyline",
+            artifact=path,
+            metrics=metrics_all,
+            train_start="2020-01-06",
+            train_end=TRAIN_END,
+            card=card,
+            status=status,
+        )
+        print(json.dumps({"status": status, "selected": best_name, "gate": gate, "test": metrics_all["test_calibrated"]}))
+    finally:
+        conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

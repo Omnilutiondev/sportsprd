@@ -151,45 +151,48 @@ function gameCard(event, ml, totals) {
     ),
     el("div", { class: "matchup" },
       el("div", { class: "team away" },
-        el("span", { class: "abbr", text: event.away_abbrev || "AWY" }),
+        event.away_abbrev ? el("span", { class: "abbr", text: event.away_abbrev }) : null,
         el("span", { class: "name", text: away }),
       ),
       el("span", { class: "versus", text: "at" }),
       el("div", { class: "team home" },
         el("span", { class: "name", text: home }),
-        el("span", { class: "abbr", text: event.home_abbrev || "HME" }),
+        event.home_abbrev ? el("span", { class: "abbr", text: event.home_abbrev }) : null,
       ),
     ),
     marketBlock("Moneyline", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
-    totals
-      ? marketBlock(
-          `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
-          "over", "under",
-          totals.selection === "over" ? totals.probability : 1 - totals.probability,
-          typeof totals.raw_probability === "number"
-            ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
-            : null,
-          true,
-        )
-      : el("div", { class: "market" },
-          el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
-          el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
-        ),
+    event.sport === "tennis"
+      ? null
+      : totals
+        ? marketBlock(
+            `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
+            "over", "under",
+            totals.selection === "over" ? totals.probability : 1 - totals.probability,
+            typeof totals.raw_probability === "number"
+              ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
+              : null,
+            true,
+          )
+        : el("div", { class: "market" },
+            el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
+            el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
+          ),
     el("div", { class: "card-foot" },
       el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
-      el("span", { text: ml.model_version.replace(/^hockey-/, "") }),
+      el("span", { text: ml.model_version.replace(/^(hockey|tennis)-/, "") }),
       el("span", { text: `data ${ago(event.freshness_seconds)}` }),
     ),
   );
 }
 
-async function loadBoard() {
-  const grid = $("#board-grid");
+async function loadSportBoard(sport, gridSelector, noteSelector, label) {
+  const grid = $(gridSelector);
   try {
-    const [ml, totals] = await Promise.all([
-      getJSON(`${API}/predictions?sport=hockey&market=moneyline&limit=100`),
-      getJSON(`${API}/predictions?sport=hockey&market=totals&limit=100`),
-    ]);
+    const ml = await getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`);
+    let totals = { predictions: [] };
+    if (sport === "hockey") {
+      totals = await getJSON(`${API}/predictions?sport=hockey&market=totals&limit=100`);
+    }
     const byEvent = new Map();
     for (const row of ml.predictions) byEvent.set(row.event_id, { event: row, ml: row });
     for (const row of totals.predictions) {
@@ -200,10 +203,10 @@ async function loadBoard() {
     grid.replaceChildren();
     if (!cards.length) {
       grid.append(el("div", { class: "empty" },
-        "No published estimates right now. New fixtures appear after the nightly ingest, usually within a few hours of the schedule being released."));
+        `No published ${label} estimates right now. Fixtures appear after the next ingest.`));
       return;
     }
-    $("#board-note").textContent = `NHL · moneyline · ${cards.length} upcoming games · showing the next ${Math.min(24, cards.length)}`;
+    $(noteSelector).textContent = `${label} · moneyline · ${cards.length} upcoming · showing the next ${Math.min(24, cards.length)}`;
     for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
       const fresh = m.data_freshness_seconds;
       const card = gameCard(event, m, t);
@@ -212,8 +215,15 @@ async function loadBoard() {
       grid.append(card);
     }
   } catch {
-    grid.replaceChildren(errorState("The live board", loadBoard));
+    grid.replaceChildren(errorState(label, () => loadSportBoard(sport, gridSelector, noteSelector, label)));
   }
+}
+
+function loadBoard() {
+  return Promise.all([
+    loadSportBoard("hockey", "#board-grid", "#board-note", "NHL"),
+    loadSportBoard("tennis", "#tennis-grid", "#tennis-note", "ATP / WTA"),
+  ]);
 }
 
 /* ---------- track record ---------- */
