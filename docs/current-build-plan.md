@@ -7,24 +7,29 @@ Public app path: `/sportsprd/`
 
 ## Status snapshot
 
+Updated 2026-11-15 17:25 UTC.
+
 | Item | Status |
 |---|---|
-| GitHub auth | Connected as `Omnilutiondev` |
+| GitHub auth | Connected as `Omnilutiondev`, scopes include `workflow` |
 | Private repo | `Omnilutiondev/sportsprd` |
-| Local branch | `main` |
-| Remote history | Preserved |
+| Local branch | `main`, rebased on remote, pushed |
 | Existing Copilot branch | `copilot/integrate-github-actions-kaggle` preserved |
-| GitHub Actions workflow | Built locally |
-| Workflow push | Blocked by missing `workflow` token scope |
+| GitHub Actions workflow | `ci.yml` committed and pushed |
 | Kaggle secret | Present as `KAGGLE` |
 | Kaggle CLI | Installed in `.venv` |
-| Kaggle dataset | Not created yet |
-| Kaggle notebook | Not created yet |
-| Kaggle training | Not run yet |
-| FastAPI app | Not built yet |
-| Frontend | Not built yet |
-| Temporary data | Present locally |
-| Tennis baseline | Built and published |
+| Kaggle dataset | Not created yet (deferred; not a launch dependency) |
+| Kaggle notebook | Not created yet (deferred) |
+| Kaggle training | Not run yet (deferred) |
+| FastAPI app | Built, live at `/sportsprd/` |
+| Frontend | Built, deployed, verified in headless Chromium |
+| Hockey moneyline model | Active, published behind the 0.005 gate |
+| Hockey totals model | Shadow (validation edge 0.0017) |
+| Temporary data | Hockey backfilled from 2017-09; tennis archive ingested |
+| Tennis baseline | Built; registered as shadow (no future fixtures) |
+| Evidence layer | ESPN NHL news API, sanitized, citations rendered |
+| Settlement engine | Built and unit tested; first live settlements after tonight's finals |
+| Ops | systemd service + timers, Apache proxy, backups, rollback tested |
 | Bet Builder | Out of ClodHost scope |
 | Public odds/edge | Removed |
 | Auth | Not in launch build |
