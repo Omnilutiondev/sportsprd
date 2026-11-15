@@ -169,6 +169,38 @@ Total extracted size: **23,862 bytes**.
 
 License: **CC BY 4.0**. Attribution required.
 
+## 5B. GitHub temporary data
+
+Added under `data/temp/github/tennis_sackmann/`.
+
+| Item | Value |
+|---|---:|
+| Source | `Aneeshers/tennis-sackmann-archive` |
+| License | CC BY-NC-SA 4.0 |
+| Files | 18 |
+| Size | 34,519,084 bytes (~33 MB on disk) |
+| Coverage | ATP/WTA matches 2020–2026, players, 2020s rankings |
+| Odds included | No |
+| Use | recent match history, surface/player features, rankings, backtesting |
+
+Excluded:
+
+- `0xsimulacra/MLT` — 20 MB but no clear license
+- `Akareps/tennis_match_predictor` — 6.8 MB but no clear license
+- `GustavoBelaunde2004/volleyball-predictor-backend` — 110 KB but no clear license
+- `openvolley/datavolley` — parser/examples, not a reliable match dataset
+- `pnxenopoulos/awpy` — 300 MB repo, no bundled match data
+- `OddsHarvester`, `oddsportal-scrape`, `pinnacle-odds` — scrapers/docs/fixtures, not current odds
+- `coreyjs/nhl-api-py` — Apache-2.0 client library, not a dataset
+- `sportsdataverse/fastRhockey` — R package/fixtures, use NHL API directly
+
+Current games and odds are **not** sourced from GitHub. They come from live APIs:
+
+- Hockey: NHL API + The Odds API/ESPN/PuckAPI
+- Tennis: The Odds API/OddsPapi/MoviOdds
+- Volleyball: Highlightly/OddsPapi/API-Volleyball
+- Esports: PandaScore/OddiWire/OpenDota/Leaguepedia
+
 ## 6. Data model
 
 Core tables:
