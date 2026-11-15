@@ -9,7 +9,7 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 - Apache serves the static frontend from `/var/www/omnilutioncorp.clodhost.com/public/sportsprd/` and proxies `/sportsprd/api/` and `/sportsprd/healthz` to uvicorn on `127.0.0.1:8090`.
 - `sportsprd.service` runs the FastAPI app as `www-data` (1 worker, 700 MB cap).
 - `sportsprd-cycle.timer` runs ingest → settle → predict → evidence every 30 minutes.
-- `sportsprd-backup.timer` runs a SQLite backup daily at 03:20 UTC into `/var/backups/sportsprd/` (7 kept).
+- `sportsprd-backup.timer` runs a daily archive at 03:20 UTC into `/var/backups/sportsprd/` (7 kept): database, model artifacts, reports and service env, integrity-checked before writing. The archive lives on the same disk as the database — copy it off-server periodically with `scp` or `rclone`; that copy is not automated.
 - `sportsprd-retrain.timer` retrains weekly (Monday 04:30 UTC), rebuilds the backtest, and runs a cycle. A retrain that passes the gate but does not beat the active model by 0.002 validation log loss is registered as `challenger` and does not publish.
 - SQLite lives at `/var/lib/sports-prediction/sports.sqlite` (WAL).
 
@@ -52,8 +52,11 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 # roll forward to a specific version
 ... scripts/rollback_model.py --version hockey-moneyline-2026-11-15T1717
 
-# backup now
+# backup now (DB + model artifacts + reports + env, integrity-checked)
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) bash scripts/backup.sh
+
+# restore from an archive (stops services, verifies integrity, restarts)
+sudo bash scripts/restore.sh /var/backups/sportsprd/sportsprd-YYYYMMDDTHHMMSSZ.tar.gz
 
 # UI verification (headless Chromium against the public URL)
 .venv/bin/python scripts/verify_ui.py
