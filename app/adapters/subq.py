@@ -42,11 +42,36 @@ def _decision(noul: float) -> tuple[str, str]:
 
 
 def cached(conn, prediction_id: str, model_version: str | None):
-    """A verdict only counts while the model that produced the estimate is still the one in use."""
-    return conn.execute(
-        "SELECT decision, risk FROM subq_decisions WHERE prediction_id = ? AND model_version IS ?",
+    """A verdict only counts while the model that produced the estimate is still the one in use.
+
+    The decision is recomputed from the stored noul so threshold changes apply
+    without spending another API call.
+    """
+    row = conn.execute(
+        "SELECT decision, risk, noul FROM subq_decisions WHERE prediction_id = ? AND model_version IS ?",
         (prediction_id, model_version),
     ).fetchone()
+    if not row:
+        return None
+    if row["noul"] is None:
+        return row
+    decision, risk = _decision(float(row["noul"]))
+    return {"decision": decision, "risk": risk, "noul": row["noul"]}
+
+
+def reclassify(conn) -> int:
+    """Re-apply the current thresholds to every stored verdict."""
+    rows = conn.execute("SELECT prediction_id, noul FROM subq_decisions WHERE noul IS NOT NULL").fetchall()
+    changed = 0
+    with db.tx(conn):
+        for row in rows:
+            decision, risk = _decision(float(row["noul"]))
+            cur = conn.execute(
+                "UPDATE subq_decisions SET decision = ?, risk = ? WHERE prediction_id = ? AND (decision IS NOT ? OR risk IS NOT ?)",
+                (decision, risk, row["prediction_id"], decision, risk),
+            )
+            changed += cur.rowcount
+    return changed
 
 
 def review(conn, prediction_id: str, context: dict) -> dict | None:
@@ -60,6 +85,7 @@ def review(conn, prediction_id: str, context: dict) -> dict | None:
 
     started = time.perf_counter()
     decision, risk, reason, fallback = "publish", "unknown", "", None
+    noul = None
     try:
         resp = _post(
             f"{settings.subq_api_base.rstrip('/')}/systemone",
@@ -83,8 +109,8 @@ def review(conn, prediction_id: str, context: dict) -> dict | None:
     latency = int((time.perf_counter() - started) * 1000)
     with db.tx(conn):
         conn.execute(
-            "INSERT OR REPLACE INTO subq_decisions (prediction_id, decision, risk, reason, model, model_version, latency_ms, fallback, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
-            (prediction_id, decision, risk, reason, settings.subq_model, context.get("model_version"), latency, fallback, db.utcnow()),
+            "INSERT OR REPLACE INTO subq_decisions (prediction_id, decision, risk, reason, model, model_version, noul, latency_ms, fallback, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (prediction_id, decision, risk, reason, settings.subq_model, context.get("model_version"), noul, latency, fallback, db.utcnow()),
         )
     return {"decision": decision, "risk": risk, "reason": reason, "fallback": fallback, "latency_ms": latency}

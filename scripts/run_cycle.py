@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import evidence, nhl, odds, search  # noqa: E402
+from app.adapters import evidence, nhl, odds, search, therundown  # noqa: E402
 from app.services import game, journal, predictions, queue, settlement  # noqa: E402
 
 
@@ -55,6 +55,20 @@ def _tennis_fixtures_job(conn, payload):
         game.set_fact(conn, "tennis_fixtures_fetch", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
     game.set_fact(conn, "tennis_fixtures_fetch", result)
+    return result
+
+
+def _rundown_job(conn, payload):
+    if not therundown.configured():
+        return {"skipped": "no api key"}
+    if not _due(conn, "therundown_fetch", 6):
+        return {"skipped": True}
+    try:
+        result = therundown.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "therundown_fetch", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "therundown_fetch", result)
     return result
 
 
@@ -115,7 +129,7 @@ def main() -> int:
             game.resolve_clock(conn, "ingest", "hockey")
 
             with run.step("enqueue"):
-                for kind in ("ingest", "tennis_fixtures", "odds", "search", "settle", "predict", "evidence"):
+                for kind in ("ingest", "tennis_fixtures", "rundown", "odds", "search", "settle", "predict", "evidence"):
                     queue.enqueue(conn, kind, {}, job_id=f"{run.run_id}:{kind}")
 
             def handler(kind, fn):
@@ -128,6 +142,7 @@ def main() -> int:
             handlers = {
                 "ingest": handler("ingest", lambda c, p: nhl.fetch_upcoming(c)),
                 "tennis_fixtures": handler("tennis_fixtures", _tennis_fixtures_job),
+                "rundown": handler("rundown", _rundown_job),
                 "odds": handler("odds", _odds_job),
                 "search": handler("search", _search_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),

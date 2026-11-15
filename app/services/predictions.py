@@ -116,6 +116,8 @@ def generate(conn, horizon_days: int = 10) -> dict:
 
     created = 0
     per_sport: dict[str, int] = {}
+    if subq.configured():
+        subq.reclassify(conn)
     review_budget = settings.subq_max_per_cycle if subq.configured() and settings.subq_mode != "off" else 0
     for sport, models in by_sport.items():
         builder = BUILDERS.get(sport)
@@ -230,7 +232,12 @@ def generate(conn, horizon_days: int = 10) -> dict:
             for candidate in review_candidates:
                 if review_budget <= 0:
                     break
-                if subq.cached(conn, candidate["prediction_id"], candidate["context"].get("model_version")):
+                existing = subq.cached(
+                    conn, candidate["prediction_id"], candidate["context"].get("model_version")
+                )
+                if existing:
+                    if existing["decision"] in ("review", "abstain"):
+                        game.enqueue_vetting(conn, candidate["prediction_id"], f"subq_{existing['decision']}")
                     continue
                 review_budget -= 1
                 verdict = subq.review(conn, candidate["prediction_id"], candidate["context"])

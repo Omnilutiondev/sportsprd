@@ -320,6 +320,7 @@ CREATE TABLE IF NOT EXISTS subq_decisions (
     reason TEXT,
     model TEXT,
     model_version TEXT,
+    noul REAL,
     latency_ms INTEGER,
     fallback TEXT,
     created_at TEXT NOT NULL

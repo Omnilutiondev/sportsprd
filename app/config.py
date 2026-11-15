@@ -51,12 +51,13 @@ class Settings:
     odds_api_base: str = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4")
     odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us")
     odds_markets: str = os.environ.get("ODDS_API_MARKETS", "h2h,totals")
+    therundown_api_key: str = os.environ.get("THERUNDOWN_API_KEY", "")
     subq_api_key: str = os.environ.get("SUBQ_API_KEY", "")
     subq_api_base: str = os.environ.get("SUBQ_API_BASE", "https://api.subq.ai/v1")
     subq_model: str = os.environ.get("SUBQ_MODEL", "subq-snap-latest")
     subq_mode: str = os.environ.get("SUBQ_MODE", "flag")
     subq_max_per_cycle: int = int(os.environ.get("SUBQ_MAX_PER_CYCLE", "5"))
-    subq_publish_threshold: float = float(os.environ.get("SUBQ_PUBLISH_THRESHOLD", "0.65"))
+    subq_publish_threshold: float = float(os.environ.get("SUBQ_PUBLISH_THRESHOLD", "0.9"))
     subq_abstain_threshold: float = float(os.environ.get("SUBQ_ABSTAIN_THRESHOLD", "0.45"))
 
     @property

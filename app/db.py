@@ -51,6 +51,11 @@ def init_db(path: Path | None = None) -> None:
             subq_columns = {r["name"] for r in conn.execute("PRAGMA table_info(subq_decisions)")}
             if "model_version" not in subq_columns:
                 conn.execute("ALTER TABLE subq_decisions ADD COLUMN model_version TEXT")
+            if "noul" not in subq_columns:
+                conn.execute("ALTER TABLE subq_decisions ADD COLUMN noul REAL")
+                conn.execute(
+                    "UPDATE subq_decisions SET noul = CAST(substr(reason, 6) AS REAL) WHERE reason LIKE 'noul=%'"
+                )
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
             if not row or row["v"] is None:
                 conn.execute(
