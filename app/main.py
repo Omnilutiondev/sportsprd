@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import logging
 import shutil
+import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -41,6 +43,40 @@ app = FastAPI(
 app.include_router(router)
 
 
+RATE_LIMIT = 120
+RATE_WINDOW_SECONDS = 60
+_hits: dict[str, deque] = {}
+_hits_lock = threading.Lock()
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if request.url.path == "/healthz":
+        return await call_next(request)
+    ip = _client_ip(request)
+    now = time.monotonic()
+    with _hits_lock:
+        bucket = _hits.setdefault(ip, deque())
+        while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
+            bucket.popleft()
+        if len(bucket) >= RATE_LIMIT:
+            return JSONResponse(
+                {"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}
+            )
+        bucket.append(now)
+        if len(_hits) > 5000:
+            for key in [k for k, v in _hits.items() if not v][:1000]:
+                _hits.pop(key, None)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def access_log(request: Request, call_next):
     started = time.perf_counter()
@@ -53,6 +89,12 @@ async def access_log(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
+    )
     return response
 
 

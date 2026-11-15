@@ -62,6 +62,16 @@ def test_unknown_prediction_returns_404(client, conn):
     assert client.get("/api/v1/predictions/nope").status_code == 404
 
 
+def test_rate_limit_returns_429(client):
+    status = None
+    for _ in range(300):
+        status = client.get("/api/v1/models").status_code
+        if status == 429:
+            break
+    assert status == 429
+    assert client.get("/healthz").status_code in (200, 503)
+
+
 def test_sport_validation(client):
     assert client.get("/api/v1/predictions?sport=cricket").status_code == 422
 

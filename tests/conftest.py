@@ -48,6 +48,9 @@ TABLES = [
 
 @pytest.fixture(autouse=True)
 def clean_db():
+    from app.main import _hits
+
+    _hits.clear()
     db.init_db()
     conn = db.connect()
     try:
