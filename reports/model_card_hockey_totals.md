@@ -1,6 +1,6 @@
 # Model card — hockey totals
 
-Version date: 2026-11-15T1717
+Version date: 2026-11-15T1820
 Target: total goals >= 6
 Selected estimator: logistic
 Training window: through 2024-06-30

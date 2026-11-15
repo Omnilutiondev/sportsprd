@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import math
 
@@ -19,7 +20,7 @@ def _outcome(market: str, selection: str, home_score: int, away_score: int, line
 def settle(conn) -> dict:
     rows = conn.execute(
         """
-        SELECT p.id, p.event_id, p.market, p.selection, p.line, p.probability,
+        SELECT p.id, p.event_id, p.market, p.selection, p.line, p.probability, p.confidence,
                e.home_score, e.away_score, e.sport
         FROM predictions p
         JOIN events e ON e.id = p.event_id
@@ -43,6 +44,24 @@ def settle(conn) -> dict:
                 (row["id"], outcome, correct, brier, log_loss, now),
             )
             conn.execute("UPDATE predictions SET status = 'settled' WHERE id = ?", (row["id"],))
+            confident = float(row["confidence"] or 0) >= 0.25
+            taxonomy = f"{'correct' if correct else 'incorrect'}_{'high' if confident else 'low'}_confidence"
+            conn.execute(
+                "INSERT INTO debriefs (prediction_id, taxonomy, notes, created_at) VALUES (?,?,?,?)",
+                (
+                    row["id"],
+                    taxonomy,
+                    json.dumps(
+                        {
+                            "market": row["market"],
+                            "selection": row["selection"],
+                            "probability": round(p, 4),
+                            "outcome": outcome,
+                        }
+                    ),
+                    now,
+                ),
+            )
             conn.execute(
                 "INSERT OR REPLACE INTO outcomes (event_id, sport, home_score, away_score, total_goals, winner, settled_at) VALUES (?,?,?,?,?,?,?)",
                 (

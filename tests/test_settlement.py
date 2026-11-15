@@ -8,6 +8,7 @@ from app.services import settlement
 def seeded(conn):
     now = db.utcnow()
     with db.tx(conn):
+        conn.execute("DELETE FROM debriefs")
         conn.execute("DELETE FROM settlements")
         conn.execute("DELETE FROM predictions")
         conn.execute("DELETE FROM outcomes")
@@ -38,6 +39,16 @@ def test_settle_correct_pick(seeded):
     assert row["outcome"] == "home"
     assert row["brier_component"] == pytest.approx(0.09)
     assert row["log_loss_component"] == pytest.approx(0.3566749, rel=1e-4)
+
+
+def test_settle_writes_debriefs(seeded):
+    settlement.settle(seeded)
+    rows = {
+        r["prediction_id"]: r["taxonomy"]
+        for r in seeded.execute("SELECT prediction_id, taxonomy FROM debriefs").fetchall()
+    }
+    assert rows["p1"] == "correct_high_confidence"
+    assert rows["p2"] == "correct_low_confidence"
 
 
 def test_settle_totals_over(seeded):

@@ -10,6 +10,7 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 - `sportsprd.service` runs the FastAPI app as `www-data` (1 worker, 700 MB cap).
 - `sportsprd-cycle.timer` runs ingest → settle → predict → evidence every 30 minutes.
 - `sportsprd-backup.timer` runs a SQLite backup daily at 03:20 UTC into `/var/backups/sportsprd/` (7 kept).
+- `sportsprd-retrain.timer` retrains weekly (Monday 04:30 UTC), rebuilds the backtest, and runs a cycle. A retrain that passes the gate but does not beat the active model by 0.002 validation log loss is registered as `challenger` and does not publish.
 - SQLite lives at `/var/lib/sports-prediction/sports.sqlite` (WAL).
 
 ## API

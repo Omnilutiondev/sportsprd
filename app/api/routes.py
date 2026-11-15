@@ -123,7 +123,7 @@ def models():
         rows = conn.execute(
             "SELECT * FROM ("
             "  SELECT *, ROW_NUMBER() OVER (PARTITION BY sport, market ORDER BY trained_at DESC) AS rn"
-            "  FROM model_versions WHERE status IN ('active', 'shadow')"
+            "  FROM model_versions WHERE status IN ('active', 'shadow', 'challenger')"
             ") WHERE rn = 1 ORDER BY sport, market"
         ).fetchall()
     finally:

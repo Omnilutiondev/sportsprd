@@ -161,7 +161,32 @@ def fit_head(records: list[dict], target: str) -> dict:
     return result
 
 
+def decide_status(conn, market: str, payload: dict, force: bool = False) -> str:
+    if not payload["gate"]["pass"]:
+        return "shadow"
+    if force:
+        return "active"
+    active = conn.execute(
+        "SELECT metrics_json FROM model_versions WHERE sport = 'hockey' AND market = ? AND status = 'active'",
+        (market,),
+    ).fetchone()
+    if not active:
+        return "active"
+    try:
+        active_val = json.loads(active["metrics_json"])["validation_calibrated"]["log_loss"]
+    except (KeyError, TypeError, ValueError):
+        return "active"
+    new_val = payload["metrics"]["validation_calibrated"]["log_loss"]
+    return "active" if new_val < active_val - 0.002 else "challenger"
+
+
 def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--promote", action="store_true", help="promote a passing challenger to active")
+    args = parser.parse_args()
+
     db.init_db()
     conn = db.connect()
     try:
@@ -177,11 +202,9 @@ def main() -> int:
         totals_records = [dict(r, over_total=int(r["total_goals"] >= TOTAL_LINE)) for r in final_records]
         totals = fit_head(totals_records, "over_total")
 
-        for market, payload, artifact_name in (
-            ("moneyline", moneyline, "hockey_moneyline.joblib"),
-            ("totals", totals, "hockey_totals.joblib"),
-        ):
-            path = artifacts / artifact_name
+        for market, payload in (("moneyline", moneyline), ("totals", totals)):
+            version = f"hockey-{market}-{stamp}"
+            path = artifacts / f"{version}.joblib"
             joblib.dump({k: v for k, v in payload.items() if k != "metrics"}, path)
             card = settings.reports_dir / f"model_card_hockey_{market}.md"
             card.write_text(
@@ -213,10 +236,10 @@ def main() -> int:
                     ]
                 )
             )
-            status = "active" if payload["gate"]["pass"] else "shadow"
+            status = decide_status(conn, market, payload, force=args.promote)
             model_registry.register(
                 conn,
-                version=f"hockey-{market}-{stamp}",
+                version=version,
                 sport="hockey",
                 market=market,
                 artifact=path,

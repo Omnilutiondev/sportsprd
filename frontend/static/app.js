@@ -365,7 +365,9 @@ async function loadModels() {
       const m = (model.metrics && model.metrics.test_calibrated) || {};
       grid.append(el("article", { class: "model-card" },
         el("h3", {}, `${model.sport} ${model.market}`,
-          model.status === "shadow" ? el("span", { class: "chip", style: "margin-left:8px", text: "shadow" }) : null),
+          model.status !== "active"
+            ? el("span", { class: `chip ${model.status === "challenger" ? "warm" : ""}`, style: "margin-left:8px", text: model.status })
+            : null),
         el("div", { class: "ver", text: model.version }),
         el("div", { class: "model-metrics" },
           el("span", { text: "log loss" }), el("b", { text: fixed(m.log_loss) }),
