@@ -65,8 +65,11 @@ jobs:
                   f.write(f"KAGGLE_KEY={key}\n")
               print("Kaggle legacy credentials configured")
           else:
+              token = "".join(raw.split())
+              if not token:
+                  raise SystemExit("KAGGLE secret is empty after normalization")
               with open(env_file, "a", encoding="utf-8") as f:
-                  f.write(f"KAGGLE_API_TOKEN={raw}\n")
+                  f.write(f"KAGGLE_API_TOKEN={token}\n")
               print("Kaggle access token configured")
           PY
 
