@@ -144,6 +144,27 @@ function gameCard(event, ml, totals) {
     : null;
   const confidence = Math.max(ml.confidence || 0, totals ? totals.confidence || 0 : 0);
 
+  const details = el("div", { class: "card-details", hidden: "" });
+  const detailsBtn = el("button", {
+    class: "details-btn", type: "button", "aria-expanded": "false", text: "Details",
+  });
+  detailsBtn.addEventListener("click", async () => {
+    const opening = details.hidden;
+    details.hidden = !opening;
+    detailsBtn.setAttribute("aria-expanded", String(opening));
+    detailsBtn.textContent = opening ? "Hide" : "Details";
+    if (!opening || details.dataset.loaded === "1") return;
+    details.dataset.loaded = "1";
+    details.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
+    try {
+      const data = await getJSON(`${API}/events/${event.event_id}/insights`);
+      details.replaceChildren(...renderInsights(data));
+    } catch {
+      details.dataset.loaded = "";
+      details.replaceChildren(el("div", { class: "insight-empty", text: "Could not load details." }));
+    }
+  });
+
   return el("article", { class: "game-card" },
     el("div", { class: "game-meta" },
       el("span", { class: "time", text: when(event.start_time_utc) }),
@@ -180,13 +201,156 @@ function gameCard(event, ml, totals) {
     el("div", { class: "card-foot" },
       el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
       el("span", { text: ml.model_version.replace(/^(hockey|tennis)-/, "") }),
-      el("span", { text: `data ${ago(event.freshness_seconds)}` }),
+      el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
+      detailsBtn,
     ),
+    details,
   );
 }
 
-async function loadSportBoard(sport, gridSelector, noteSelector, label) {
-  const grid = $(gridSelector);
+function insightBlock(title, rows, note) {
+  return el("div", { class: "insight-block" },
+    el("h4", { text: title }),
+    ...rows,
+    note ? el("p", { class: "insight-note", text: note }) : null,
+  );
+}
+
+function scoreLine(item) {
+  if (item.score_detail) return item.score_detail;
+  if (item.home_score !== null && item.home_score !== undefined) return `${item.home_score}–${item.away_score}`;
+  if (item.team_score !== null && item.team_score !== undefined) return `${item.team_score}–${item.opponent_score}`;
+  return "—";
+}
+
+function renderInsights(data) {
+  const blocks = [];
+
+  if (data.derived && data.derived.items && data.derived.items.length) {
+    blocks.push(insightBlock(
+      "Likelihood",
+      data.derived.items.map((item) => el("div", { class: "insight-row" },
+        el("span", { text: item.label }),
+        el("b", { text: pct(item.probability) }),
+      )),
+      data.derived.note,
+    ));
+  }
+
+  const h2h = data.h2h || [];
+  blocks.push(insightBlock(
+    "Head to head",
+    h2h.length
+      ? h2h.map((m) => el("div", { class: "insight-row" },
+          el("span", { text: `${m.date} · ${m.home} v ${m.away}` }),
+          el("b", { text: scoreLine(m) }),
+        ))
+      : [el("div", { class: "insight-empty", text: "No previous meetings in the dataset." })],
+  ));
+
+  for (const side of ["home", "away"]) {
+    const rows = (data.form && data.form[side]) || [];
+    blocks.push(insightBlock(
+      `Recent form · ${data.event[side] || side}`,
+      rows.length
+        ? rows.map((f) => el("div", { class: "insight-row" },
+            el("span", { text: `${f.date} · ${f.venue} v ${f.opponent}` }),
+            el("b", {},
+              el("span", { class: f.result === "W" ? "w" : f.result === "L" ? "l" : "", text: f.result || "—" }),
+              " ",
+              f.score_detail || (f.team_score !== null && f.team_score !== undefined
+                ? `${f.team_score}–${f.opponent_score}`
+                : ""),
+            ),
+          ))
+        : [el("div", { class: "insight-empty", text: "No recent games." })],
+    ));
+  }
+  return blocks;
+}
+
+const BOARD_IDS = {
+  hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", label: "NHL" },
+  tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", label: "ATP / WTA" },
+};
+const BOARDS = {};
+
+function boardState(sport) {
+  try {
+    return JSON.parse(localStorage.getItem(`sportsprd.filters.${sport}`)) || { min: 0, sort: "time" };
+  } catch {
+    return { min: 0, sort: "time" };
+  }
+}
+
+function saveBoardState(sport, state) {
+  try { localStorage.setItem(`sportsprd.filters.${sport}`, JSON.stringify(state)); } catch { /* storage blocked */ }
+}
+
+function wireBoardFilters(sport) {
+  const ids = BOARD_IDS[sport];
+  const bar = $(ids.filters);
+  if (!bar) return;
+  const state = boardState(sport);
+  const sync = () => {
+    bar.querySelectorAll("[data-min]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.min) === Number(state.min)));
+    });
+    bar.querySelectorAll("[data-sort]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.sort === state.sort));
+    });
+  };
+  bar.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.min !== undefined) state.min = Number(btn.dataset.min);
+    else if (btn.dataset.sort) state.sort = btn.dataset.sort;
+    saveBoardState(sport, state);
+    sync();
+    renderBoard(sport);
+  });
+  sync();
+}
+
+function renderBoard(sport) {
+  const board = BOARDS[sport];
+  const ids = BOARD_IDS[sport];
+  if (!board) return;
+  const state = boardState(sport);
+  let cards = board.cards.filter((c) => (c.ml.confidence || 0) >= Number(state.min || 0));
+  cards = cards.slice().sort((a, b) =>
+    state.sort === "confidence"
+      ? (b.ml.confidence || 0) - (a.ml.confidence || 0)
+      : new Date(a.event.start_time_utc) - new Date(b.event.start_time_utc),
+  );
+
+  board.grid.replaceChildren();
+  $(ids.count).textContent = `${cards.length} of ${board.cards.length}`;
+
+  if (!board.cards.length) {
+    board.grid.append(el("div", { class: "empty" },
+      `No published ${ids.label} estimates right now. Fixtures appear after the next ingest.`));
+    return;
+  }
+  if (!cards.length) {
+    board.grid.append(el("div", { class: "empty" },
+      "No estimates at or above this confidence. Lower the filter to see the full board."));
+    return;
+  }
+
+  $(ids.note).textContent = `${ids.label} · moneyline · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)}`;
+  for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
+    const fresh = m.data_freshness_seconds;
+    const card = gameCard(event, m, t);
+    const foot = card.querySelector(".card-foot .fresh");
+    if (foot && fresh !== null) foot.textContent = `data ${ago(fresh)}`;
+    board.grid.append(card);
+  }
+}
+
+async function loadSportBoard(sport) {
+  const ids = BOARD_IDS[sport];
+  const grid = $(ids.grid);
   try {
     const ml = await getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`);
     let totals = { predictions: [] };
@@ -199,31 +363,17 @@ async function loadSportBoard(sport, gridSelector, noteSelector, label) {
       const entry = byEvent.get(row.event_id);
       if (entry) entry.totals = row;
     }
-    const cards = [...byEvent.values()].filter((e) => e.ml);
-    grid.replaceChildren();
-    if (!cards.length) {
-      grid.append(el("div", { class: "empty" },
-        `No published ${label} estimates right now. Fixtures appear after the next ingest.`));
-      return;
-    }
-    $(noteSelector).textContent = `${label} · moneyline · ${cards.length} upcoming · showing the next ${Math.min(24, cards.length)}`;
-    for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
-      const fresh = m.data_freshness_seconds;
-      const card = gameCard(event, m, t);
-      const foot = card.querySelector(".card-foot span:last-child");
-      if (foot && fresh !== null) foot.textContent = `data ${ago(fresh)}`;
-      grid.append(card);
-    }
+    BOARDS[sport] = { cards: [...byEvent.values()].filter((e) => e.ml), grid };
+    renderBoard(sport);
   } catch {
-    grid.replaceChildren(errorState(label, () => loadSportBoard(sport, gridSelector, noteSelector, label)));
+    grid.replaceChildren(errorState(ids.label, () => loadSportBoard(sport)));
   }
 }
 
 function loadBoard() {
-  return Promise.all([
-    loadSportBoard("hockey", "#board-grid", "#board-note", "NHL"),
-    loadSportBoard("tennis", "#tennis-grid", "#tennis-note", "ATP / WTA"),
-  ]);
+  wireBoardFilters("hockey");
+  wireBoardFilters("tennis");
+  return Promise.all([loadSportBoard("hockey"), loadSportBoard("tennis")]);
 }
 
 /* ---------- track record ---------- */

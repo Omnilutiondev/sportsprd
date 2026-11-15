@@ -61,8 +61,8 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                     start = date.strftime("%Y-%m-%dT12:00:00Z")
                     home_score, away_score = (1, 0) if home == winner else (0, 1)
                     conn.execute(
-                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, source, source_url, license, ingested_at, updated_at) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, score_detail, source, source_url, license, ingested_at, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
                             _event_id(tour, row),
                             "tennis",
@@ -76,6 +76,7 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                             home_score,
                             away_score,
                             1,
+                            str(row.score) if hasattr(row, "score") else None,
                             SOURCE,
                             SOURCE_URL,
                             LICENSE,

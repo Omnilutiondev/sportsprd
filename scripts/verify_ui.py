@@ -67,6 +67,21 @@ def run() -> int:
         if page.locator("#tennis-grid > *").count() == 0:
             failures.append("tennis board did not render")
         page.locator("#tennis").screenshot(path=str(OUT / "ui-tennis.png"))
+
+        total_cards = page.locator("#board-grid .game-card").count()
+        page.click('#board-filters [data-min="0.3"]')
+        page.wait_for_timeout(200)
+        filtered = page.locator("#board-grid .game-card").count()
+        if filtered > total_cards or filtered == 0:
+            failures.append(f"confidence filter did not narrow the board ({total_cards} -> {filtered})")
+        page.click('#board-filters [data-min="0"]')
+
+        page.locator("#board-grid .game-card .details-btn").first.click()
+        page.wait_for_selector("#board-grid .card-details:not([hidden]) .insight-row", timeout=10000)
+        rows = page.locator("#board-grid .card-details:not([hidden]) .insight-row").count()
+        if rows == 0:
+            failures.append("game details did not render insights")
+        page.locator("#board").screenshot(path=str(OUT / "ui-board-details.png"))
         page.locator("#record").screenshot(path=str(OUT / "ui-record.png"))
         page.locator("#data").screenshot(path=str(OUT / "ui-data.png"))
 

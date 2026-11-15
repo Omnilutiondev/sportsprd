@@ -22,6 +22,7 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 | `/api/v1/events` | fixtures (`sport`, `status`, `limit`) |
 | `/api/v1/predictions` | published estimates with teams and settlement |
 | `/api/v1/predictions/{id}/brief` | full context bundle: model, features, evidence, calibration, backtest |
+| `/api/v1/events/{id}/insights` | head-to-head, recent form with scores, derived threshold probabilities |
 | `/api/v1/models` | active model versions, metrics, artifact hashes |
 | `/api/v1/calibration` | reliability bins |
 | `/api/v1/track-record` | settled accuracy, Brier, log loss, ECE |

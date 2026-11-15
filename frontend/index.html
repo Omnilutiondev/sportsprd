@@ -62,6 +62,18 @@
         <h2 id="board-title">Live board</h2>
         <p class="note" id="board-note">NHL · moneyline and total goals · published before puck drop</p>
       </div>
+      <div class="filters" id="board-filters" role="group" aria-label="Hockey board filters">
+        <span class="filter-label">Confidence</span>
+        <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <span class="filter-label">Sort</span>
+        <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
+        <button class="filter-btn" type="button" data-sort="confidence" aria-pressed="false">Confidence</button>
+        <span class="filter-count" id="board-count"></span>
+      </div>
       <div class="board" id="board-grid" aria-live="polite">
         <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
       </div>
@@ -71,6 +83,18 @@
       <div class="section-head">
         <h2 id="tennis-title">Tennis board</h2>
         <p class="note" id="tennis-note">ATP and WTA · moneyline · published before the first serve</p>
+      </div>
+      <div class="filters" id="tennis-filters" role="group" aria-label="Tennis board filters">
+        <span class="filter-label">Confidence</span>
+        <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <span class="filter-label">Sort</span>
+        <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
+        <button class="filter-btn" type="button" data-sort="confidence" aria-pressed="false">Confidence</button>
+        <span class="filter-count" id="tennis-count"></span>
       </div>
       <div class="board" id="tennis-grid" aria-live="polite">
         <div class="skeleton"></div><div class="skeleton"></div>

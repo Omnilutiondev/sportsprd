@@ -45,6 +45,9 @@ def init_db(path: Path | None = None) -> None:
             columns = {r["name"] for r in conn.execute("PRAGMA table_info(predictions)")}
             if "raw_probability" not in columns:
                 conn.execute("ALTER TABLE predictions ADD COLUMN raw_probability REAL")
+            event_columns = {r["name"] for r in conn.execute("PRAGMA table_info(events)")}
+            if "score_detail" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN score_detail TEXT")
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
             if not row or row["v"] is None:
                 conn.execute(

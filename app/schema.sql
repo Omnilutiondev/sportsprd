@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS events (
     home_score INTEGER,
     away_score INTEGER,
     is_final INTEGER NOT NULL DEFAULT 0,
+    score_detail TEXT,
     source TEXT NOT NULL,
     source_url TEXT,
     license TEXT,
