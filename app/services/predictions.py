@@ -46,11 +46,57 @@ def _confidence(p: float) -> float:
 
 def _freshness(conn, sport: str, now: datetime) -> int:
     row = conn.execute(
-        "SELECT MAX(updated_at) AS ts FROM events WHERE sport = ? AND is_final = 1", (sport,)
+        "SELECT MAX(updated_at) AS ts FROM events WHERE sport = ?", (sport,)
     ).fetchone()
     if not row or not row["ts"]:
         return 0
     return int((now - _parse(row["ts"])).total_seconds())
+
+
+def subq_context(conn, *, event_id, sport, market, selection, probability, confidence, freshness, model_row) -> dict:
+    try:
+        metrics = json.loads(model_row["metrics_json"])
+    except (TypeError, ValueError):
+        metrics = {}
+    test = metrics.get("test_calibrated") or {}
+    base = ((metrics.get("baselines") or {}).get("base_rate") or {})
+    event = conn.execute(
+        "SELECT e.league, e.start_time_utc, th.name AS home_name, ta.name AS away_name FROM events e "
+        "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+        "WHERE e.id = ?",
+        (event_id,),
+    ).fetchone()
+    evidence = conn.execute(
+        "SELECT COUNT(*) AS n FROM evidence WHERE event_id = ?", (event_id,)
+    ).fetchone()["n"]
+    selection_team = None
+    if event:
+        selection_team = event["home_name"] if selection == "home" else event["away_name"]
+    claim = (
+        f"{selection_team or selection} wins with probability {probability * 100:.1f}%"
+        if market == "moneyline"
+        else f"{selection} covers the {market} line with probability {probability * 100:.1f}%"
+    )
+    return {
+        "sport": sport,
+        "league": event["league"] if event else None,
+        "market": market,
+        "selection": selection,
+        "selection_team": selection_team,
+        "probability": probability,
+        "probability_meaning": "the probability that the stated selection wins",
+        "claim": claim,
+        "confidence": confidence,
+        "data_freshness_seconds": freshness,
+        "event_start_utc": event["start_time_utc"] if event else None,
+        "evidence_items": evidence,
+        "model_version": model_row["version"],
+        "model_trained_through": model_row["train_end"],
+        "model_test_log_loss": test.get("log_loss"),
+        "model_test_accuracy": test.get("accuracy"),
+        "model_test_n": test.get("n"),
+        "base_rate_log_loss": base.get("log_loss"),
+    }
 
 
 def generate(conn, horizon_days: int = 10) -> dict:
@@ -164,15 +210,17 @@ def generate(conn, horizon_days: int = 10) -> dict:
                                 "prediction_id": pred_id,
                                 "event_id": record["event_id"],
                                 "market": market,
-                                "context": {
-                                    "sport": sport,
-                                    "market": market,
-                                    "selection": selection,
-                                    "probability": round(probability, 4),
-                                    "confidence": confidence,
-                                    "data_freshness_seconds": freshness,
-                                    "model_version": model_row["version"],
-                                },
+                                "context": subq_context(
+                                    conn,
+                                    event_id=record["event_id"],
+                                    sport=sport,
+                                    market=market,
+                                    selection=selection,
+                                    probability=round(probability, 4),
+                                    confidence=confidence,
+                                    freshness=freshness,
+                                    model_row=model_row,
+                                ),
                             }
                         )
                     created += 1
@@ -198,8 +246,8 @@ def generate(conn, horizon_days: int = 10) -> dict:
                             (candidate["prediction_id"],),
                         )
                     game.resolve_clock(conn, "settle", f"{candidate['event_id']}:{candidate['market']}")
-                elif verdict["decision"] == "review":
-                    game.enqueue_vetting(conn, candidate["prediction_id"], "subq_review")
+                elif verdict["decision"] in ("review", "abstain"):
+                    game.enqueue_vetting(conn, candidate["prediction_id"], f"subq_{verdict['decision']}")
 
         per_sport[sport] = sport_created
 

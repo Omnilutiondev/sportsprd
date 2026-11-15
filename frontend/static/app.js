@@ -722,11 +722,28 @@ async function loadOps() {
         }))
       : el("div", { class: "empty", text: "No runs recorded yet." });
 
+    const subq = data.subq || {};
+    const subqCounts = subq.counts || {};
+    const subqBlock = el("div", {},
+      el("div", { class: "pair" },
+        ...Object.entries(subqCounts).map(([key, value]) => el("span", {}, `${key} `, el("b", { text: String(value) }))),
+        el("span", {}, "vetting queue ", el("b", { text: String((data.vetting || []).length) })),
+      ),
+      (subq.recent || []).length
+        ? el("ul", { class: "evidence" }, ...subq.recent.slice(0, 3).map((r) => el("li", {},
+            el("span", { text: `${r.decision}${r.risk ? ` · ${r.risk}` : ""} ${r.reason || ""}` }),
+            el("span", { class: "src", text: `${r.latency_ms || 0}ms · ${ago(Math.round((Date.now() - new Date(r.created_at).getTime()) / 1000))}` }),
+          )))
+        : null,
+    );
+
     target.replaceChildren(
       el("div", { class: "ops-sub", text: "Board facts" }),
       factGrid,
       el("div", { class: "ops-sub", text: "Job queue" }),
       queueLine,
+      el("div", { class: "ops-sub", text: "SubQ gate" }),
+      subqBlock,
       el("div", { class: "ops-sub", text: "Open clocks" }),
       clockBlock,
       el("div", { class: "ops-sub", text: "Recent runs" }),

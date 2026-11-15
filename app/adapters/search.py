@@ -85,11 +85,11 @@ def refresh(conn, max_events: int = 5) -> dict:
         dict(r)
         for r in conn.execute(
             """
-            SELECT e.id, e.start_time_utc, th.name AS home_name, ta.name AS away_name
+            SELECT e.id, e.sport, e.start_time_utc, th.name AS home_name, ta.name AS away_name
             FROM events e
             LEFT JOIN teams th ON th.id = e.home_team_id
             LEFT JOIN teams ta ON ta.id = e.away_team_id
-            WHERE e.sport = 'hockey' AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?
+            WHERE e.sport IN ('hockey', 'tennis') AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?
             ORDER BY e.start_time_utc LIMIT ?
             """,
             (now, horizon, max_events),
@@ -99,7 +99,10 @@ def refresh(conn, max_events: int = 5) -> dict:
     linked = 0
     sources: dict[str, int] = {}
     for event in events:
-        query = f"{event['away_name']} at {event['home_name']} NHL injury report lineup"
+        if event["sport"] == "tennis":
+            query = f"{event['away_name']} vs {event['home_name']} tennis match preview"
+        else:
+            query = f"{event['away_name']} at {event['home_name']} NHL injury report lineup"
         started = time.perf_counter()
         try:
             results, provider = search(query, limit=5)
@@ -123,7 +126,7 @@ def refresh(conn, max_events: int = 5) -> dict:
                     (
                         evidence_id,
                         event["id"],
-                        "hockey",
+                        event["sport"],
                         provider,
                         item["url"],
                         item["title"],
