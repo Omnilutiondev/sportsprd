@@ -17,14 +17,13 @@ Build a standalone sports prediction app with:
 - volleyball and esports in shadow mode;
 - temporary GitHub/CSV data now, replaced by Kaggle datasets;
 - odds ingestion and cleaning before any model or UI use;
-- a promptable Bet Builder;
 - search-backed evidence and citations;
 - a prediction ledger, settlement engine, debriefs, and learning loop;
 - ClodHost hosting for API and frontend;
 - local hot storage and Kaggle cold/training storage;
 - no paid plans, no multi-account, no agent-accepted ToS.
 
-Wednesday is realistic for the hockey vertical slice, dashboard, health, deploy, basic evidence, and Bet Builder MVP. Full four-sport live coverage and full auto-retraining are post-launch.
+Wednesday is realistic for the hockey vertical slice, dashboard, health, deploy, and basic evidence. Full four-sport live coverage and full auto-retraining are post-launch. The Bet Builder is a separate local build with its own PRD.
 
 ## 2. Reuse audit from the existing Paperclip work
 
@@ -62,7 +61,6 @@ FastAPI app
     odds
     settlement
     evidence
-    bet_builder
     model_registry
   adapters/
     sports_data
@@ -106,7 +104,6 @@ models
 predictions
 settlement
 evidence
-bet_builder
 registry
 api
 ui
@@ -224,8 +221,6 @@ evidence
 source_reliability
 vetting_queue
 debriefs
-bet_builder_runs
-bet_builder_legs
 jobs
 run_journal
 run_steps
@@ -255,12 +250,10 @@ Use it for:
 - `publish_gate`: publish, abstain, or review
 - `risk_tier`: low, medium, high
 - `source_conflict`: trust model, trust source, or abstain
-- `bet_builder_intent`: classify constraints when the prompt is ambiguous
 
 Do not use it for:
 
 - numeric probability prediction
-- final Bet Builder optimization
 - replacing deterministic rules
 - anything that blocks the app if SubQ is unavailable
 
@@ -297,27 +290,14 @@ Rules:
 - prompt-injection tests required
 - no direct probability change from one article
 
-## 9. Bet Builder
+## 9. Separate local Bet Builder
 
-MVP:
+The Bet Builder is not part of the ClodHost build.
 
-- prompt or form constraints
-- max 3 legs
-- independent probability
-- minimum edge filter
-- one leg per event
-- no same-game parlay
-- safest / best value / balanced modes
-- correlation warnings
-- no auto-bet
-
-Full version:
-
-- cross-sport correlation
-- max 6 legs
-- beam search or dynamic programming
-- bookmaker parlay price validation
-- backtested combo performance
+- PRD: `docs/bet-builder-prd.md`
+- Host: owner’s local machine
+- Data source: sportsprd read-only predictions API
+- No auto-betting, money handling, bookmaker integration, or affiliate links
 
 ## 10. Learning loop
 
@@ -497,7 +477,6 @@ Deliverables:
 - hockey live
 - tennis shadow
 - volleyball/esports shadow
-- Bet Builder MVP
 - launch checklist
 - status page
 
@@ -568,25 +547,22 @@ Deliverables:
 ### P1 — launch differentiators
 - search evidence and citations
 - SubQ publish gate
-- Bet Builder MVP
 - track record
 - tennis shadow
 - data-quality dashboard
 
 ### P2 — after launch
-- full Bet Builder optimizer
 - cross-sport correlation
 - automated retraining
 - champion/challenger promotion
 - ensemble weighting
 - volleyball/esports live
 - auth
-- Vercel frontend
-- daily email/SMS brief
+- opt-in transactional alert digest
 
 ## 14. Testing and quality gates
 
-- TDD for domain logic, settlement, probability math, Bet Builder
+- TDD for domain logic, settlement, and probability math
 - BDD for product behavior
 - unit, contract, integration, E2E, smoke, property-based, load
 - import-linter boundary tests
@@ -624,17 +600,15 @@ Retention:
 - models: champion + 2 challengers
 - backups: 7 daily, 4 weekly, 3 monthly
 
-## 15A. ClodHost compliance constraints
+## 15A. Operating scope
 
-These are hard constraints from the ClodHost terms.
-
-- **No SSH.** All server interaction goes through the official ClodHost chat interface. Do not add SSH deploy keys or GitHub Actions SSH deployment.
-- **No automated use of the included Claude account.** Do not use ClodHost chat credentials from scripts, cron, queues, webhooks, bots, relays, or self-prompting agents.
-- **No background sub-agent loops.** The Run & Improve Pod uses deterministic Python jobs. If an LLM is needed, use a separate user-supplied external API key, not the included ClodHost Claude account.
-- **No scraping in violation of third-party terms.** Use authorized APIs and official RSS feeds. Do not ship OddsPortal, Pinnacle, or DuckDuckGo scrapers as automated production sources.
-- **Email/SMS are transactional only.** ClodHost limits: 100 emails and 100 texts per account per 24 hours. No marketing or bulk mail. Park email/SMS until there is an opt-in transactional use case.
-- **Gambling is not specifically named in the terms.** The relevant clauses are law compliance and not facilitating illegal activity. Keep the app non-commercial, no bet acceptance, no money handling, no bookmaker integration, no affiliate links, age gate, and jurisdiction restrictions. Keep the Bet Builder behind a feature flag and ask ClodHost support for written confirmation before making it public.
-- **Resource limits.** The S plan is 4 GB RAM / 40 GB disk. Keep the app within 1 uvicorn worker, 2 search workers, and the local/Kaggle split.
+- ClodHost hosts sportsprd analytics, predictions, calibration, evidence, and the neutral read-only API.
+- The Bet Builder is a separate local build documented in `docs/bet-builder-prd.md`.
+- All server interaction uses the official ClodHost chat interface.
+- Background jobs are deterministic Python or authorized external API calls.
+- Data sources are authorized APIs and official RSS feeds.
+- Email and SMS are transactional only.
+- The app uses 1 uvicorn worker, 2 search workers, and the local/Kaggle storage split.
 
 ## 16. Risks and mitigations
 
@@ -658,7 +632,7 @@ These are hard constraints from the ClodHost terms.
 - odds provider keys
 - search provider keys
 - GitHub Actions secrets
-- chat-driven deploy path (no SSH)
+- chat-driven deploy path
 - final confirmation of volleyball/esports shadow mode
 
 ## 18. Definition of done for launch
