@@ -999,6 +999,31 @@ Zero technical debt is not realistic. **No unmanaged technical debt** is the sta
 - complexity and duplication thresholds are enforced in review
 - refactoring is behavior-preserving and test-backed
 
+### 8.4 Odds data cleaning and validation
+
+No raw odds feed may reach a model or the frontend.
+
+Pipeline:
+
+```text
+odds_raw -> odds_normalized -> odds_validated -> odds_snapshots
+```
+
+Required checks:
+
+- convert American and fractional odds to decimal
+- normalize bookmaker names
+- map market and selection names to enums
+- validate decimal odds range and reject placeholders
+- validate line values against sport rules
+- deduplicate events by sport, date, and teams
+- reject stale snapshots
+- validate no-vig probability sums
+- quarantine bad rows with the source and reason
+- emit a coverage report per sport, book, and market
+- alert when a source’s coverage drops
+- never backfill missing odds with invented values
+
 ## 9. Data contracts
 
 Every event:
@@ -1118,6 +1143,14 @@ Rules:
 - log request IDs, not payload secrets
 - responsible-gambling disclaimer and age gate
 - no auto-bet path
+
+### 12.1 Required footer copy
+
+Every page must show this footer:
+
+> Predictions are statistical estimates, not guarantees. No bet is risk-free. This app does not accept bets or handle money. You must be of legal age in your jurisdiction. If you or someone you know has a gambling problem, contact your local gambling-support service.
+
+The jurisdiction-specific helpline can be added later without changing the rest of the footer.
 
 ## 13. Definition of done
 
