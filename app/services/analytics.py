@@ -89,6 +89,98 @@ def track_record(conn, sport: str | None = None) -> dict:
     return {"overall": _summary(rows), "by_market": by_market, "by_confidence": buckets}
 
 
+def backtest(conn, sport: str, market: str = "moneyline") -> dict:
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT probability, correct FROM backtest_predictions WHERE sport = ? AND market = ?",
+            (sport, market),
+        ).fetchall()
+    ]
+    if not rows:
+        return {"sport": sport, "market": market, "n": 0, "bins": []}
+    n = len(rows)
+    bins = _bins(rows)
+    summary = {
+        "n": n,
+        "accuracy": round(sum(r["correct"] for r in rows) / n, 4),
+        "brier": round(sum((r["probability"] - r["correct"]) ** 2 for r in rows) / n, 4),
+        "log_loss": round(
+            -sum(
+                math.log(r["probability"] if r["correct"] else max(1e-12, 1 - r["probability"]))
+                for r in rows
+            )
+            / n,
+            4,
+        ),
+        "ece": round(
+            sum(abs(b["observed"] - b["mean_pred"]) * b["n"] / n for b in bins if b["n"] and b["mean_pred"] is not None),
+            4,
+        ),
+    }
+    return {"sport": sport, "market": market, **summary, "bins": bins}
+
+
+def data_quality(conn) -> dict:
+    from ..services.model_registry import sha256_file
+    from pathlib import Path
+
+    checks: list[dict] = []
+
+    def add(name, status, detail):
+        checks.append({"check": name, "status": status, "detail": detail})
+
+    row = conn.execute("SELECT MAX(updated_at) AS ts FROM events").fetchone()
+    if row and row["ts"]:
+        from datetime import datetime, timezone
+
+        age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(row["ts"].replace("Z", "+00:00"))).total_seconds() / 3600
+        add("ingest_freshness", "ok" if age_h < 24 else "warn", f"{age_h:.1f}h since last ingest")
+    else:
+        add("ingest_freshness", "fail", "no events ingested")
+
+    missing = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE is_final = 1 AND (home_score IS NULL OR away_score IS NULL)"
+    ).fetchone()["n"]
+    add("missing_scores", "ok" if missing == 0 else "fail", f"{missing} completed events without a score")
+
+    future_final = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE is_final = 1 AND start_time_utc > ?", (db.utcnow(),)
+    ).fetchone()["n"]
+    add("future_marked_final", "ok" if future_final == 0 else "fail", f"{future_final} future events marked final")
+
+    dupes = conn.execute(
+        "SELECT COUNT(*) AS n FROM (SELECT event_id, market, COUNT(*) c FROM predictions WHERE status IN ('published','settled') GROUP BY event_id, market HAVING c > 1)"
+    ).fetchone()["n"]
+    add("duplicate_predictions", "ok" if dupes == 0 else "warn", f"{dupes} event/market pairs with more than one open prediction")
+
+    models = conn.execute(
+        "SELECT * FROM ("
+        "  SELECT *, ROW_NUMBER() OVER (PARTITION BY sport, market ORDER BY trained_at DESC) AS rn"
+        "  FROM model_versions WHERE status IN ('active','shadow')"
+        ") WHERE rn = 1"
+    ).fetchall()
+    for model in models:
+        path = Path(model["artifact_path"])
+        if not path.exists():
+            add(f"artifact:{model['version']}", "fail", "artifact missing")
+        elif sha256_file(path) != model["sha256"]:
+            add(f"artifact:{model['version']}", "fail", "hash mismatch")
+        else:
+            add(f"artifact:{model['version']}", "ok", "hash verified")
+
+    for sport in ("hockey", "tennis"):
+        live = _summary(_settled(conn, sport, None))
+        if live.get("n", 0) >= 50:
+            back = backtest(conn, sport)
+            drift = abs(live["ece"] - back.get("ece", 0))
+            add(f"calibration_drift:{sport}", "ok" if drift < 0.05 else "warn", f"live ECE {live['ece']} vs backtest {back.get('ece')}")
+        else:
+            add(f"calibration_drift:{sport}", "ok", f"insufficient live settlements ({live.get('n', 0)})")
+
+    return {"checked_at": db.utcnow(), "checks": checks}
+
+
 def coverage(conn) -> dict:
     sports = [
         dict(r)

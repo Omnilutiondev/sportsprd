@@ -56,6 +56,15 @@ def run() -> int:
         if "unreachable" in status_text.lower():
             failures.append("status strip reports API unreachable")
 
+        if page.locator("#backtest-panels .panel").count() < 2:
+            failures.append("backtest panels missing")
+        if page.locator("#quality-panel table tr").count() < 3:
+            failures.append("data-quality table missing")
+        if page.locator("#evidence-list li").count() == 0:
+            failures.append("evidence citations missing")
+        page.locator("#record").screenshot(path=str(OUT / "ui-record.png"))
+        page.locator("#data").screenshot(path=str(OUT / "ui-data.png"))
+
         page.screenshot(path=str(OUT / "ui-desktop.png"), full_page=True)
 
         mobile = browser.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 844})

@@ -106,7 +106,7 @@ async function loadStatus() {
     dot.className = "status-dot";
     if (freshness === null || freshness > 21600) dot.classList.add("stale");
     $("#status-text").textContent = freshness === null ? "No data yet" : `Data live · ${ago(freshness)}`;
-    const ml = models.models.find((m) => m.market === "moneyline");
+    const ml = models.models.find((m) => m.sport === "hockey" && m.market === "moneyline");
     $("#status-model").textContent = ml ? ml.version : "—";
     $("#status-fresh").textContent = ago(freshness);
     $("#status-open").textContent = String(status.published_predictions);
@@ -364,7 +364,8 @@ async function loadModels() {
     for (const model of data.models) {
       const m = (model.metrics && model.metrics.test_calibrated) || {};
       grid.append(el("article", { class: "model-card" },
-        el("h3", { text: `Hockey ${model.market}` }),
+        el("h3", {}, `${model.sport} ${model.market}`,
+          model.status === "shadow" ? el("span", { class: "chip", style: "margin-left:8px", text: "shadow" }) : null),
         el("div", { class: "ver", text: model.version }),
         el("div", { class: "model-metrics" },
           el("span", { text: "log loss" }), el("b", { text: fixed(m.log_loss) }),
@@ -431,7 +432,7 @@ async function loadEvidence() {
           : null;
         return el("li", {},
           el("a", { href: item.url, target: "_blank", rel: "noopener noreferrer", text: item.title }),
-          el("span", { class: "src", text: `${item.source} · ${ago(seconds)}` }),
+          el("span", { class: "src", text: `${item.source} · ${item.linked_events} fixture${item.linked_events === 1 ? "" : "s"} · ${ago(seconds)}` }),
         );
       }),
     ));
@@ -440,10 +441,72 @@ async function loadEvidence() {
   }
 }
 
+function backtestPanel(title, data, note) {
+  if (!data || !data.n) {
+    return el("div", { class: "panel" },
+      el("div", { class: "section-head", style: "margin-bottom:10px" }, el("h2", { style: "font-size:16px", text: title })),
+      el("div", { class: "empty", text: "No backtest rows yet." }),
+    );
+  }
+  return el("div", { class: "panel" },
+    el("div", { class: "section-head", style: "margin-bottom:10px" },
+      el("h2", { style: "font-size:16px", text: title }),
+      el("p", { class: "note", text: note }),
+    ),
+    el("div", { class: "model-metrics", style: "margin-bottom:14px" },
+      el("span", { text: "games" }), el("b", { text: String(data.n) }),
+      el("span", { text: "accuracy" }), el("b", { text: pct(data.accuracy) }),
+      el("span", { text: "log loss" }), el("b", { text: fixed(data.log_loss) }),
+      el("span", { text: "ECE" }), el("b", { text: fixed(data.ece) }),
+    ),
+    reliabilityChart(data.bins),
+  );
+}
+
+async function loadBacktest() {
+  const target = $("#backtest-panels");
+  try {
+    const [hockey, tennis] = await Promise.all([
+      getJSON(`${API}/backtest?sport=hockey&market=moneyline`),
+      getJSON(`${API}/backtest?sport=tennis&market=moneyline`),
+    ]);
+    target.replaceChildren(
+      backtestPanel("Hockey moneyline", hockey, "2026 holdout · home-win probability"),
+      backtestPanel("Tennis moneyline", tennis, "2025–2026 holdout · player-A win probability"),
+    );
+  } catch {
+    target.replaceChildren(errorState("The backtest", loadBacktest));
+  }
+}
+
+async function loadQuality() {
+  const target = $("#quality-panel");
+  if (!target) return;
+  try {
+    const data = await getJSON(`${API}/data-quality`);
+    target.replaceChildren(el("table", { class: "data" },
+      el("thead", {}, el("tr", {},
+        el("th", { text: "Check" }),
+        el("th", { text: "Status" }),
+        el("th", { text: "Detail" }),
+      )),
+      el("tbody", {}, ...data.checks.map((c) => el("tr", {},
+        el("td", { text: c.check }),
+        el("td", {}, el("span", { class: `chip ${c.status}`, text: c.status })),
+        el("td", { text: c.detail }),
+      ))),
+    ));
+  } catch {
+    target.replaceChildren(errorState("Data quality", loadQuality));
+  }
+}
+
 initGate();
 loadStatus();
 loadBoard();
 loadRecord();
+loadBacktest();
 loadModels();
 loadCoverage();
+loadQuality();
 loadEvidence();

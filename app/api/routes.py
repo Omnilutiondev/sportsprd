@@ -121,7 +121,10 @@ def models():
     conn = _conn()
     try:
         rows = conn.execute(
-            "SELECT * FROM model_versions WHERE status = 'active' ORDER BY sport, market"
+            "SELECT * FROM ("
+            "  SELECT *, ROW_NUMBER() OVER (PARTITION BY sport, market ORDER BY trained_at DESC) AS rn"
+            "  FROM model_versions WHERE status IN ('active', 'shadow')"
+            ") WHERE rn = 1 ORDER BY sport, market"
         ).fetchall()
     finally:
         conn.close()
@@ -154,6 +157,27 @@ def track_record(sport: str | None = Query(None)):
         conn.close()
 
 
+@router.get("/backtest")
+def backtest(
+    sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
+    market: str = Query("moneyline", pattern="^(moneyline|totals)$"),
+):
+    conn = _conn()
+    try:
+        return analytics.backtest(conn, sport, market)
+    finally:
+        conn.close()
+
+
+@router.get("/data-quality")
+def data_quality():
+    conn = _conn()
+    try:
+        return analytics.data_quality(conn)
+    finally:
+        conn.close()
+
+
 @router.get("/coverage")
 def coverage():
     conn = _conn()
@@ -169,15 +193,19 @@ def coverage():
 def evidence(event_id: str | None = None, limit: int = Query(20, ge=1, le=100)):
     conn = _conn()
     try:
-        if event_id:
-            rows = conn.execute(
-                "SELECT * FROM evidence WHERE event_id = ? ORDER BY retrieved_at DESC LIMIT ?",
-                (event_id, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM evidence ORDER BY retrieved_at DESC LIMIT ?", (limit,)
-            ).fetchall()
+        where = "WHERE event_id = ?" if event_id else ""
+        params = (event_id, limit) if event_id else (limit,)
+        rows = conn.execute(
+            f"""
+            SELECT url, source, title, snippet, published_at, MAX(retrieved_at) AS retrieved_at,
+                   MAX(reliability) AS reliability, COUNT(DISTINCT event_id) AS linked_events
+            FROM evidence {where}
+            GROUP BY url
+            ORDER BY retrieved_at DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
     finally:
         conn.close()
     return {"count": len(rows), "evidence": [dict(r) for r in rows]}

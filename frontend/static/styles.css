@@ -117,6 +117,7 @@ a:hover { color: #b6e0ff; }
 
 /* ---------- sections ---------- */
 section { padding: 42px 0; }
+section[id] { scroll-margin-top: 84px; }
 .section-head {
   display: flex; align-items: baseline; gap: 18px;
   margin-bottom: 24px; flex-wrap: wrap;
@@ -208,6 +209,9 @@ section { padding: 42px 0; }
   padding: 3px 9px; color: var(--muted); white-space: nowrap;
 }
 .chip.warm { color: var(--amber); border-color: rgba(242, 166, 90, 0.4); }
+.chip.ok { color: var(--green); border-color: rgba(111, 211, 168, 0.4); }
+.chip.warn { color: var(--amber); border-color: rgba(242, 166, 90, 0.4); }
+.chip.fail { color: var(--red); border-color: rgba(226, 112, 122, 0.45); }
 
 /* ---------- stats ---------- */
 .tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 26px; }

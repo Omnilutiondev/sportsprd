@@ -23,6 +23,8 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 | `/api/v1/models` | active model versions, metrics, artifact hashes |
 | `/api/v1/calibration` | reliability bins |
 | `/api/v1/track-record` | settled accuracy, Brier, log loss, ECE |
+| `/api/v1/backtest` | held-out walk-forward metrics and reliability bins |
+| `/api/v1/data-quality` | freshness, scores, artifact hashes, drift checks |
 | `/api/v1/coverage` | events and completed games per sport |
 | `/api/v1/evidence` | allowlisted headlines linked to fixtures |
 
@@ -38,6 +40,9 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 
 # retrain hockey models (gate: validation log loss must beat base rate by 0.005)
 .venv/bin/python scripts/train_hockey.py
+
+# rebuild the held-out backtest ledger after a model change
+.venv/bin/python scripts/backtest.py
 
 # roll back to the previous active model version and regenerate predictions
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \

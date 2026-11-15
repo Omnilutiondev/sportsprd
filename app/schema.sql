@@ -270,6 +270,22 @@ CREATE TABLE IF NOT EXISTS drift_metrics (
     recorded_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS backtest_predictions (
+    id TEXT PRIMARY KEY,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    start_time_utc TEXT NOT NULL,
+    probability REAL NOT NULL,
+    outcome INTEGER NOT NULL,
+    correct INTEGER NOT NULL,
+    brier REAL NOT NULL,
+    log_loss REAL NOT NULL,
+    split TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_backtest_sport ON backtest_predictions (sport, market);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL
