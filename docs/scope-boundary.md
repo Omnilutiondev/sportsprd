@@ -9,12 +9,12 @@ Public path: `/sportsprd/`
 ClodHost hosts the sports analytics and prediction product:
 
 - hockey, tennis, volleyball, and esports data
-- model probabilities and fair odds
-- calibration, track record, and CLV
+- model probabilities and confidence
+- calibration and track record
 - evidence and citations
 - fixtures, model metadata, and data freshness
 - neutral read-only predictions API
-- responsible-gambling footer
+- statistical-estimates disclaimer
 - age gate and jurisdiction notice
 - in-app alerts
 - deterministic background jobs for ingestion, settlement, metrics, and retraining
@@ -31,7 +31,7 @@ The Bet Builder is built and hosted on the owner’s local machine.
 - no bookmaker account integration
 - no affiliate links
 - age gate and jurisdiction notice
-- responsible-gambling footer
+- statistical-estimates disclaimer
 
 ## Data sharing
 
@@ -50,7 +50,6 @@ Shared fields:
 - event IDs
 - teams and start times
 - model probability
-- fair odds
 - confidence
 - model version
 - data freshness

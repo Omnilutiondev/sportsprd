@@ -639,8 +639,8 @@ Retention:
 ## 18. Definition of done for launch
 
 - hockey predictions visible at `/sportsprd/`
-- every pick has probability, odds, confidence, timestamp, model version, freshness
-- responsible-gambling footer on every page
+- every pick has probability, confidence, timestamp, model version, freshness
+- statistical-estimates disclaimer on every page
 - age gate and jurisdiction notice
 - no raw odds in the UI
 - health check green
