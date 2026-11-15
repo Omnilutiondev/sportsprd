@@ -58,6 +58,41 @@ def test_settle_totals_over(seeded):
     assert row["correct"] == 1
 
 
+def test_settle_incorrect_pick_math(seeded):
+    with db.tx(seeded):
+        seeded.execute("UPDATE predictions SET selection = 'away' WHERE id = 'p1'")
+    settlement.settle(seeded)
+    row = seeded.execute("SELECT * FROM settlements WHERE prediction_id = 'p1'").fetchone()
+    assert row["correct"] == 0
+    assert row["brier_component"] == pytest.approx(0.49)
+    assert row["log_loss_component"] == pytest.approx(1.2039728, rel=1e-5)
+    taxonomy = seeded.execute("SELECT taxonomy FROM debriefs WHERE prediction_id = 'p1'").fetchone()["taxonomy"]
+    assert taxonomy == "incorrect_high_confidence"
+
+
+def test_tie_voids_moneyline_prediction(seeded):
+    with db.tx(seeded):
+        seeded.execute("UPDATE events SET home_score = 3, away_score = 3 WHERE id = 'e1'")
+    settlement.settle(seeded)
+    assert seeded.execute("SELECT COUNT(*) AS n FROM settlements WHERE prediction_id = 'p1'").fetchone()["n"] == 0
+    status = seeded.execute("SELECT status FROM predictions WHERE id = 'p1'").fetchone()["status"]
+    assert status == "void"
+
+
+def test_abstain_is_skipped_not_settled(seeded):
+    now = db.utcnow()
+    with db.tx(seeded):
+        seeded.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, model_version, status, created_at) "
+            "VALUES ('p3','e1','hockey','moneyline','home',0.51,0.02,'v1','abstain',?)",
+            (now,),
+        )
+    settlement.settle(seeded)
+    assert seeded.execute("SELECT COUNT(*) AS n FROM settlements WHERE prediction_id = 'p3'").fetchone()["n"] == 0
+    status = seeded.execute("SELECT status FROM predictions WHERE id = 'p3'").fetchone()["status"]
+    assert status == "skipped"
+
+
 def test_settle_is_idempotent(seeded):
     assert settlement.settle(seeded)["settled"] == 2
     assert settlement.settle(seeded)["settled"] == 0

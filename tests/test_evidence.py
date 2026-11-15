@@ -14,6 +14,18 @@ def test_clean_unescapes_entities():
     assert clean("Stars &amp; Stripes &#8212; tonight") == "Stars & Stripes — tonight"
 
 
+def test_clean_removes_script_body():
+    out = clean('<script>alert("x")</script>Injury update')
+    assert "alert" not in out
+    assert "Injury update" in out
+
+
+def test_clean_does_not_reintroduce_escaped_tags():
+    out = clean("&lt;script&gt;alert(1)&lt;/script&gt;")
+    assert "<" not in out
+    assert "script" not in out.lower()
+
+
 def test_clean_limits_length():
     assert len(clean("word " * 400)) <= MAX_SNIPPET
 

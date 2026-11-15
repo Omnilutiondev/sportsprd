@@ -19,15 +19,17 @@ SOURCE_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news"
 RELIABILITY = 0.6
 MAX_SNIPPET = 400
 TAG_RE = re.compile(r"<[^>]{0,200}>")
+SCRIPT_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
 WS_RE = re.compile(r"\s+")
 
 
 def clean(text: str | None) -> str:
     if not text:
         return ""
-    stripped = TAG_RE.sub(" ", text)
-    unescaped = html.unescape(stripped)
-    return WS_RE.sub(" ", unescaped).strip()[:MAX_SNIPPET]
+    unescaped = html.unescape(text)
+    without_blocks = SCRIPT_RE.sub(" ", unescaped)
+    stripped = TAG_RE.sub(" ", without_blocks)
+    return WS_RE.sub(" ", stripped).strip()[:MAX_SNIPPET]
 
 
 def fetch_articles(session: requests.Session | None = None, limit: int = 20) -> list[dict]:

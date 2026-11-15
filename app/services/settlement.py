@@ -26,7 +26,7 @@ def settle(conn) -> dict:
         FROM predictions p
         JOIN events e ON e.id = p.event_id
         WHERE e.is_final = 1 AND e.home_score IS NOT NULL
-          AND p.status IN ('published', 'abstain')
+          AND p.status = 'published'
           AND NOT EXISTS (SELECT 1 FROM settlements s WHERE s.prediction_id = p.id)
         """
     ).fetchall()
@@ -35,6 +35,9 @@ def settle(conn) -> dict:
     now = db.utcnow()
     with db.tx(conn):
         for row in rows:
+            if row["market"] == "moneyline" and row["home_score"] == row["away_score"]:
+                conn.execute("UPDATE predictions SET status = 'void' WHERE id = ?", (row["id"],))
+                continue
             outcome = _outcome(row["market"], row["selection"], row["home_score"], row["away_score"], row["line"])
             correct = 1 if row["selection"] == outcome else 0
             p = float(row["probability"])
@@ -81,6 +84,11 @@ def settle(conn) -> dict:
                 (row["id"],),
             )
             settled += 1
+
+        conn.execute(
+            "UPDATE predictions SET status = 'skipped' WHERE status = 'abstain' "
+            "AND event_id IN (SELECT id FROM events WHERE is_final = 1)"
+        )
 
     log.info("settled", extra={"status": "ok", "event_id": str(settled)})
     return {"settled": settled}

@@ -14,6 +14,51 @@ import pytest  # noqa: E402
 from app import db  # noqa: E402
 
 
+TABLES = [
+    "settlements",
+    "debriefs",
+    "predictions",
+    "outcomes",
+    "feature_snapshots",
+    "events",
+    "teams",
+    "players",
+    "model_metrics",
+    "model_versions",
+    "evidence",
+    "source_reliability",
+    "vetting_queue",
+    "jobs",
+    "run_steps",
+    "run_checkpoints",
+    "run_journal",
+    "provider_attempts",
+    "data_quality_checks",
+    "drift_metrics",
+    "clocks",
+    "claims",
+    "board_facts",
+    "backtest_predictions",
+    "odds_raw",
+    "odds_normalized",
+    "odds_validated",
+    "odds_quarantine",
+]
+
+
+@pytest.fixture(autouse=True)
+def clean_db():
+    db.init_db()
+    conn = db.connect()
+    try:
+        with db.tx(conn):
+            for table in TABLES:
+                conn.execute(f"DELETE FROM {table}")
+    finally:
+        conn.close()
+    yield
+
+
 @pytest.fixture()
 def client():
     from fastapi.testclient import TestClient

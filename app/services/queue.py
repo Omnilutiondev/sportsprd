@@ -130,6 +130,7 @@ def drain(conn, handlers: dict[str, Callable], worker: str = "worker", max_jobs:
             if not handler:
                 fail(conn, job["id"], f"no handler for {job['kind']}")
                 failed += 1
+                processed += 1
                 continue
             try:
                 handler(conn, json.loads(job["payload_json"]))

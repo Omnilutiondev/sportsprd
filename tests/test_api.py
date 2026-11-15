@@ -64,3 +64,25 @@ def test_unknown_prediction_returns_404(client, conn):
 
 def test_sport_validation(client):
     assert client.get("/api/v1/predictions?sport=cricket").status_code == 422
+
+
+def test_open_predictions_exclude_past_events(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute("UPDATE events SET start_time_utc = '2020-01-01T00:00:00Z' WHERE id = 'e1'")
+    body = client.get("/api/v1/predictions?sport=hockey&market=moneyline").json()
+    assert body["count"] == 0
+
+
+def test_invalid_parameters_are_rejected(client):
+    assert client.get("/api/v1/predictions?limit=0").status_code == 422
+    assert client.get("/api/v1/predictions?market=bogus").status_code == 422
+
+
+def test_missing_team_rows_return_null_names(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute("DELETE FROM teams")
+    body = client.get("/api/v1/predictions?sport=hockey").json()
+    assert body["count"] == 1
+    assert body["predictions"][0]["home_name"] is None

@@ -42,6 +42,51 @@ def test_queue_retries_then_dead(conn):
     assert queue.fail(conn, job_id, "boom") == "dead"
 
 
+def test_reap_requeues_expired_lease(conn):
+    _clean(conn)
+    job_id = queue.enqueue(conn, "noop")
+    queue.claim(conn, "w1")
+    with db.tx(conn):
+        conn.execute("UPDATE jobs SET lease_until = ? WHERE id = ?", ("2000-01-01T00:00:00Z", job_id))
+    result = queue.reap(conn)
+    assert result["requeued"] == 1
+    assert queue.claim(conn, "w2")[0]["id"] == job_id
+
+
+def test_reap_marks_dead_at_max_attempts(conn):
+    _clean(conn)
+    job_id = queue.enqueue(conn, "noop")
+    queue.claim(conn, "w1")
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE jobs SET lease_until = ?, attempts = 3 WHERE id = ?", ("2000-01-01T00:00:00Z", job_id)
+        )
+    result = queue.reap(conn)
+    assert result["dead"] == 1
+    assert conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()["status"] == "dead"
+
+
+def test_drain_unknown_kind_fails_the_job(conn):
+    _clean(conn)
+    queue.enqueue(conn, "bogus")
+    result = queue.drain(conn, {})
+    assert result["processed"] == 1
+    assert result["failed"] == 1
+    status = conn.execute("SELECT status FROM jobs").fetchone()["status"]
+    assert status in ("pending", "dead")
+
+
+def test_open_clock_reopens_breached_clock(conn):
+    _clean(conn)
+    past = datetime.now(timezone.utc) - timedelta(minutes=5)
+    game.open_clock(conn, "ingest", "hockey", past)
+    game.breach_clocks(conn)
+    future = datetime.now(timezone.utc) + timedelta(minutes=5)
+    game.open_clock(conn, "ingest", "hockey", future)
+    clocks = game.open_clocks(conn)
+    assert clocks[0]["status"] == "pending"
+
+
 def test_queue_drain_runs_handler(conn):
     _clean(conn)
     seen = []
