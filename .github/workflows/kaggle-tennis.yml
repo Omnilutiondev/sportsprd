@@ -44,6 +44,8 @@ jobs:
 
           username = None
           key = None
+          token = None
+
           try:
               data = json.loads(raw)
               if isinstance(data, dict):
@@ -51,6 +53,23 @@ jobs:
                   key = data.get("key")
           except json.JSONDecodeError:
               pass
+
+          if not (username and key):
+              compact = "".join(raw.split())
+              if "KAGGLE_USERNAME:" in compact and "KAGGLE_KEY:" in compact:
+                  after_user = compact.split("KAGGLE_USERNAME:", 1)[1]
+                  username, key = after_user.split("KAGGLE_KEY:", 1)
+                  username = username.strip()
+                  key = key.strip()
+              elif "\n" in raw:
+                  parts = [p.strip() for p in raw.splitlines() if p.strip()]
+                  if len(parts) >= 2:
+                      username, key = parts[0], parts[1]
+              elif ":" in raw and not raw.startswith("KGAT_"):
+                  left, right = raw.split(":", 1)
+                  username, key = left.strip(), right.strip()
+              else:
+                  token = compact
 
           kaggle_dir = Path.home() / ".kaggle"
           kaggle_dir.mkdir(parents=True, exist_ok=True)
@@ -62,15 +81,14 @@ jobs:
               kaggle_file.chmod(0o600)
               with open(env_file, "a", encoding="utf-8") as f:
                   f.write(f"KAGGLE_USERNAME={username}\n")
-                  f.write(f"KAGGLE_KEY={key}\n")
               print("Kaggle legacy credentials configured")
+          elif token:
+              token_file = kaggle_dir / "access_token"
+              token_file.write_text(token)
+              token_file.chmod(0o600)
+              print("Kaggle access token file configured")
           else:
-              token = "".join(raw.split())
-              if not token:
-                  raise SystemExit("KAGGLE secret is empty after normalization")
-              with open(env_file, "a", encoding="utf-8") as f:
-                  f.write(f"KAGGLE_API_TOKEN={token}\n")
-              print("Kaggle access token configured")
+              raise SystemExit("Could not parse KAGGLE secret")
           PY
 
       - name: Resolve Kaggle username
