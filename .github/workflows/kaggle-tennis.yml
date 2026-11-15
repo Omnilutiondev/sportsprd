@@ -135,6 +135,14 @@ jobs:
           else
             kaggle datasets create -p kaggle/tennis-core
           fi
+          dataset_id="$KAGGLE_USERNAME/sportsprd-tennis-core"
+          for i in $(seq 1 30); do
+            if kaggle datasets files "$dataset_id" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 10
+          done
+          kaggle datasets files "$dataset_id" >/dev/null
 
       - name: Stage training script and kernel metadata
         run: |
