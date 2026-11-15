@@ -165,6 +165,46 @@ Moving a feature to another host does **not** automatically make it allowed on C
 | Scraper-based odds/search | No-go | No-go |
 | SSH / automated ClodHost Claude | No-go | Not applicable |
 
+### Three-provider split: ClodHost + Codespaces + Vercel
+
+A possible split:
+
+```text
+ClodHost:
+  PRD / documentation
+  neutral read-only predictions API
+  no Bet Builder logic
+  no betting UI
+  no affiliate links
+  no money handling
+
+GitHub Codespaces + Copilot:
+  code authoring
+  tests and CI
+  no runtime hosting
+
+Vercel:
+  Bet Builder frontend/backend
+  consumes ClodHost prediction API
+  no raw data or model artifacts
+  no ClodHost credentials in the browser
+```
+
+Assessment:
+
+- **ClodHost:** lower exposure than hosting the Bet Builder there, but the API/data use still needs written approval. Building a prohibited feature on ClodHost can still be a terms issue even if it is hosted elsewhere.
+- **GitHub Codespaces/Copilot:** GitHub’s AUP does not name gambling or betting. The relevant clauses are lawfulness and not promoting unlawful activity. Copilot terms incorporate the AUP. Codespaces is not a hosting service.
+- **Vercel:** the AUP does not name gambling or betting. Hobby is non-commercial only, and the undefined “objectionable purpose” clause gives Vercel discretion to disable the project. This is not a safe harbor.
+- **All three:** each provider can restrict independently. This is risk distribution, not elimination.
+
+Required approvals before launch:
+
+1. ClodHost support: written approval for a neutral prediction API consumed by a separate Bet Builder.
+2. Vercel support: written confirmation that a non-commercial Bet Builder is not an “objectionable purpose.”
+3. Legal review for target jurisdictions.
+4. Age gate, jurisdiction notice, responsible-gambling footer.
+5. No money, no affiliate, no bookmaker integration, no auto-bet.
+
 ## Bottom line
 
 The core build does **not** inherently breach ClodHost’s terms, but the earlier plan contained three real conflicts:
