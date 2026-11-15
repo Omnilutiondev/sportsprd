@@ -312,6 +312,18 @@ CREATE TABLE IF NOT EXISTS board_facts (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS subq_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    prediction_id TEXT NOT NULL UNIQUE,
+    decision TEXT NOT NULL,
+    risk TEXT,
+    reason TEXT,
+    model TEXT,
+    latency_ms INTEGER,
+    fallback TEXT,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL

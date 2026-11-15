@@ -43,6 +43,7 @@ TABLES = [
     "odds_normalized",
     "odds_validated",
     "odds_quarantine",
+    "subq_decisions",
 ]
 
 

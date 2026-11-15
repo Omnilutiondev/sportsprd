@@ -9,6 +9,8 @@ from pathlib import Path
 import joblib
 
 from .. import db
+from ..adapters import subq
+from ..config import settings
 from ..services import game
 from ..services.features import build_hockey_features, build_tennis_features
 
@@ -68,6 +70,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
 
     created = 0
     per_sport: dict[str, int] = {}
+    review_budget = settings.subq_max_per_cycle if subq.configured() and settings.subq_mode != "off" else 0
     for sport, models in by_sport.items():
         builder = BUILDERS.get(sport)
         if not builder:
@@ -84,6 +87,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
         ]
         freshness = _freshness(conn, sport, now)
         sport_created = 0
+        review_candidates: list[dict] = []
 
         with db.tx(conn):
             for record in upcoming:
@@ -155,8 +159,43 @@ def generate(conn, horizon_days: int = 10) -> dict:
                         )
                         if confidence < 0.10:
                             game.enqueue_vetting(conn, pred_id, "low_confidence")
+                        review_candidates.append(
+                            {
+                                "prediction_id": pred_id,
+                                "event_id": record["event_id"],
+                                "market": market,
+                                "context": {
+                                    "sport": sport,
+                                    "market": market,
+                                    "selection": selection,
+                                    "probability": round(probability, 4),
+                                    "confidence": confidence,
+                                    "data_freshness_seconds": freshness,
+                                    "model_version": model_row["version"],
+                                },
+                            }
+                        )
                     created += 1
                     sport_created += 1
+
+        if review_budget and review_candidates:
+            for candidate in review_candidates:
+                if review_budget <= 0:
+                    break
+                review_budget -= 1
+                verdict = subq.review(conn, candidate["prediction_id"], candidate["context"])
+                if not verdict:
+                    break
+                if settings.subq_mode == "enforce" and verdict["decision"] == "abstain":
+                    with db.tx(conn):
+                        conn.execute(
+                            "UPDATE predictions SET status = 'abstain', abstain_reason = 'subq_abstain', published_at = NULL WHERE id = ?",
+                            (candidate["prediction_id"],),
+                        )
+                    game.resolve_clock(conn, "settle", f"{candidate['event_id']}:{candidate['market']}")
+                elif verdict["decision"] == "review":
+                    game.enqueue_vetting(conn, candidate["prediction_id"], "subq_review")
+
         per_sport[sport] = sport_created
 
     log.info("predictions_generated", extra={"status": "ok", "event_id": str(created)})

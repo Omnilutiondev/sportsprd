@@ -51,6 +51,11 @@ class Settings:
     odds_api_base: str = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4")
     odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us")
     odds_markets: str = os.environ.get("ODDS_API_MARKETS", "h2h,totals")
+    subq_api_key: str = os.environ.get("SUBQ_API_KEY", "")
+    subq_api_base: str = os.environ.get("SUBQ_API_BASE", "")
+    subq_model: str = os.environ.get("SUBQ_MODEL", "")
+    subq_mode: str = os.environ.get("SUBQ_MODE", "flag")
+    subq_max_per_cycle: int = int(os.environ.get("SUBQ_MAX_PER_CYCLE", "3"))
 
     @property
     def database_url(self) -> str:
