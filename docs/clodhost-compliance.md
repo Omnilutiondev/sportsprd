@@ -140,6 +140,31 @@ The server is 2 vCPU / 3.7 GB RAM / 25 GB free.
 7. Keep Bet Builder behind a feature flag until that confirmation.
 8. Keep the app non-commercial, no money handling, no affiliate links, no auto-bet.
 
+## External hosting boundary
+
+Moving a feature to another host does **not** automatically make it allowed on ClodHost.
+
+- ClodHost terms govern the use of ClodHost, including code built and data served from it.
+- A separate frontend that consumes a ClodHost prediction API can reduce exposure, but it is not a guaranteed workaround.
+- The ClodHost API should remain neutral: events, probabilities, model metadata, evidence, calibration. No bet-builder endpoint, no wagering recommendations, no bookmaker integration.
+- Any external Bet Builder needs its own host with an acceptable-use policy that explicitly permits lawful gambling-adjacent content, plus legal review and age/jurisdiction controls.
+- Vercel Hobby is not a safe harbor: it is non-commercial only, has an undefined “objectionable purpose” restriction, and can be disabled at Vercel’s discretion.
+- Ask ClodHost support for written approval before exposing prediction data specifically for a betting frontend.
+
+### Go / no-go
+
+| Feature | ClodHost | External host |
+|---|---|---|
+| Sports statistics and model probabilities | Go | Go |
+| Calibration, track record, CLV | Go | Go |
+| Evidence and citations | Go | Go |
+| Odds comparison | Conditional on provider terms | Conditional |
+| Bet Builder / combination recommendations | No-go until written approval | Only with explicit gambling-friendly AUP and legal review |
+| Affiliate links / bookmaker sign-up | No-go | Not recommended |
+| Money handling / auto-bet | No-go | No-go |
+| Scraper-based odds/search | No-go | No-go |
+| SSH / automated ClodHost Claude | No-go | Not applicable |
+
 ## Bottom line
 
 The core build does **not** inherently breach ClodHost’s terms, but the earlier plan contained three real conflicts:
