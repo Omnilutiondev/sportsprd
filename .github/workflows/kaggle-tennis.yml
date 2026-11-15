@@ -104,7 +104,7 @@ jobs:
           if kaggle datasets list -m | grep -q "sportsprd-tennis-core"; then
             kaggle datasets version -p kaggle/tennis-core -m "update $(date -u +%F)"
           else
-            kaggle datasets create -p kaggle/tennis-core --private
+            kaggle datasets create -p kaggle/tennis-core
           fi
 
       - name: Stage training script and kernel metadata
