@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
-from ..services import analytics, game, journal, queue
+from ..services import analytics, brief, game, journal, queue
 
 router = APIRouter(prefix="/api/v1")
 
@@ -114,6 +114,18 @@ def prediction_detail(prediction_id: str):
     if not row:
         raise HTTPException(status_code=404, detail="prediction not found")
     return dict(row)
+
+
+@router.get("/predictions/{prediction_id}/brief")
+def prediction_brief(prediction_id: str):
+    conn = _conn()
+    try:
+        data = brief.prediction_brief(conn, prediction_id)
+    finally:
+        conn.close()
+    if not data:
+        raise HTTPException(status_code=404, detail="prediction not found")
+    return data
 
 
 @router.get("/models")

@@ -1,0 +1,19 @@
+[Unit]
+Description=sportsprd monthly maintenance (retrain, restore drill, dependency report)
+After=network-online.target sportsprd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/sports-prediction
+EnvironmentFile=/etc/sports-prediction/env
+ExecStart=/bin/bash /opt/sports-prediction/scripts/monthly_maintenance.sh
+TimeoutStartSec=60min
+Nice=15
+MemoryMax=1200M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

@@ -62,6 +62,19 @@ def test_unknown_prediction_returns_404(client, conn):
     assert client.get("/api/v1/predictions/nope").status_code == 404
 
 
+def test_prediction_brief_returns_context(client, conn):
+    _seed(conn)
+    body = client.get("/api/v1/predictions/p1/brief").json()
+    assert body["prediction"]["id"] == "p1"
+    assert body["model"]["version"] == "v1"
+    assert body["event"]["home"] == "Bruins"
+    assert "Bruins" in body["summary"]
+
+
+def test_prediction_brief_unknown_returns_404(client):
+    assert client.get("/api/v1/predictions/nope/brief").status_code == 404
+
+
 def test_rate_limit_returns_429(client):
     status = None
     for _ in range(300):
