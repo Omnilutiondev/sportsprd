@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections import defaultdict, deque
 from pathlib import Path
 
@@ -14,10 +15,24 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
-TENNIS_DIR = ROOT / "data" / "temp" / "github" / "tennis_sackmann"
-DATAVERSE_DIR = ROOT / "data" / "temp" / "dataverse"
-REPORTS = ROOT / "reports"
-ARTIFACTS = ROOT / "models" / "artifacts"
+KAGGLE_INPUT = Path("/kaggle/input/sportsprd-tennis-core")
+KAGGLE_WORKING = Path("/kaggle/working")
+TENNIS_DIR = (
+    KAGGLE_INPUT
+    if KAGGLE_INPUT.exists()
+    else Path(os.getenv("TENNIS_DIR", ROOT / "data" / "temp" / "github" / "tennis_sackmann"))
+)
+DATAVERSE_DIR = Path(os.getenv("DATAVERSE_DIR", ROOT / "data" / "temp" / "dataverse"))
+REPORTS = (
+    KAGGLE_WORKING
+    if KAGGLE_WORKING.exists()
+    else Path(os.getenv("REPORTS_DIR", ROOT / "reports"))
+)
+ARTIFACTS = (
+    KAGGLE_WORKING
+    if KAGGLE_WORKING.exists()
+    else Path(os.getenv("ARTIFACTS_DIR", ROOT / "models" / "artifacts"))
+)
 
 FEATURES = [
     "rank_diff",
