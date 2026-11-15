@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-11-15T10:40:43.931871+00:00",
+  "source": "Harvard Dataverse",
+  "author": "Glush, Edward (Bet Better Pty Ltd)",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "temporary": true,
+  "phase_out": "Replace with Kaggle-trained datasets when available; retain only as auxiliary priors if useful.",
+  "coverage": [
+    "hockey",
+    "tennis"
+  ],
+  "missing_sports": [
+    "volleyball",
+    "esports"
+  ],
+  "notes": [
+    "These are aggregate studies, not raw event-level odds snapshots.",
+    "The line-movement title references 11.7M snapshots, but the published files are small aggregate tables.",
+    "Use for market-movement priors, margin benchmarks, snapshot timing, and CLV expectations.",
+    "Do not use as team-level historical odds for model training."
+  ],
+  "datasets": [
+    {
+      "title": "Line Movement Dataset: how much betting lines actually move (11.7M odds snapshots)",
+      "doi": "10.7910/DVN/AONGK9",
+      "url": "https://doi.org/10.7910/DVN/AONGK9",
+      "file": "data/temp/dataverse/line_movement/line_movement_h2h.csv",
+      "label": "Line movement: head-to-head",
+      "rows": 17,
+      "columns": [
+        "sport",
+        "time_to_start_bucket",
+        "observations",
+        "mean_distance_to_close_pp",
+        "pct_gt2pp"
+      ],
+      "bytes": 818,
+      "sha256": "47662d9ae018c38c4606f68f3acd55d4147dbffcbec0630d4bc1922d51fdc8a3",
+      "source_file": "14117221.tab",
+      "source_sha256": "a8940913456d7b1727fabbbb2230db2b0e29fc6fb32c74751c6acb1be1c5331a"
+    },
+    {
+      "title": "Line Movement Dataset: how much betting lines actually move (11.7M odds snapshots)",
+      "doi": "10.7910/DVN/AONGK9",
+      "url": "https://doi.org/10.7910/DVN/AONGK9",
+      "file": "data/temp/dataverse/line_movement/line_movement_points.csv",
+      "label": "Line movement: spread/total points",
+      "rows": 7,
+      "columns": [
+        "sport",
+        "observations",
+        "mean_lead_hours",
+        "mean_abs_move_pp",
+        "pct_moved_gt2pp",
+        "favourite_signed_drift_pp"
+      ],
+      "bytes": 406,
+      "sha256": "bc624907d27e4069abfacd886e131c5cb4cec3accf7fec09da424a56cd0d4de8",
+      "source_file": "14117222.tab",
+      "source_sha256": "463f33deeb41b40e98b596583020247407b6cfbe7292bcc19a5afc8fb523b3c5"
+    },
+    {
+      "title": "Line Movement Dataset: how much betting lines actually move (11.7M odds snapshots)",
+      "doi": "10.7910/DVN/AONGK9",
+      "url": "https://doi.org/10.7910/DVN/AONGK9",
+      "file": "data/temp/dataverse/line_movement/distance_to_close.csv",
+      "label": "Distance to close by time bucket",
+      "rows": 2,
+      "columns": [
+        "sport",
+        "market_type",
+        "observations",
+        "mean_lead_hours",
+        "mean_abs_point_move",
+        "pct_line_changed",
+        "max_point_move"
+      ],
+      "bytes": 186,
+      "sha256": "7ce209cd4c6e1819b799e477f158158cf0e210d013ebea5c20cafb8db7edf321",
+      "source_file": "14117223.tab",
+      "source_sha256": "7a0ec58e9959ab38b8dfae997979a297e696e0cf8e0bcc5910d9fd9187525b1c"
+    },
+    {
+      "title": "Bookmaker Margin Panel: Daily Measured Betting Margins Across 22 Leagues and Player-Prop Markets",
+      "doi": "10.7910/DVN/DPPU8O",
+      "url": "https://doi.org/10.7910/DVN/DPPU8O",
+      "file": "data/temp/dataverse/bookmaker_margin/bookmaker_margin_panel.csv",
+      "label": "Bookmaker margin panel",
+      "rows": 343,
+      "columns": [
+        "snap_date",
+        "sport",
+        "region",
+        "market_type",
+        "outcomes",
+        "time_to_start",
+        "mean_margin_pct",
+        "n_markets",
+        "n_bookmakers"
+      ],
+      "bytes": 22452,
+      "sha256": "f19046e13d3d15b7d1d180332c32853b033bf02c70922008aca370872ab92184",
+      "source_file": "14117160.tab",
+      "source_sha256": "abd9a6ccb1b488697e9609144ee24a413a1186ad08d637e33b2f7457f3ce9fa5"
+    }
+  ],
+  "excluded": [
+    {
+      "title": "AFL Player Match Statistics 2000-2023",
+      "doi": "10.7910/DVN/RZXWHZ",
+      "reason": "Australian football is not one of the four target sports.",
+      "bytes": 67382933
+    },
+    {
+      "title": "Bookmaker Margin Panel: player-prop panel",
+      "doi": "10.7910/DVN/DPPU8O",
+      "reason": "Props cover AFL, MLB, and WNBA only; no hockey, tennis, volleyball, or esports props.",
+      "bytes": 76173
+    }
+  ],
+  "total_output_bytes": 23862
+}

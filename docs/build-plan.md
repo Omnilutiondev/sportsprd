@@ -138,6 +138,37 @@ Rules:
 | `StorageAdapter` | Local hot storage and Kaggle export/import |
 | `NotificationAdapter` | Later: daily brief and alerts via ClodHost API |
 
+## 5A. Harvard Dataverse temporary data
+
+Added under `data/temp/dataverse/` from the Bet Better Pty Ltd Dataverse collection.
+
+### Included
+
+| Dataset | DOI | Rows kept | Size | Coverage |
+|---|---|---:|---:|---|
+| Line Movement: head-to-head | `10.7910/DVN/AONGK9` | 17 | 818 B | NHL, ATP/WTA Wimbledon, Canadian Open, Washington Open |
+| Line Movement: spread/total points | `10.7910/DVN/AONGK9` | 7 | 406 B | NHL, same tennis events |
+| Distance to close | `10.7910/DVN/AONGK9` | 2 | 186 B | NHL |
+| Bookmaker Margin Panel | `10.7910/DVN/DPPU8O` | 343 | 22 KB | NHL, same tennis events |
+
+Total extracted size: **23,862 bytes**.
+
+### Excluded
+
+- AFL Player Match Statistics 2000–2023 — Australian football is out of scope.
+- Player-prop margin panel — props cover AFL, MLB, and WNBA only.
+
+### Limitations
+
+- These are **aggregate studies**, not raw event-level odds snapshots.
+- The line-movement title references 11.7M snapshots, but the published files are small aggregate tables.
+- Tennis coverage is limited to three 2026 tournaments.
+- No volleyball or esports coverage.
+- Use only for market-movement priors, margin benchmarks, snapshot timing, and CLV expectations.
+- Do not use as team-level historical odds for model training.
+
+License: **CC BY 4.0**. Attribution required.
+
 ## 6. Data model
 
 Core tables:
