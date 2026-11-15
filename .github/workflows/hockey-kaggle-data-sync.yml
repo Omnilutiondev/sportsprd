@@ -1,0 +1,40 @@
+name: Hockey Kaggle Data Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Kaggle dataset slug (owner/dataset)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "0 4 * * 1"
+
+jobs:
+  sync-hockey-data:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_DATASET: ${{ github.event.inputs.dataset || vars.KAGGLE_HOCKEY_DATASET || 'mattop/nhl-game-data' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        run: pip install --disable-pip-version-check --no-cache-dir kaggle
+
+      - name: Download hockey dataset
+        run: bash scripts/fetch_kaggle_hockey_data.sh
+
+      - name: Verify files downloaded
+        run: |
+          test -d data/hockey
+          find data/hockey -type f | head -n 5
