@@ -503,6 +503,80 @@ async function loadQuality() {
   }
 }
 
+async function loadOps() {
+  const target = $("#ops-panel");
+  if (!target) return;
+  try {
+    const data = await getJSON(`${API}/ops`);
+    const facts = Object.entries(data.facts || {});
+    const factValue = (key, entry) => {
+      if (entry.value === null || entry.value === undefined) return "—";
+      if (key.endsWith("_at")) return when(entry.value);
+      if (key === "data_freshness_seconds") return ago(entry.value);
+      return String(entry.value);
+    };
+    const factGrid = el("div", { class: "model-metrics" },
+      ...facts.flatMap(([key, entry]) => [
+        el("span", { text: key.replace(/_/g, " ") }),
+        el("b", { text: factValue(key, entry) }),
+      ]),
+    );
+
+    const queueCounts = data.queue && data.queue.counts ? data.queue.counts : {};
+    const queueLine = el("div", { class: "pair" },
+      ...Object.entries(queueCounts).map(([key, value]) => el("span", {}, `${key} `, el("b", { text: String(value) }))),
+    );
+
+    const clocks = data.clocks || [];
+    const clockCounts = {};
+    for (const clock of clocks) {
+      const key = `${clock.kind} ${clock.status}`;
+      clockCounts[key] = (clockCounts[key] || 0) + 1;
+    }
+    const breached = clocks.filter((c) => c.status === "breached").slice(0, 5);
+    const clockBlock = el("div", {},
+      el("div", { class: "pair" },
+        ...Object.entries(clockCounts).map(([key, value]) => el("span", {}, `${key} `, el("b", { text: String(value) }))),
+      ),
+      breached.length
+        ? el("table", { class: "data", style: "margin-top:10px" },
+            el("thead", {}, el("tr", {},
+              el("th", { text: "Breached clock" }), el("th", { text: "Due" }),
+            )),
+            el("tbody", {}, ...breached.map((c) => el("tr", {},
+              el("td", { text: c.subject }),
+              el("td", { text: when(c.due_at) }),
+            ))),
+          )
+        : null,
+    );
+
+    const runs = data.runs || [];
+    const runList = runs.length
+      ? el("ul", { class: "evidence" }, ...runs.map((r) => {
+          const failed = (r.steps || []).filter((s) => s.status === "failed").length;
+          return el("li", {},
+            el("span", { text: `${r.kind} · ${when(r.started_at)}` }),
+            el("span", { class: "src", text: `${r.status} · ${(r.steps || []).length} steps${failed ? ` · ${failed} failed` : ""}` }),
+          );
+        }))
+      : el("div", { class: "empty", text: "No runs recorded yet." });
+
+    target.replaceChildren(
+      el("div", { class: "ops-sub", text: "Board facts" }),
+      factGrid,
+      el("div", { class: "ops-sub", text: "Job queue" }),
+      queueLine,
+      el("div", { class: "ops-sub", text: "Open clocks" }),
+      clockBlock,
+      el("div", { class: "ops-sub", text: "Recent runs" }),
+      runList,
+    );
+  } catch {
+    target.replaceChildren(errorState("Operations", loadOps));
+  }
+}
+
 initGate();
 loadStatus();
 loadBoard();
@@ -511,4 +585,5 @@ loadBacktest();
 loadModels();
 loadCoverage();
 loadQuality();
+loadOps();
 loadEvidence();

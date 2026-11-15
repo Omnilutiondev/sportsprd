@@ -5,6 +5,7 @@ import logging
 import math
 
 from .. import db
+from . import game
 
 log = logging.getLogger("sportsprd.settlement")
 
@@ -73,6 +74,11 @@ def settle(conn) -> dict:
                     "home" if row["home_score"] > row["away_score"] else "away",
                     now,
                 ),
+            )
+            game.resolve_clock(conn, "settle", f"{row['event_id']}:{row['market']}")
+            conn.execute(
+                "UPDATE vetting_queue SET status = 'closed' WHERE prediction_id = ? AND status = 'open'",
+                (row["id"],),
             )
             settled += 1
 

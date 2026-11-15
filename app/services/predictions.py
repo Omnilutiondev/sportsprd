@@ -9,6 +9,7 @@ from pathlib import Path
 import joblib
 
 from .. import db
+from ..services import game
 from ..services.features import HOCKEY_FEATURES, build_hockey_features
 
 log = logging.getLogger("sportsprd.predictions")
@@ -135,6 +136,15 @@ def generate(conn, horizon_days: int = 10) -> dict:
                         now_s if status == "published" else None,
                     ),
                 )
+                if status == "published":
+                    game.open_clock(
+                        conn,
+                        "settle",
+                        f"{record['event_id']}:{market}",
+                        _parse(record["start_time_utc"]) + timedelta(hours=6),
+                    )
+                    if confidence < 0.10:
+                        game.enqueue_vetting(conn, pred_id, "low_confidence")
                 created += 1
 
     log.info("predictions_generated", extra={"status": "ok", "event_id": str(created)})

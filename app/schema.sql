@@ -286,6 +286,31 @@ CREATE TABLE IF NOT EXISTS backtest_predictions (
 );
 CREATE INDEX IF NOT EXISTS idx_backtest_sport ON backtest_predictions (sport, market);
 
+CREATE TABLE IF NOT EXISTS clocks (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    due_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_clocks_status ON clocks (status, due_at);
+
+CREATE TABLE IF NOT EXISTS claims (
+    resource TEXT PRIMARY KEY,
+    holder TEXT NOT NULL,
+    leased_until TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS board_facts (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL

@@ -62,6 +62,8 @@ def run() -> int:
             failures.append("data-quality table missing")
         if page.locator("#evidence-list li").count() == 0:
             failures.append("evidence citations missing")
+        if page.locator("#ops-panel .ops-sub").count() < 3:
+            failures.append("operations panel missing")
         page.locator("#record").screenshot(path=str(OUT / "ui-record.png"))
         page.locator("#data").screenshot(path=str(OUT / "ui-data.png"))
 

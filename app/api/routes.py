@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
-from ..services import analytics
+from ..services import analytics, game, journal, queue
 
 router = APIRouter(prefix="/api/v1")
 
@@ -174,6 +174,22 @@ def data_quality():
     conn = _conn()
     try:
         return analytics.data_quality(conn)
+    finally:
+        conn.close()
+
+
+@router.get("/ops")
+def ops():
+    conn = _conn()
+    try:
+        return {
+            "facts": game.facts(conn),
+            "clocks": game.open_clocks(conn),
+            "queue": queue.stats(conn),
+            "vetting": game.vetting_queue(conn),
+            "runs": journal.recent_runs(conn, 8),
+            "reputation": game.model_reputation(conn),
+        }
     finally:
         conn.close()
 
