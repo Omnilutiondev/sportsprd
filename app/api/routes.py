@@ -209,14 +209,21 @@ def ops():
         subq_counts = {
             r["decision"]: r["n"]
             for r in conn.execute(
-                "SELECT decision, COUNT(*) AS n FROM subq_decisions GROUP BY decision"
+                "SELECT s.decision, COUNT(*) AS n FROM subq_decisions s "
+                "JOIN predictions p ON p.id = s.prediction_id "
+                "WHERE s.model_version IS p.model_version GROUP BY s.decision"
             ).fetchall()
         }
+        subq_counts["pending"] = conn.execute(
+            "SELECT COUNT(*) AS n FROM predictions p WHERE p.status = 'published' "
+            "AND NOT EXISTS (SELECT 1 FROM subq_decisions s WHERE s.prediction_id = p.id AND s.model_version IS p.model_version)"
+        ).fetchone()["n"]
         subq_recent = [
             dict(r)
             for r in conn.execute(
-                "SELECT decision, risk, reason, latency_ms, fallback, created_at FROM subq_decisions "
-                "ORDER BY id DESC LIMIT 5"
+                "SELECT s.decision, s.risk, s.reason, s.latency_ms, s.fallback, s.created_at FROM subq_decisions s "
+                "JOIN predictions p ON p.id = s.prediction_id WHERE s.model_version IS p.model_version "
+                "ORDER BY s.id DESC LIMIT 5"
             ).fetchall()
         ]
         return {
