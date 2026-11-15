@@ -98,8 +98,8 @@ def build_tennis_frame() -> pd.DataFrame:
     surface_matches: dict[tuple[str, str], int] = defaultdict(int)
     last_match: dict[str, pd.Timestamp] = {}
 
-    files = sorted(TENNIS_DIR.glob("atp/atp_matches_*.csv")) + sorted(
-        TENNIS_DIR.glob("wta/wta_matches_*.csv")
+    files = sorted(TENNIS_DIR.glob("**/atp_matches_*.csv")) + sorted(
+        TENNIS_DIR.glob("**/wta_matches_*.csv")
     )
     for path in files:
         tour = "ATP" if "/atp/" in str(path) else "WTA"
@@ -388,8 +388,8 @@ def main() -> None:
         pd.concat(
             [
                 pd.read_csv(p, usecols=["winner_name"], low_memory=False)
-                for p in sorted(TENNIS_DIR.glob("atp/atp_matches_*.csv"))
-                + sorted(TENNIS_DIR.glob("wta/wta_matches_*.csv"))
+                for p in sorted(TENNIS_DIR.glob("**/atp_matches_*.csv"))
+                + sorted(TENNIS_DIR.glob("**/wta_matches_*.csv"))
             ],
             ignore_index=True,
         )["winner_name"]

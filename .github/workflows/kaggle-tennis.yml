@@ -46,44 +46,51 @@ jobs:
           key = None
           try:
               data = json.loads(raw)
-              username = data.get("username")
-              key = data.get("key")
+              if isinstance(data, dict):
+                  username = data.get("username")
+                  key = data.get("key")
           except json.JSONDecodeError:
-              if "\n" in raw:
-                  parts = [p.strip() for p in raw.splitlines() if p.strip()]
-                  if len(parts) >= 2:
-                      username, key = parts[0], parts[1]
-              elif ":" in raw:
-                  username, key = [p.strip() for p in raw.split(":", 1)]
-
-          if not username or not key:
-              raise SystemExit(
-                  "KAGGLE secret must be full kaggle.json JSON, username:key, or two lines username/key"
-              )
+              pass
 
           kaggle_dir = Path.home() / ".kaggle"
           kaggle_dir.mkdir(parents=True, exist_ok=True)
-          kaggle_file = kaggle_dir / "kaggle.json"
-          kaggle_file.write_text(json.dumps({"username": username, "key": key}))
-          kaggle_file.chmod(0o600)
+          env_file = os.environ["GITHUB_ENV"]
 
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
-              f.write(f"KAGGLE_USERNAME={username}\n")
-          print("Kaggle credentials configured")
+          if username and key:
+              kaggle_file = kaggle_dir / "kaggle.json"
+              kaggle_file.write_text(json.dumps({"username": username, "key": key}))
+              kaggle_file.chmod(0o600)
+              with open(env_file, "a", encoding="utf-8") as f:
+                  f.write(f"KAGGLE_USERNAME={username}\n")
+                  f.write(f"KAGGLE_KEY={key}\n")
+              print("Kaggle legacy credentials configured")
+          else:
+              with open(env_file, "a", encoding="utf-8") as f:
+                  f.write(f"KAGGLE_API_TOKEN={raw}\n")
+              print("Kaggle access token configured")
           PY
+
+      - name: Resolve Kaggle username
+        run: |
+          if [ -z "${KAGGLE_USERNAME:-}" ]; then
+            username=$(kaggle config view | sed -n 's/^- username: //p')
+            test -n "$username"
+            echo "KAGGLE_USERNAME=$username" >> "$GITHUB_ENV"
+          fi
+          echo "Kaggle user resolved"
 
       - name: Download licensed tennis data
         run: |
-          mkdir -p kaggle/tennis-core/atp kaggle/tennis-core/wta
+          mkdir -p kaggle/tennis-core
           base=https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main
           for y in 2020 2021 2022 2023 2024 2025 2026; do
-            curl -fsSL "$base/atp/atp_matches_${y}.csv" -o "kaggle/tennis-core/atp/atp_matches_${y}.csv"
-            curl -fsSL "$base/wta/wta_matches_${y}.csv" -o "kaggle/tennis-core/wta/wta_matches_${y}.csv"
+            curl -fsSL "$base/atp/atp_matches_${y}.csv" -o "kaggle/tennis-core/atp_matches_${y}.csv"
+            curl -fsSL "$base/wta/wta_matches_${y}.csv" -o "kaggle/tennis-core/wta_matches_${y}.csv"
           done
-          curl -fsSL "$base/atp/atp_players.csv" -o kaggle/tennis-core/atp/atp_players.csv
-          curl -fsSL "$base/wta/wta_players.csv" -o kaggle/tennis-core/wta/wta_players.csv
-          curl -fsSL "$base/atp/atp_rankings_20s.csv" -o kaggle/tennis-core/atp/atp_rankings_20s.csv
-          curl -fsSL "$base/wta/wta_rankings_20s.csv" -o kaggle/tennis-core/wta/wta_rankings_20s.csv
+          curl -fsSL "$base/atp/atp_players.csv" -o kaggle/tennis-core/atp_players.csv
+          curl -fsSL "$base/wta/wta_players.csv" -o kaggle/tennis-core/wta_players.csv
+          curl -fsSL "$base/atp/atp_rankings_20s.csv" -o kaggle/tennis-core/atp_rankings_20s.csv
+          curl -fsSL "$base/wta/wta_rankings_20s.csv" -o kaggle/tennis-core/wta_rankings_20s.csv
 
       - name: Create or update private Kaggle dataset
         run: |
