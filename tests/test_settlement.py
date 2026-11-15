@@ -1,0 +1,54 @@
+import pytest
+
+from app import db
+from app.services import settlement
+
+
+@pytest.fixture()
+def seeded(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute("DELETE FROM settlements")
+        conn.execute("DELETE FROM predictions")
+        conn.execute("DELETE FROM outcomes")
+        conn.execute("DELETE FROM events")
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, home_score, away_score, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','hockey','NHL',?, 'h','a','final',4,2,1,'nhl',?,?)",
+            (now, now, now),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, line, probability, confidence, model_version, status, created_at, published_at) "
+            "VALUES ('p1','e1','hockey','moneyline','home',NULL,0.7,0.4,'v1','published',?,?)",
+            (now, now),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, line, probability, confidence, model_version, status, created_at, published_at) "
+            "VALUES ('p2','e1','hockey','totals','over',5.5,0.55,0.1,'v1','published',?,?)",
+            (now, now),
+        )
+    return conn
+
+
+def test_settle_correct_pick(seeded):
+    result = settlement.settle(seeded)
+    assert result["settled"] == 2
+    row = seeded.execute("SELECT * FROM settlements WHERE prediction_id = 'p1'").fetchone()
+    assert row["correct"] == 1
+    assert row["outcome"] == "home"
+    assert row["brier_component"] == pytest.approx(0.09)
+    assert row["log_loss_component"] == pytest.approx(0.3566749, rel=1e-4)
+
+
+def test_settle_totals_over(seeded):
+    settlement.settle(seeded)
+    row = seeded.execute("SELECT * FROM settlements WHERE prediction_id = 'p2'").fetchone()
+    assert row["outcome"] == "over"
+    assert row["correct"] == 1
+
+
+def test_settle_is_idempotent(seeded):
+    assert settlement.settle(seeded)["settled"] == 2
+    assert settlement.settle(seeded)["settled"] == 0
+    count = seeded.execute("SELECT COUNT(*) AS n FROM settlements").fetchone()["n"]
+    assert count == 2

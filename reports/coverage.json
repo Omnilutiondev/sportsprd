@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-11-15T17:04:24Z",
+  "sports": [
+    {
+      "sport": "hockey",
+      "events": 13319,
+      "finals": 13183,
+      "first_event": "2017-09-16T21:00:00Z",
+      "last_event": "2026-12-04T03:00:00Z",
+      "missing_scores": 0
+    },
+    {
+      "sport": "tennis",
+      "events": 33623,
+      "finals": 33623,
+      "first_event": "2020-01-06T12:00:00Z",
+      "last_event": "2026-05-25T12:00:00Z",
+      "missing_scores": 0
+    }
+  ],
+  "leagues": [
+    {
+      "sport": "hockey",
+      "league": "NHL",
+      "events": 13319
+    },
+    {
+      "sport": "tennis",
+      "league": "ATP",
+      "events": 17567
+    },
+    {
+      "sport": "tennis",
+      "league": "WTA",
+      "events": 16056
+    }
+  ],
+  "upcoming": [
+    {
+      "sport": "hockey",
+      "n": 134
+    }
+  ]
+}

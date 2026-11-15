@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, HTTPException, Query
+
+from .. import db
+from ..services import analytics
+
+router = APIRouter(prefix="/api/v1")
+
+
+def _conn():
+    return db.connect()
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+@router.get("/events")
+def events(
+    sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
+    status: str = Query("upcoming", pattern="^(upcoming|recent|all)$"),
+    limit: int = Query(50, ge=1, le=200),
+):
+    now = _iso(datetime.now(timezone.utc))
+    clauses = ["e.sport = ?"]
+    params: list = [sport]
+    if status == "upcoming":
+        clauses.append("is_final = 0 AND start_time_utc >= ?")
+        params.append(now)
+        order = "start_time_utc ASC"
+    elif status == "recent":
+        clauses.append("is_final = 1")
+        order = "start_time_utc DESC"
+    else:
+        order = "start_time_utc DESC"
+    params.append(limit)
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            f"SELECT e.*, th.name AS home_name, ta.name AS away_name FROM events e "
+            f"LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            f"WHERE {' AND '.join(clauses)} ORDER BY {order} LIMIT ?",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    return {"sport": sport, "status": status, "count": len(rows), "events": [dict(r) for r in rows]}
+
+
+@router.get("/predictions")
+def predictions(
+    sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
+    market: str | None = Query(None, pattern="^(moneyline|totals)$"),
+    status: str = Query("open", pattern="^(open|all|settled)$"),
+    limit: int = Query(60, ge=1, le=200),
+):
+    now = _iso(datetime.now(timezone.utc))
+    clauses = ["p.sport = ?"]
+    params: list = [sport]
+    if market:
+        clauses.append("p.market = ?")
+        params.append(market)
+    if status == "open":
+        clauses.append("p.status = 'published' AND e.start_time_utc >= ?")
+        params.append(now)
+    elif status == "settled":
+        clauses.append("p.status = 'settled'")
+    params.append(limit)
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT p.*, e.start_time_utc, e.home_team_id, e.away_team_id,
+                   th.name AS home_name, ta.name AS away_name,
+                   th.abbreviation AS home_abbrev, ta.abbreviation AS away_abbrev,
+                   s.correct, s.outcome
+            FROM predictions p
+            JOIN events e ON e.id = p.event_id
+            LEFT JOIN teams th ON th.id = e.home_team_id
+            LEFT JOIN teams ta ON ta.id = e.away_team_id
+            LEFT JOIN settlements s ON s.prediction_id = p.id
+            WHERE {' AND '.join(clauses)}
+            ORDER BY e.start_time_utc ASC LIMIT ?
+            """,
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["probability"] = round(item["probability"], 4)
+        item["confidence"] = round(item["confidence"], 4)
+        items.append(item)
+    return {"sport": sport, "count": len(items), "predictions": items}
+
+
+@router.get("/predictions/{prediction_id}")
+def prediction_detail(prediction_id: str):
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT p.*, e.start_time_utc, th.name AS home_name, ta.name AS away_name FROM predictions p "
+            "JOIN events e ON e.id = p.event_id LEFT JOIN teams th ON th.id = e.home_team_id "
+            "LEFT JOIN teams ta ON ta.id = e.away_team_id WHERE p.id = ?",
+            (prediction_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="prediction not found")
+    return dict(row)
+
+
+@router.get("/models")
+def models():
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM model_versions WHERE status = 'active' ORDER BY sport, market"
+        ).fetchall()
+    finally:
+        conn.close()
+    out = []
+    for row in rows:
+        item = dict(row)
+        item["metrics"] = json.loads(item.pop("metrics_json"))
+        out.append(item)
+    return {"count": len(out), "models": out}
+
+
+@router.get("/calibration")
+def calibration(
+    sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
+    market: str = Query("moneyline", pattern="^(moneyline|totals)$"),
+):
+    conn = _conn()
+    try:
+        return analytics.calibration(conn, sport, market)
+    finally:
+        conn.close()
+
+
+@router.get("/track-record")
+def track_record(sport: str | None = Query(None)):
+    conn = _conn()
+    try:
+        return analytics.track_record(conn, sport)
+    finally:
+        conn.close()
+
+
+@router.get("/coverage")
+def coverage():
+    conn = _conn()
+    try:
+        data = analytics.coverage(conn)
+        data["generated_at"] = db.utcnow()
+        return data
+    finally:
+        conn.close()
+
+
+@router.get("/evidence")
+def evidence(event_id: str | None = None, limit: int = Query(20, ge=1, le=100)):
+    conn = _conn()
+    try:
+        if event_id:
+            rows = conn.execute(
+                "SELECT * FROM evidence WHERE event_id = ? ORDER BY retrieved_at DESC LIMIT ?",
+                (event_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM evidence ORDER BY retrieved_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+    finally:
+        conn.close()
+    return {"count": len(rows), "evidence": [dict(r) for r in rows]}
+
+
+@router.get("/status")
+def status():
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT MAX(updated_at) AS last_ingest FROM events WHERE is_final = 1"
+        ).fetchone()
+        published = conn.execute(
+            "SELECT COUNT(*) AS n FROM predictions WHERE status = 'published'"
+        ).fetchone()["n"]
+        settled = conn.execute("SELECT COUNT(*) AS n FROM settlements").fetchone()["n"]
+        upcoming = conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE is_final = 0 AND start_time_utc >= ?",
+            (db.utcnow(),),
+        ).fetchone()["n"]
+        return {
+            "last_ingest": row["last_ingest"],
+            "published_predictions": published,
+            "settled_predictions": settled,
+            "upcoming_events": upcoming,
+            "server_time": db.utcnow(),
+        }
+    finally:
+        conn.close()

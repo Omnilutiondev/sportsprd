@@ -1,0 +1,51 @@
+from app.services.features import build_hockey_features
+
+
+def _event(eid, day, home, away, hs=None, as_=None, final=False):
+    return {
+        "id": eid,
+        "sport": "hockey",
+        "season": "20262027",
+        "start_time_utc": f"{day}T00:00:00Z",
+        "home_team_id": home,
+        "away_team_id": away,
+        "home_score": hs,
+        "away_score": as_,
+        "is_final": final,
+    }
+
+
+def test_first_game_uses_priors_and_no_future_information():
+    events = [
+        _event("e1", "2026-10-01", "A", "B"),
+        _event("e2", "2026-10-02", "A", "B", 4, 2, final=True),
+        _event("e3", "2026-10-03", "A", "B"),
+    ]
+    records = build_hockey_features(events)
+    assert records[0]["features"]["elo_diff"] == 0.0
+    assert records[0]["features"]["rest_diff"] == 0.0
+
+    # e2 is evaluated before its own result updates state
+    assert records[1]["features"]["elo_home"] == 1500.0
+    assert records[1]["features"]["win_rate_diff"] == 0.0
+
+    # e3 sees e2's outcome: home elo up, away elo down, form differs
+    assert records[2]["features"]["elo_home"] > 1500.0
+    assert records[2]["features"]["elo_away"] < 1500.0
+    assert records[2]["features"]["win_rate_diff"] > 0
+
+
+def test_upcoming_games_carry_no_labels():
+    events = [_event("e1", "2026-10-01", "A", "B", 3, 1, final=True), _event("e2", "2026-10-05", "A", "B")]
+    records = build_hockey_features(events)
+    assert records[1]["is_final"] is False
+    assert records[1]["home_win"] is None
+    assert records[1]["total_goals"] is None
+
+
+def test_features_are_finite():
+    events = [_event("e1", "2026-10-01", "A", "B"), _event("e2", "2026-10-02", "C", "D", 2, 3, final=True)]
+    for record in build_hockey_features(events):
+        for value in record["features"].values():
+            assert isinstance(value, float)
+            assert value == value  # not NaN

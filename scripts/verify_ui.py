@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+URL = "https://omnilutioncorp.clodhost.com/sportsprd/"
+OUT = Path("/opt/sports-prediction/reports")
+OUT.mkdir(parents=True, exist_ok=True)
+
+FORBIDDEN = ["fair odds", "expected value", "value bet", "moneyline odds", "payout", "wager now"]
+
+
+def run() -> int:
+    failures: list[str] = []
+    console_errors: list[str] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
+        page = context.new_page()
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda err: console_errors.append(str(err)))
+
+        resp = page.goto(URL, wait_until="networkidle")
+        if not resp or resp.status != 200:
+            failures.append(f"index status {resp.status if resp else 'none'}")
+
+        gate = page.locator("#gate")
+        if gate.is_hidden():
+            failures.append("age gate not shown on first visit")
+        gate_text = page.locator(".gate-card").inner_text()
+        if "18" not in gate_text or "statistical estimates" not in gate_text:
+            failures.append("age gate copy missing age or disclaimer")
+        page.screenshot(path=str(OUT / "ui-gate.png"))
+        page.click("#gate-enter")
+        page.wait_for_timeout(600)
+        if gate.is_visible():
+            failures.append("age gate did not dismiss")
+
+        page.wait_for_selector(".game-card, .empty, .error", timeout=15000)
+        cards = page.locator(".game-card").count()
+        if cards == 0:
+            failures.append("no game cards rendered")
+
+        body_text = page.locator("body").inner_text().lower()
+        for term in FORBIDDEN:
+            if term in body_text:
+                failures.append(f"forbidden term present: {term}")
+        if "statistical estimates only" not in body_text:
+            failures.append("disclaimer missing from page")
+        if "18+" not in body_text:
+            failures.append("age statement missing from footer")
+
+        status_text = page.locator("#status-text").inner_text()
+        if "unreachable" in status_text.lower():
+            failures.append("status strip reports API unreachable")
+
+        page.screenshot(path=str(OUT / "ui-desktop.png"), full_page=True)
+
+        mobile = browser.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 844})
+        mpage = mobile.new_page()
+        mpage.goto(URL, wait_until="networkidle")
+        if mpage.locator("#gate").is_visible():
+            mpage.click("#gate-enter")
+        mpage.wait_for_selector(".game-card, .empty, .error", timeout=15000)
+        mpage.screenshot(path=str(OUT / "ui-mobile.png"), full_page=True)
+        if mpage.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"):
+            failures.append("horizontal overflow on mobile")
+
+        if console_errors:
+            failures.append(f"console errors: {console_errors[:3]}")
+
+        browser.close()
+
+    print(f"cards={cards} status='{status_text}'")
+    if failures:
+        print("FAIL")
+        for failure in failures:
+            print(" -", failure)
+        return 1
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

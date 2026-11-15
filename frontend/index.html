@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sportsprd — calibrated sports estimates</title>
+<meta name="description" content="Calibrated statistical estimates for hockey and tennis. Probabilities, calibration and track record. No odds, no picks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" hidden>
+  <div class="gate-card">
+    <p class="eyebrow">Before you continue</p>
+    <h2 id="gate-title">This site publishes statistical estimates, not betting advice.</h2>
+    <p>sportsprd shows model probabilities and how well they have held up over time. It does not publish odds, picks, or recommendations, and it does not accept wagers.</p>
+    <p>Access is limited to adults. You are responsible for complying with the laws of your jurisdiction.</p>
+    <p class="fine">By entering you confirm you are 18 or older and understand that these are statistical estimates with no guarantee of accuracy.</p>
+    <div class="gate-actions">
+      <button class="btn primary" id="gate-enter" type="button">I am 18 or older — enter</button>
+      <a class="btn" href="https://www.google.com" rel="noopener">Leave</a>
+    </div>
+  </div>
+</div>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="wordmark" href="#top">sportsprd</a>
+    <nav class="head-nav" aria-label="Sections">
+      <a href="#board">Live board</a>
+      <a href="#record">Track record</a>
+      <a href="#models">Models</a>
+      <a href="#data">Data &amp; method</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap" id="top">
+    <section class="hero">
+      <p class="eyebrow">Hockey · Tennis · Statistical estimates</p>
+      <h1>Probabilities, <em>then the receipts.</em></h1>
+      <p class="lede">Every number here is a calibrated model estimate for a real fixture, published before the result and scored after it. No odds, no picks, no recommendations — just the probability and the record of how close it has run.</p>
+      <div class="status-strip" id="status-strip" aria-live="polite">
+        <span><span class="status-dot" id="status-dot"></span><span id="status-text">Connecting…</span></span>
+        <span>Model <b id="status-model">—</b></span>
+        <span>Data age <b id="status-fresh">—</b></span>
+        <span>Open estimates <b id="status-open">—</b></span>
+        <span>Settled <b id="status-settled">—</b></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="wrap">
+    <section id="board" aria-labelledby="board-title">
+      <div class="section-head">
+        <h2 id="board-title">Live board</h2>
+        <p class="note" id="board-note">NHL · moneyline and total goals · published before puck drop</p>
+      </div>
+      <div class="board" id="board-grid" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+
+    <section id="record" aria-labelledby="record-title">
+      <div class="section-head">
+        <h2 id="record-title">Track record</h2>
+        <p class="note">Every published estimate, settled against the final score</p>
+      </div>
+      <div class="tiles" id="record-tiles"></div>
+      <div class="split">
+        <div class="panel">
+          <div class="section-head" style="margin-bottom:14px">
+            <h2 style="font-size:18px">Reliability</h2>
+            <p class="note">Predicted vs observed by decile</p>
+          </div>
+          <div id="cal-chart" aria-label="Calibration chart"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head" style="margin-bottom:14px">
+            <h2 style="font-size:18px">By confidence</h2>
+            <p class="note">How the record holds as the model gets bolder</p>
+          </div>
+          <div id="record-buckets"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="models" aria-labelledby="models-title">
+      <div class="section-head">
+        <h2 id="models-title">Models</h2>
+        <p class="note">Active versions, held-out metrics, artifact hashes</p>
+      </div>
+      <div class="models" id="model-grid"></div>
+    </section>
+
+    <section id="data" aria-labelledby="data-title">
+      <div class="section-head">
+        <h2 id="data-title">Data &amp; method</h2>
+        <p class="note">Where the numbers come from and how they are scored</p>
+      </div>
+      <div class="split">
+        <div class="panel">
+          <div id="coverage-table"></div>
+        </div>
+        <div class="prose">
+          <h3>Method</h3>
+          <p>Each model is trained on completed fixtures only, with features computed strictly from information available before each game: Elo, recent form, rest, and season workload. Calibration is fitted on a held-out window, then evaluated once on a later window that the model never saw.</p>
+          <h3>Scoring</h3>
+          <p>A published estimate is settled against the final score and scored with Brier and log loss. Reliability compares the predicted probability with the observed frequency in each decile.</p>
+          <h3>Sources</h3>
+          <ul>
+            <li>Hockey: NHL public API — schedules, scores, venues.</li>
+            <li>Tennis: Sackmann archive, CC BY-NC-SA 4.0 — match results and rankings.</li>
+            <li>Odds and prices are never used as model inputs and never displayed.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="section-head" style="margin-bottom:12px">
+          <h2 style="font-size:18px">Recent reports</h2>
+          <p class="note">Allowlisted news headlines linked to upcoming fixtures — context only, never an input to the probability</p>
+        </div>
+        <div id="evidence-list"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>sportsprd</h4>
+        <p>Calibrated statistical estimates for hockey and tennis, published before the result and scored after it.</p>
+        <p class="disclaimer">Statistical estimates only. Not betting advice, not a recommendation, and not a guarantee. Past calibration does not ensure future accuracy. No odds or prices are shown. 18+ only. You are responsible for compliance with the laws of your jurisdiction. Non-commercial use.</p>
+      </div>
+      <div>
+        <h4>Sections</h4>
+        <ul>
+          <li><a href="#board">Live board</a></li>
+          <li><a href="#record">Track record</a></li>
+          <li><a href="#models">Models</a></li>
+          <li><a href="#data">Data &amp; method</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Machine</h4>
+        <ul>
+          <li><a href="api/v1/models">/api/v1/models</a></li>
+          <li><a href="api/v1/calibration">/api/v1/calibration</a></li>
+          <li><a href="api/v1/track-record">/api/v1/track-record</a></li>
+          <li><a href="healthz">/healthz</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="static/app.js" defer></script>
+</body>
+</html>

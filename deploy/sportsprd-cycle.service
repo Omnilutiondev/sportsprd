@@ -1,0 +1,18 @@
+[Unit]
+Description=sportsprd ingest, settle and predict cycle
+After=network-online.target sportsprd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/sports-prediction
+EnvironmentFile=/etc/sports-prediction/env
+ExecStart=/opt/sports-prediction/.venv/bin/python /opt/sports-prediction/scripts/run_cycle.py
+Nice=10
+MemoryMax=900M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

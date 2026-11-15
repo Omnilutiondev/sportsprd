@@ -1,0 +1,449 @@
+"use strict";
+
+const API = "api/v1";
+const GATE_KEY = "sportsprd.adult.v1";
+
+const $ = (sel) => document.querySelector(sel);
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k === "html") node.innerHTML = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for (const child of children) {
+    if (child === null || child === undefined) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+async function getJSON(path) {
+  const resp = await fetch(path, { headers: { Accept: "application/json" } });
+  if (!resp.ok) throw new Error(`${path} returned ${resp.status}`);
+  return resp.json();
+}
+
+const pct = (v) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
+const fixed = (v, d = 3) => (v === null || v === undefined ? "—" : Number(v).toFixed(d));
+
+function when(iso) {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+function ago(seconds) {
+  if (seconds === null || seconds === undefined) return "—";
+  if (seconds < 90) return `${Math.max(0, Math.round(seconds))}s ago`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)}m ago`;
+  if (seconds < 172800) return `${Math.round(seconds / 3600)}h ago`;
+  return `${Math.round(seconds / 86400)}d ago`;
+}
+
+function rail(probability, raw, high) {
+  const wrap = el("div", { class: `rail${high ? " high" : ""}`, role: "img" });
+  wrap.setAttribute("aria-label", `Calibrated probability ${pct(probability)}`);
+  wrap.append(el("span", { class: "mid" }));
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const ghost = el("span", { class: "ghost" });
+    ghost.style.left = `${Math.min(99, Math.max(1, raw * 100))}%`;
+    ghost.title = `Raw model output ${pct(raw)}`;
+    wrap.append(ghost);
+  }
+  const marker = el("span", { class: "marker" });
+  marker.style.left = `${Math.min(99, Math.max(1, probability * 100))}%`;
+  wrap.append(marker);
+  return wrap;
+}
+
+function errorState(label, retry) {
+  return el("div", { class: "error" },
+    el("div", { text: `${label} could not be loaded. The API may be restarting.` }),
+    el("button", { type: "button", onclick: retry, text: "Try again" }),
+  );
+}
+
+/* ---------- age gate ---------- */
+
+function initGate() {
+  const gate = $("#gate");
+  const enter = $("#gate-enter");
+  let allowed = false;
+  try { allowed = localStorage.getItem(GATE_KEY) === "1"; } catch { allowed = false; }
+  if (allowed) { gate.hidden = true; return; }
+  gate.hidden = false;
+  document.body.style.overflow = "hidden";
+  enter.focus();
+  enter.addEventListener("click", () => {
+    try { localStorage.setItem(GATE_KEY, "1"); } catch { /* storage blocked */ }
+    gate.hidden = true;
+    document.body.style.overflow = "";
+  });
+  gate.addEventListener("keydown", (ev) => {
+    if (ev.key === "Tab") {
+      ev.preventDefault();
+      enter.focus();
+    }
+  });
+}
+
+/* ---------- status ---------- */
+
+async function loadStatus() {
+  const strip = $("#status-strip");
+  try {
+    const [status, models] = await Promise.all([getJSON(`${API}/status`), getJSON(`${API}/models`)]);
+    const freshness = status.last_ingest
+      ? Math.round((Date.now() - new Date(status.last_ingest).getTime()) / 1000)
+      : null;
+    const dot = $("#status-dot");
+    dot.className = "status-dot";
+    if (freshness === null || freshness > 21600) dot.classList.add("stale");
+    $("#status-text").textContent = freshness === null ? "No data yet" : `Data live · ${ago(freshness)}`;
+    const ml = models.models.find((m) => m.market === "moneyline");
+    $("#status-model").textContent = ml ? ml.version : "—";
+    $("#status-fresh").textContent = ago(freshness);
+    $("#status-open").textContent = String(status.published_predictions);
+    $("#status-settled").textContent = String(status.settled_predictions);
+    strip.dataset.ok = "1";
+  } catch {
+    const dot = $("#status-dot");
+    dot.className = "status-dot down";
+    $("#status-text").textContent = "API unreachable";
+  }
+}
+
+/* ---------- board ---------- */
+
+function marketBlock(label, leftLabel, rightLabel, pLeft, rawLeft, high) {
+  return el("div", { class: "market" },
+    el("div", { class: "market-label" },
+      el("span", { text: label }),
+      el("span", { class: "pct", text: `${pct(pLeft)} ${leftLabel}` }),
+    ),
+    rail(pLeft, rawLeft, high),
+    el("div", { class: "pair" },
+      el("span", {}, leftLabel, " ", el("b", { text: pct(pLeft) })),
+      el("span", {}, rightLabel, " ", el("b", { text: pct(1 - pLeft) })),
+    ),
+  );
+}
+
+function gameCard(event, ml, totals) {
+  const home = event.home_name || event.home_team_id;
+  const away = event.away_name || event.away_team_id;
+  const pHome = ml.selection === "home" ? ml.probability : 1 - ml.probability;
+  const rawHome = typeof ml.raw_probability === "number"
+    ? (ml.selection === "home" ? ml.raw_probability : 1 - ml.raw_probability)
+    : null;
+  const confidence = Math.max(ml.confidence || 0, totals ? totals.confidence || 0 : 0);
+
+  return el("article", { class: "game-card" },
+    el("div", { class: "game-meta" },
+      el("span", { class: "time", text: when(event.start_time_utc) }),
+      el("span", { text: event.league || "NHL" }),
+    ),
+    el("div", { class: "matchup" },
+      el("div", { class: "team away" },
+        el("span", { class: "abbr", text: event.away_abbrev || "AWY" }),
+        el("span", { class: "name", text: away }),
+      ),
+      el("span", { class: "versus", text: "at" }),
+      el("div", { class: "team home" },
+        el("span", { class: "name", text: home }),
+        el("span", { class: "abbr", text: event.home_abbrev || "HME" }),
+      ),
+    ),
+    marketBlock("Moneyline", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
+    totals
+      ? marketBlock(
+          `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
+          "over", "under",
+          totals.selection === "over" ? totals.probability : 1 - totals.probability,
+          typeof totals.raw_probability === "number"
+            ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
+            : null,
+          true,
+        )
+      : el("div", { class: "market" },
+          el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
+          el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
+        ),
+    el("div", { class: "card-foot" },
+      el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
+      el("span", { text: ml.model_version.replace(/^hockey-/, "") }),
+      el("span", { text: `data ${ago(event.freshness_seconds)}` }),
+    ),
+  );
+}
+
+async function loadBoard() {
+  const grid = $("#board-grid");
+  try {
+    const [ml, totals] = await Promise.all([
+      getJSON(`${API}/predictions?sport=hockey&market=moneyline&limit=100`),
+      getJSON(`${API}/predictions?sport=hockey&market=totals&limit=100`),
+    ]);
+    const byEvent = new Map();
+    for (const row of ml.predictions) byEvent.set(row.event_id, { event: row, ml: row });
+    for (const row of totals.predictions) {
+      const entry = byEvent.get(row.event_id);
+      if (entry) entry.totals = row;
+    }
+    const cards = [...byEvent.values()].filter((e) => e.ml);
+    grid.replaceChildren();
+    if (!cards.length) {
+      grid.append(el("div", { class: "empty" },
+        "No published estimates right now. New fixtures appear after the nightly ingest, usually within a few hours of the schedule being released."));
+      return;
+    }
+    $("#board-note").textContent = `NHL · moneyline · ${cards.length} upcoming games · showing the next ${Math.min(24, cards.length)}`;
+    for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
+      const fresh = m.data_freshness_seconds;
+      const card = gameCard(event, m, t);
+      const foot = card.querySelector(".card-foot span:last-child");
+      if (foot && fresh !== null) foot.textContent = `data ${ago(fresh)}`;
+      grid.append(card);
+    }
+  } catch {
+    grid.replaceChildren(errorState("The live board", loadBoard));
+  }
+}
+
+/* ---------- track record ---------- */
+
+function tile(k, v, s) {
+  return el("div", { class: "tile" },
+    el("div", { class: "k", text: k }),
+    el("div", { class: "v", text: v }),
+    s ? el("div", { class: "s", text: s }) : null,
+  );
+}
+
+function reliabilityChart(bins) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 320 250");
+  svg.setAttribute("class", "cal-chart");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Reliability diagram: predicted probability against observed frequency");
+
+  const m = { l: 34, r: 12, t: 12, b: 30 };
+  const w = 320 - m.l - m.r;
+  const h = 250 - m.t - m.b;
+  const x = (v) => m.l + v * w;
+  const y = (v) => m.t + (1 - v) * h;
+
+  const axis = document.createElementNS(ns, "path");
+  axis.setAttribute("d", `M${m.l},${m.t} L${m.l},${m.t + h} L${m.l + w},${m.t + h}`);
+  axis.setAttribute("class", "axis");
+  axis.setAttribute("fill", "none");
+  svg.append(axis);
+
+  const ideal = document.createElementNS(ns, "line");
+  ideal.setAttribute("x1", x(0)); ideal.setAttribute("y1", y(0));
+  ideal.setAttribute("x2", x(1)); ideal.setAttribute("y2", y(1));
+  ideal.setAttribute("class", "ideal");
+  svg.append(ideal);
+
+  for (const tick of [0, 0.5, 1]) {
+    const tx = document.createElementNS(ns, "text");
+    tx.setAttribute("x", x(tick));
+    tx.setAttribute("y", m.t + h + 14);
+    tx.setAttribute("text-anchor", "middle");
+    tx.textContent = `${Math.round(tick * 100)}%`;
+    svg.append(tx);
+    const ty = document.createElementNS(ns, "text");
+    ty.setAttribute("x", m.l - 7);
+    ty.setAttribute("y", y(tick) + 3);
+    ty.setAttribute("text-anchor", "end");
+    ty.textContent = `${Math.round(tick * 100)}%`;
+    svg.append(ty);
+  }
+
+  for (const bin of bins) {
+    if (!bin.n || bin.mean_pred === null) continue;
+    const cx = x(bin.mean_pred);
+    const cy = y(bin.observed);
+    const r = Math.max(3, Math.min(9, Math.sqrt(bin.n) / 2.2));
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", cx);
+    dot.setAttribute("cy", cy);
+    dot.setAttribute("r", r);
+    dot.setAttribute("class", "bar");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `predicted ${pct(bin.mean_pred)} · observed ${pct(bin.observed)} · n=${bin.n}`;
+    dot.append(title);
+    svg.append(dot);
+
+    const stem = document.createElementNS(ns, "line");
+    stem.setAttribute("x1", cx); stem.setAttribute("y1", y(bin.mean_pred));
+    stem.setAttribute("x2", cx); stem.setAttribute("y2", cy);
+    stem.setAttribute("stroke", "rgba(147,164,189,0.35)");
+    stem.setAttribute("stroke-width", "1");
+    svg.append(stem);
+  }
+  return svg;
+}
+
+async function loadRecord() {
+  const tiles = $("#record-tiles");
+  const chart = $("#cal-chart");
+  const buckets = $("#record-buckets");
+  try {
+    const [record, calibration, models] = await Promise.all([
+      getJSON(`${API}/track-record?sport=hockey`),
+      getJSON(`${API}/calibration?sport=hockey&market=moneyline`),
+      getJSON(`${API}/models`),
+    ]);
+    const active = (models.models || []).find((m) => m.market === "moneyline");
+    const backtest = active && active.metrics && active.metrics.test_calibrated;
+    const baseline = active && active.metrics && active.metrics.baselines && active.metrics.baselines.base_rate;
+    const backtestCopy = backtest
+      ? `Held-out backtest: ${backtest.n} games, log loss ${fixed(backtest.log_loss)} against a ${fixed(baseline && baseline.log_loss)} base rate.`
+      : "";
+    const overall = record.overall || {};
+    tiles.replaceChildren(
+      tile("Settled estimates", overall.n ?? 0, "published, then scored"),
+      tile("Accuracy", pct(overall.accuracy), "share of calls correct"),
+      tile("Log loss", fixed(overall.log_loss), "lower is better"),
+      tile("Calibration error", fixed(overall.ece), "predicted vs observed"),
+    );
+    chart.replaceChildren(
+      calibration.n
+        ? reliabilityChart(calibration.bins)
+        : el("div", { class: "empty" },
+            el("div", { text: "No live settlements yet — the first published games settle within hours of the final whistle." }),
+            backtestCopy ? el("div", { style: "margin-top:10px", text: backtestCopy }) : null,
+          ),
+    );
+    const rows = (record.by_confidence || []).filter((b) => b.n);
+    if (!rows.length) {
+      buckets.replaceChildren(el("div", { class: "empty", text: "No settled estimates in any confidence band yet." }));
+    } else {
+      const table = el("table", { class: "data" },
+        el("thead", {}, el("tr", {},
+          el("th", { text: "Confidence" }),
+          el("th", { class: "num", text: "n" }),
+          el("th", { class: "num", text: "Accuracy" }),
+          el("th", { class: "num", text: "Log loss" }),
+        )),
+        el("tbody", {}, ...rows.map((b) => el("tr", {},
+          el("td", { text: b.bucket }),
+          el("td", { class: "num", text: String(b.n) }),
+          el("td", { class: "num", text: pct(b.accuracy) }),
+          el("td", { class: "num", text: fixed(b.log_loss) }),
+        ))),
+      );
+      buckets.replaceChildren(table);
+    }
+  } catch {
+    tiles.replaceChildren();
+    chart.replaceChildren(errorState("The track record", loadRecord));
+    buckets.replaceChildren();
+  }
+}
+
+/* ---------- models ---------- */
+
+async function loadModels() {
+  const grid = $("#model-grid");
+  try {
+    const data = await getJSON(`${API}/models`);
+    grid.replaceChildren();
+    if (!data.models.length) {
+      grid.append(el("div", { class: "empty", text: "No active model versions registered." }));
+      return;
+    }
+    for (const model of data.models) {
+      const m = (model.metrics && model.metrics.test_calibrated) || {};
+      grid.append(el("article", { class: "model-card" },
+        el("h3", { text: `Hockey ${model.market}` }),
+        el("div", { class: "ver", text: model.version }),
+        el("div", { class: "model-metrics" },
+          el("span", { text: "log loss" }), el("b", { text: fixed(m.log_loss) }),
+          el("span", { text: "Brier" }), el("b", { text: fixed(m.brier) }),
+          el("span", { text: "accuracy" }), el("b", { text: pct(m.accuracy) }),
+          el("span", { text: "AUC" }), el("b", { text: fixed(m.auc) }),
+          el("span", { text: "held-out n" }), el("b", { text: String(m.n ?? "—") }),
+          el("span", { text: "trained to" }), el("b", { text: model.train_end || "—" }),
+        ),
+      ));
+    }
+  } catch {
+    grid.replaceChildren(errorState("Model metadata", loadModels));
+  }
+}
+
+/* ---------- coverage ---------- */
+
+async function loadCoverage() {
+  const target = $("#coverage-table");
+  try {
+    const data = await getJSON(`${API}/coverage`);
+    const rows = data.sports || [];
+    if (!rows.length) {
+      target.replaceChildren(el("div", { class: "empty", text: "No events ingested yet." }));
+      return;
+    }
+    target.replaceChildren(
+      el("table", { class: "data" },
+        el("thead", {}, el("tr", {},
+          el("th", { text: "Sport" }),
+          el("th", { class: "num", text: "Events" }),
+          el("th", { class: "num", text: "Completed" }),
+          el("th", { text: "First" }),
+          el("th", { text: "Latest" }),
+        )),
+        el("tbody", {}, ...rows.map((r) => el("tr", {},
+          el("td", { text: r.sport }),
+          el("td", { class: "num", text: String(r.events) }),
+          el("td", { class: "num", text: String(r.finals ?? 0) }),
+          el("td", { text: (r.first_event || "").slice(0, 10) }),
+          el("td", { text: (r.last_event || "").slice(0, 10) }),
+        ))),
+      ),
+    );
+  } catch {
+    target.replaceChildren(errorState("Coverage", loadCoverage));
+  }
+}
+
+async function loadEvidence() {
+  const target = $("#evidence-list");
+  if (!target) return;
+  try {
+    const data = await getJSON(`${API}/evidence?limit=8`);
+    if (!data.evidence.length) {
+      target.replaceChildren(el("div", { class: "empty", text: "No reports linked to upcoming fixtures yet." }));
+      return;
+    }
+    target.replaceChildren(el("ul", { class: "evidence" },
+      ...data.evidence.map((item) => {
+        const seconds = item.retrieved_at
+          ? Math.round((Date.now() - new Date(item.retrieved_at).getTime()) / 1000)
+          : null;
+        return el("li", {},
+          el("a", { href: item.url, target: "_blank", rel: "noopener noreferrer", text: item.title }),
+          el("span", { class: "src", text: `${item.source} · ${ago(seconds)}` }),
+        );
+      }),
+    ));
+  } catch {
+    target.replaceChildren(errorState("Recent reports", loadEvidence));
+  }
+}
+
+initGate();
+loadStatus();
+loadBoard();
+loadRecord();
+loadModels();
+loadCoverage();
+loadEvidence();

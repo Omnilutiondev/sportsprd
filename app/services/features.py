@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import date, datetime
+
+HOCKEY_FEATURES = [
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form_gf_diff",
+    "form_ga_diff",
+    "form_total_avg",
+    "home_gf_avg",
+    "home_ga_avg",
+    "away_gf_avg",
+    "away_ga_avg",
+    "win_rate_diff",
+    "rest_diff",
+    "home_b2b",
+    "away_b2b",
+    "gp_season_diff",
+    "neutral_site",
+    "month",
+    "total_line",
+]
+
+TOTAL_LINE = 5.5
+
+
+@dataclass
+class TeamState:
+    elo: float = 1500.0
+    games: deque = field(default_factory=lambda: deque(maxlen=10))
+    last_date: date | None = None
+    season: str | None = None
+    season_games: int = 0
+
+
+def _parse_day(value: str) -> date:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
+
+
+def _expected(home_elo: float, away_elo: float, home_advantage: float) -> float:
+    return 1.0 / (1.0 + 10 ** (-((home_elo + home_advantage) - away_elo) / 400.0))
+
+
+def build_hockey_features(events: list[dict]) -> list[dict]:
+    """Chronological causal feature pass. Events must be sorted by start time."""
+    states: dict[str, TeamState] = {}
+    out: list[dict] = []
+    k_factor = 6.0
+    home_advantage = 60.0
+
+    for ev in events:
+        home_id = ev["home_team_id"]
+        away_id = ev["away_team_id"]
+        home = states.setdefault(home_id, TeamState())
+        away = states.setdefault(away_id, TeamState())
+        day = _parse_day(ev["start_time_utc"])
+        season = ev.get("season") or ""
+
+        for state in (home, away):
+            if state.season != season:
+                state.elo = 1500.0 + 0.75 * (state.elo - 1500.0)
+                state.season = season
+                state.season_games = 0
+
+        def form(state: TeamState, idx: int) -> float:
+            if not state.games:
+                return 2.7 if idx == 0 else 2.9
+            return sum(g[idx] for g in state.games) / len(state.games)
+
+        def win_rate(state: TeamState) -> float:
+            if not state.games:
+                return 0.5
+            return sum(1 for g in state.games if g[2] > g[3]) / len(state.games)
+
+        def total_avg(state: TeamState) -> float:
+            if not state.games:
+                return 5.7
+            return sum(g[2] + g[3] for g in state.games) / len(state.games)
+
+        rest_home = (day - home.last_date).days if home.last_date else 7
+        rest_away = (day - away.last_date).days if away.last_date else 7
+
+        features = {
+            "elo_diff": home.elo - away.elo,
+            "elo_home": home.elo,
+            "elo_away": away.elo,
+            "form_gf_diff": form(home, 2) - form(away, 2),
+            "form_ga_diff": form(home, 3) - form(away, 3),
+            "form_total_avg": (total_avg(home) + total_avg(away)) / 2,
+            "home_gf_avg": form(home, 2),
+            "home_ga_avg": form(home, 3),
+            "away_gf_avg": form(away, 2),
+            "away_ga_avg": form(away, 3),
+            "win_rate_diff": win_rate(home) - win_rate(away),
+            "rest_diff": float(min(rest_home, 30) - min(rest_away, 30)),
+            "home_b2b": 1.0 if rest_home == 1 else 0.0,
+            "away_b2b": 1.0 if rest_away == 1 else 0.0,
+            "gp_season_diff": float(home.season_games - away.season_games),
+            "neutral_site": 0.0,
+            "month": float(day.month),
+            "total_line": TOTAL_LINE,
+        }
+
+        record = {
+            "event_id": ev["id"],
+            "sport": "hockey",
+            "start_time_utc": ev["start_time_utc"],
+            "season": season,
+            "home_team_id": home_id,
+            "away_team_id": away_id,
+            "features": features,
+            "is_final": bool(ev.get("is_final")),
+            "home_win": None,
+            "total_goals": None,
+        }
+
+        if ev.get("is_final") and ev.get("home_score") is not None:
+            home_goals = int(ev["home_score"])
+            away_goals = int(ev["away_score"])
+            home_won = 1 if home_goals > away_goals else 0
+            record["home_win"] = home_won
+            record["total_goals"] = home_goals + away_goals
+
+            expected = _expected(home.elo, away.elo, home_advantage)
+            home.elo += k_factor * (home_won - expected)
+            away.elo -= k_factor * (home_won - expected)
+            home.games.append((day, home_won, home_goals, away_goals))
+            away.games.append((day, 1 - home_won, away_goals, home_goals))
+            home.last_date = away.last_date = day
+            home.season_games += 1
+            away.season_games += 1
+
+        out.append(record)
+    return out

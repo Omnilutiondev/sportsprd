@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import logging
+import math
+
+from .. import db
+
+log = logging.getLogger("sportsprd.settlement")
+
+
+def _outcome(market: str, selection: str, home_score: int, away_score: int, line: float | None) -> str:
+    if market == "moneyline":
+        return "home" if home_score > away_score else "away"
+    total = home_score + away_score
+    threshold = line if line is not None else 5.5
+    return "over" if total > threshold else "under"
+
+
+def settle(conn) -> dict:
+    rows = conn.execute(
+        """
+        SELECT p.id, p.event_id, p.market, p.selection, p.line, p.probability,
+               e.home_score, e.away_score, e.sport
+        FROM predictions p
+        JOIN events e ON e.id = p.event_id
+        WHERE e.is_final = 1 AND e.home_score IS NOT NULL
+          AND p.status IN ('published', 'abstain')
+          AND NOT EXISTS (SELECT 1 FROM settlements s WHERE s.prediction_id = p.id)
+        """
+    ).fetchall()
+
+    settled = 0
+    now = db.utcnow()
+    with db.tx(conn):
+        for row in rows:
+            outcome = _outcome(row["market"], row["selection"], row["home_score"], row["away_score"], row["line"])
+            correct = 1 if row["selection"] == outcome else 0
+            p = float(row["probability"])
+            brier = (p - correct) ** 2
+            log_loss = -math.log(p if correct else max(1e-12, 1 - p))
+            conn.execute(
+                "INSERT OR IGNORE INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) VALUES (?,?,?,?,?,?)",
+                (row["id"], outcome, correct, brier, log_loss, now),
+            )
+            conn.execute("UPDATE predictions SET status = 'settled' WHERE id = ?", (row["id"],))
+            conn.execute(
+                "INSERT OR REPLACE INTO outcomes (event_id, sport, home_score, away_score, total_goals, winner, settled_at) VALUES (?,?,?,?,?,?,?)",
+                (
+                    row["event_id"],
+                    row["sport"],
+                    row["home_score"],
+                    row["away_score"],
+                    row["home_score"] + row["away_score"],
+                    "home" if row["home_score"] > row["away_score"] else "away",
+                    now,
+                ),
+            )
+            settled += 1
+
+    log.info("settled", extra={"status": "ok", "event_id": str(settled)})
+    return {"settled": settled}

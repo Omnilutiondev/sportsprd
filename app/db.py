@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator
+
+from .config import settings
+
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+SCHEMA_VERSION = 1
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def connect(path: Path | None = None) -> sqlite3.Connection:
+    target = path or settings.database_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(target, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 30000")
+    return conn
+
+
+@contextmanager
+def tx(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def init_db(path: Path | None = None) -> None:
+    conn = connect(path)
+    try:
+        with tx(conn):
+            conn.executescript(SCHEMA_PATH.read_text())
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(predictions)")}
+            if "raw_probability" not in columns:
+                conn.execute("ALTER TABLE predictions ADD COLUMN raw_probability REAL")
+            row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
+            if not row or row["v"] is None:
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    (SCHEMA_VERSION, utcnow()),
+                )
+    finally:
+        conn.close()
+
+
+def schema_version(conn: sqlite3.Connection) -> int:
+    row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
+    return int(row["v"] or 0)

@@ -1,0 +1,9 @@
+[Unit]
+Description=sportsprd SQLite backup
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+ExecStart=/opt/sports-prediction/scripts/backup.sh
+Nice=15

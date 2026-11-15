@@ -1,0 +1,66 @@
+from app import db
+
+
+def _seed(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute("DELETE FROM predictions")
+        conn.execute("DELETE FROM events")
+        conn.execute("DELETE FROM teams")
+        conn.execute("DELETE FROM model_versions")
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('nhl-1','hockey','NHL','Bruins','BOS','nhl',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('nhl-2','hockey','NHL','Rangers','NYR','nhl',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','hockey','NHL','20262027','2099-01-01T00:00:00Z','nhl-1','nhl-2','scheduled',0,'nhl',?,?)",
+            (now, now),
+        )
+        conn.execute(
+            "INSERT INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, metrics_json, status) VALUES ('v1','hockey','moneyline','x',?,?,'{\"test_calibrated\":{\"n\":10}}','active')",
+            ("0" * 64, now),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, raw_probability, confidence, model_version, status, created_at, published_at) "
+            "VALUES ('p1','e1','hockey','moneyline','home',0.62,0.6,0.24,'v1','published',?,?)",
+            (now, now),
+        )
+
+
+def test_predictions_endpoint(client, conn):
+    _seed(conn)
+    resp = client.get("/api/v1/predictions?sport=hockey&market=moneyline")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["count"] == 1
+    item = body["predictions"][0]
+    assert item["home_name"] == "Bruins"
+    assert item["away_abbrev"] == "NYR"
+    assert item["raw_probability"] == 0.6
+
+
+def test_models_endpoint(client, conn):
+    _seed(conn)
+    body = client.get("/api/v1/models").json()
+    assert body["count"] == 1
+    assert body["models"][0]["metrics"]["test_calibrated"]["n"] == 10
+
+
+def test_events_endpoint(client, conn):
+    _seed(conn)
+    body = client.get("/api/v1/events?sport=hockey&status=upcoming").json()
+    assert body["count"] == 1
+
+
+def test_unknown_prediction_returns_404(client, conn):
+    _seed(conn)
+    assert client.get("/api/v1/predictions/nope").status_code == 404
+
+
+def test_sport_validation(client):
+    assert client.get("/api/v1/predictions?sport=cricket").status_code == 422

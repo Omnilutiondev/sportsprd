@@ -1,1 +1,76 @@
 # sportsprd
+
+Calibrated statistical estimates for hockey and tennis, published before the result and scored after it. No odds, no picks, no recommendations.
+
+Live at https://omnilutioncorp.clodhost.com/sportsprd/
+
+## What runs where
+
+- Apache serves the static frontend from `/var/www/omnilutioncorp.clodhost.com/public/sportsprd/` and proxies `/sportsprd/api/` and `/sportsprd/healthz` to uvicorn on `127.0.0.1:8090`.
+- `sportsprd.service` runs the FastAPI app as `www-data` (1 worker, 700 MB cap).
+- `sportsprd-cycle.timer` runs ingest → settle → predict → evidence every 30 minutes.
+- `sportsprd-backup.timer` runs a SQLite backup daily at 03:20 UTC into `/var/backups/sportsprd/` (7 kept).
+- SQLite lives at `/var/lib/sports-prediction/sports.sqlite` (WAL).
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `/healthz` | DB, active models, data freshness, disk |
+| `/api/v1/status` | last ingest, open and settled counts |
+| `/api/v1/events` | fixtures (`sport`, `status`, `limit`) |
+| `/api/v1/predictions` | published estimates with teams and settlement |
+| `/api/v1/models` | active model versions, metrics, artifact hashes |
+| `/api/v1/calibration` | reliability bins |
+| `/api/v1/track-record` | settled accuracy, Brier, log loss, ECE |
+| `/api/v1/coverage` | events and completed games per sport |
+| `/api/v1/evidence` | allowlisted headlines linked to fixtures |
+
+## Operations
+
+```bash
+# deploy frontend and restart the API
+bash scripts/deploy.sh
+
+# one manual cycle
+sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
+  .venv/bin/python scripts/run_cycle.py
+
+# retrain hockey models (gate: validation log loss must beat base rate by 0.005)
+.venv/bin/python scripts/train_hockey.py
+
+# roll back to the previous active model version and regenerate predictions
+sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
+  .venv/bin/python scripts/rollback_model.py --sport hockey --market moneyline
+
+# roll forward to a specific version
+... scripts/rollback_model.py --version hockey-moneyline-2026-11-15T1717
+
+# backup now
+sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) bash scripts/backup.sh
+
+# UI verification (headless Chromium against the public URL)
+.venv/bin/python scripts/verify_ui.py
+```
+
+## Publish gates
+
+- A model is published only if its calibrated validation log loss beats the base rate by at least 0.005. Otherwise it is registered as `shadow` and no estimates are published.
+- Hockey moneyline: active (validation 0.6699 vs 0.6886 base; held-out 0.6765 vs 0.6915).
+- Hockey totals: shadow (validation edge 0.0017 — below the gate).
+- Tennis: shadow (no future fixtures in the current data tier).
+
+## Data
+
+- Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
+- Tennis: Sackmann archive, CC BY-NC-SA 4.0.
+- Evidence: ESPN public NHL news API, allowlisted, headlines and snippets only, sanitized.
+
+Odds and prices are never used as model inputs and never displayed.
+
+## Guardrails
+
+- Non-commercial use. 18+ gate and jurisdiction notice on first visit.
+- Statistical-estimates disclaimer on every page.
+- No secrets in the repo, logs, or frontend; `.env` and `/etc/sports-prediction/env` are 600/640.
+- Single uvicorn worker and a 700 MB memory cap on a 4 GB server.
