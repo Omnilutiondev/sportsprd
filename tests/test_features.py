@@ -1,3 +1,5 @@
+import pytest
+
 from app.services.features import build_hockey_features
 
 
@@ -41,6 +43,41 @@ def test_upcoming_games_carry_no_labels():
     assert records[1]["is_final"] is False
     assert records[1]["home_win"] is None
     assert records[1]["total_goals"] is None
+
+
+def test_duplicate_event_id_is_ignored():
+    events = [_event("e1", "2026-10-01", "A", "B", 4, 1, final=True), _event("e1", "2026-10-01", "A", "B", 4, 1, final=True)]
+    records = build_hockey_features(events)
+    assert len(records) == 1
+
+
+def test_final_without_scores_does_not_update_state():
+    events = [_event("e1", "2026-10-01", "A", "B", final=True), _event("e2", "2026-10-03", "A", "B")]
+    records = build_hockey_features(events)
+    assert records[1]["features"]["elo_home"] == 1500.0
+    assert records[1]["features"]["win_rate_diff"] == 0.0
+
+
+def test_season_rollover_regresses_elo_toward_mean():
+    first = _event("e1", "2026-10-01", "A", "B", 5, 1, final=True)
+    first["season"] = "20252026"
+    second = _event("e2", "2026-10-03", "A", "B")
+    second["season"] = "20262027"
+    records = build_hockey_features([first, second])
+    elo_after_win = 1500 + 6 * (1 - 1 / (1 + 10 ** (-60 / 400)))
+    expected = 1500 + 0.75 * (elo_after_win - 1500)
+    assert records[1]["features"]["elo_home"] == pytest.approx(expected, rel=1e-6)
+
+
+def test_back_to_back_sets_rest_and_flags():
+    events = [
+        _event("e1", "2026-10-01", "A", "B", 3, 2, final=True),
+        _event("e2", "2026-10-02", "A", "B"),
+    ]
+    records = build_hockey_features(events)
+    assert records[1]["features"]["rest_diff"] == 0.0
+    assert records[1]["features"]["home_b2b"] == 1.0
+    assert records[1]["features"]["away_b2b"] == 1.0
 
 
 def test_features_are_finite():

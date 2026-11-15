@@ -98,3 +98,5 @@ def test_settle_is_idempotent(seeded):
     assert settlement.settle(seeded)["settled"] == 0
     count = seeded.execute("SELECT COUNT(*) AS n FROM settlements").fetchone()["n"]
     assert count == 2
+    assert seeded.execute("SELECT COUNT(*) AS n FROM debriefs").fetchone()["n"] == 2
+    assert seeded.execute("SELECT COUNT(*) AS n FROM outcomes").fetchone()["n"] == 1

@@ -1,4 +1,10 @@
-from app.adapters.evidence import MAX_SNIPPET, clean
+from app.adapters.evidence import MAX_SNIPPET, _matches, clean
+
+
+def test_matches_requires_word_boundary():
+    teams = [{"event_id": "e1", "name": "Kings", "abbreviation": "LA"}]
+    assert _matches("Arizona takes the ice", teams) == []
+    assert _matches("LA hosts the Kings tonight", teams) == ["e1"]
 
 
 def test_clean_strips_tags_and_scripts():

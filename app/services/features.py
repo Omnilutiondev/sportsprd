@@ -49,10 +49,14 @@ def build_hockey_features(events: list[dict]) -> list[dict]:
     """Chronological causal feature pass. Events must be sorted by start time."""
     states: dict[str, TeamState] = {}
     out: list[dict] = []
+    seen: set[str] = set()
     k_factor = 6.0
     home_advantage = 60.0
 
     for ev in events:
+        if ev["id"] in seen:
+            continue
+        seen.add(ev["id"])
         home_id = ev["home_team_id"]
         away_id = ev["away_team_id"]
         home = states.setdefault(home_id, TeamState())
