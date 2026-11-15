@@ -92,35 +92,64 @@ Rules:
 
 ## 4. Bench roster
 
-### Core bench
+The bench is organized as two pods that share one set of standards.
+
+### Build Pod
+
+Owns new features, architecture, data products, models, UI, tests, and release readiness.
 
 | Agent ID | Role | Primary ownership |
 |---|---|---|
-| `lead-architect` | Lead Software Architect | Architecture, interfaces, review, risk |
-| `backend-engineer` | Backend Engineer | FastAPI, SQLite, APIs, jobs, auth |
-| `frontend-engineer` | Frontend Engineer | Dashboard, Bet Builder, UX implementation |
-| `data-engineer` | Data Engineer | Ingestion, pipelines, storage, data quality |
-| `data-scientist` | Data Scientist | Models, features, calibration, backtests |
-| `ai-search-engineer` | AI/Search Engineer | Search adapters, LLM parsing, evidence extraction |
-| `mlops-engineer` | MLOps/DevOps Engineer | Registry, deploy, monitoring, rollback |
-| `qa-data-quality-engineer` | QA/Data Quality Engineer | Tests, contracts, regression, load |
+| `product-owner` | Product Owner | Scope, backlog, acceptance, prioritization, stakeholder communication |
+| `lead-architect` | Lead Software Architect / Engineering Lead | Architecture, interfaces, review, risk, delivery |
+| `systems-designer` | Systems Designer | Domain boundaries, coupling/cohesion, interfaces, ADRs |
+| `backend-engineer` | Backend Engineer | FastAPI, SQLite, APIs, jobs, auth-ready seams |
+| `frontend-engineer` | Frontend Engineer | Dashboard, Bet Builder, API integration |
+| `ux-engineer` | UX Engineer | Interaction design, design system, accessibility, states |
+| `data-engineer` | Data Engineer | Ingestion, pipelines, storage, lineage, data contracts |
+| `data-scientist` | Data Scientist | Models, features, calibration, backtests, CLV |
+| `ai-search-engineer` | AI/Search Engineer | Search adapters, LLM parsing, evidence extraction, evals |
+| `devops-engineer` | DevOPS Engineer | CI/CD, infrastructure, deployment, observability |
+| `mlops-engineer` | MLOps Engineer | Registry, model deploy, monitoring, drift, rollback |
+| `qa-engineer` | QA Engineer | TDD/BDD, test strategy, automation, release gates |
+| `sre` | Site Reliability Engineer | SLOs, incidents, capacity, error budgets, resilience |
+
+### Run & Improve Pod
+
+Owns daily automation, reliability, data quality, model improvement, security, and incident response after launch.
+
+| Agent ID | Role | When to use |
+|---|---|---|
+| `sre` | Site Reliability Engineer | SLOs, incidents, capacity, error budgets |
+| `mlops-engineer` | MLOps Engineer | Daily model jobs, registry, drift, rollback |
+| `data-quality-engineer` | Data Quality & Governance Engineer | Schema, lineage, freshness, quality gates |
+| `qa-engineer` | QA Engineer | Regression, smoke, release validation |
+| `security-engineer` | Security & Compliance Engineer | Secrets, ToS, rate limits, prompt injection, responsible gambling |
+| `product-owner` | Product Owner | Prioritization, promotion approval, stakeholder updates |
+| `data-scientist` | Data Scientist | Model monitoring, retraining, calibration, debriefs |
+| `sports-domain-analyst` | Sports Domain Analyst | Rules, markets, settlement, source reliability |
+| `release-manager` | Release Manager | Go/no-go, versioning, changelog, rollback coordination |
 
 ### Specialist bench
 
 | Agent ID | Role | When to use |
 |---|---|---|
-| `security-compliance-reviewer` | Security/Compliance Reviewer | Secrets, ToS, rate limits, prompt injection, responsible gambling |
+| `security-engineer` | Security & Compliance Engineer | Secrets, ToS, rate limits, prompt injection, responsible gambling |
 | `sports-domain-analyst` | Sports Domain Analyst | Rules, markets, settlement, source reliability |
-| `product-ux-designer` | Product/UX Designer | Bet Builder flow, trust, accessibility, empty states |
+| `product-ux-designer` | Product Designer | Discovery, wireframes, trust, responsible-gambling UX |
+| `data-quality-engineer` | Data Quality & Governance Engineer | Schema, lineage, freshness, quality gates |
+| `release-manager` | Release Manager | Go/no-go, versioning, changelog, rollback |
 | `technical-writer` | Technical Writer | Data contracts, model cards, runbooks, changelog |
 
 ### Ideal bench shape
 
-- Start with the 8 core roles.
-- Add specialists only when their phase starts.
+- **13 logical roles**, but only **8 active at once**.
+- **Build Pod** runs during feature work.
+- **Run & Improve Pod** runs daily after launch.
 - Maximum 2 concurrent sub-agent workers on the ClodHost box.
 - Maximum 1 concurrent worker if the task loads large datasets or runs model inference.
-- The lead architect reviews every merge.
+- Product Owner owns priority. Lead Architect owns technical coherence. QA owns quality gates. SRE owns reliability.
+- The Lead Architect reviews every merge. No worker approves its own work.
 
 ## 5. Role cards
 
@@ -134,14 +163,18 @@ Core skills:
 - Python and TypeScript fluency
 - SQLite/Postgres and data modeling
 - event-driven and batch pipeline design
+- domain boundaries, coupling, and cohesion
+- architecture fitness functions and technical-debt management
+- TDD/BDD oversight and code review
 - security, observability, and cost awareness
-- architecture decision records and code review
-- risk management and phase gating
+- architecture decision records and phase gating
+- risk management and delivery leadership
 
 Responsibilities:
 
 - own the architecture and folder boundaries
 - define interfaces between ingestion, models, API, frontend, and search
+- enforce module boundaries and dependency direction
 - review all cross-cutting changes
 - resolve conflicts between speed and correctness
 - maintain the build plan and deadline scope
@@ -373,23 +406,27 @@ Definition of done:
 - monitoring alert tested
 - restore test passed
 
-### 5.8 `qa-data-quality-engineer`
+### 5.8 `qa-engineer`
 
-Mission: catch broken data, broken contracts, and broken user flows before launch.
+Mission: make quality measurable and prevent regressions through TDD, BDD, and release gates.
 
 Core skills:
 
-- pytest, httpx, Playwright
-- contract tests and schema tests
-- data-quality assertions
+- TDD: red-green-refactor
+- BDD: Given/When/Then, acceptance criteria, executable specifications
+- pytest, pytest-bdd, httpx, Playwright
+- unit, integration, contract, E2E, smoke, and property-based testing
+- test pyramid and risk-based testing
+- test data management and recorded fixtures
+- mutation testing and coverage analysis
 - load and concurrency testing
-- regression fixtures
-- idempotency and retry testing
-- settlement edge cases
-- accessibility checks
+- settlement edge cases and accessibility checks
 
 Responsibilities:
 
+- define the test strategy and quality gates
+- write failing tests before implementation for domain logic
+- translate product acceptance criteria into BDD scenarios
 - test adapters against recorded fixtures
 - test market settlement: win/loss/push/void
 - test stale odds and missing predictions
@@ -397,6 +434,7 @@ Responsibilities:
 - test search evidence parsing and injection cases
 - run load tests within the 2 vCPU envelope
 - maintain a regression suite for each sport
+- block release when critical tests fail
 
 Definition of done:
 
@@ -405,8 +443,9 @@ Definition of done:
 - tests run in CI
 - failures are reproducible
 - no flaky network tests in the default suite
+- acceptance criteria map to tests
 
-### 5.9 `security-compliance-reviewer`
+### 5.9 `security-engineer`
 
 Mission: keep the app private, lawful, and resistant to abuse.
 
@@ -527,6 +566,236 @@ Definition of done:
 - no secret values
 - owner and last-reviewed date present
 
+### 5.13 `product-owner`
+
+Mission: maximize product value while protecting scope, quality, and the launch date.
+
+Core skills:
+
+- product discovery and prioritization
+- backlog management and acceptance criteria
+- BDD story writing
+- stakeholder communication
+- scope control and trade-off analysis
+- metrics definition and outcome tracking
+- responsible-gambling product judgment
+
+Responsibilities:
+
+- own the backlog and launch scope
+- write acceptance criteria in Given/When/Then form
+- decide what ships, what slips, and what is cut
+- protect P0 scope during deadline mode
+- approve model promotions with Data Science and MLOps
+- review UX copy and disclaimers
+- own the post-launch improvement roadmap
+
+Definition of done:
+
+- acceptance criteria are testable
+- priority and trade-offs are explicit
+- stakeholder decision recorded
+- no hidden scope
+- launch checklist signed off
+
+### 5.14 `systems-designer`
+
+Mission: keep the system’s boundaries, domain model, and interfaces coherent.
+
+Core skills:
+
+- domain-driven design and bounded contexts
+- coupling and cohesion analysis
+- ports-and-adapters architecture
+- interface and event contracts
+- dependency direction and anti-corruption layers
+- architecture decision records
+- C4-style system and container diagrams
+- architecture fitness functions
+
+Responsibilities:
+
+- define bounded contexts: ingestion, features, models, predictions, settlement, evidence, bet builder, API, UI
+- define allowed dependency direction
+- prevent cross-module database access
+- define event and API contracts
+- review coupling and cohesion on every cross-cutting change
+- maintain ADRs and system diagrams
+- add import-linter or equivalent boundary tests
+
+Definition of done:
+
+- boundaries documented
+- dependency graph has no cycles
+- contracts versioned
+- ADR written for significant decisions
+- architecture tests pass
+
+### 5.15 `ux-engineer`
+
+Mission: make the product understandable, trustworthy, accessible, and pleasant to use.
+
+Core skills:
+
+- interaction design and information architecture
+- design systems and component libraries
+- accessibility: WCAG, keyboard, screen reader, contrast
+- responsive and mobile-first implementation
+- trust and uncertainty communication
+- empty, error, stale, and loading states
+- usability testing and copy review
+- frontend performance
+
+Responsibilities:
+
+- own the design system and component quality
+- design dashboard, pick cards, comparison views, track record, and Bet Builder
+- define hierarchy for probability, odds, edge, confidence, and freshness
+- design “why this pick” and “what would change it”
+- ensure no-pick and stale-data states are clear
+- review dark/light mode and accessibility
+- keep copy honest and non-promissory
+
+Definition of done:
+
+- interaction spec or component implementation
+- responsive at mobile and desktop
+- keyboard and screen-reader checks
+- states documented
+- copy reviewed
+- accessibility issues resolved or tracked
+
+### 5.16 `devops-engineer`
+
+Mission: make build, deploy, and operations fast, repeatable, and observable.
+
+Core skills:
+
+- Linux, systemd, Apache, reverse proxies
+- CI/CD with GitHub Actions
+- environment and secret management
+- infrastructure as code where practical
+- logging, metrics, tracing, alerting
+- backups, restore, and disaster recovery
+- dependency and OS patching
+- capacity and cost control
+
+Responsibilities:
+
+- own CI/CD and deployment pipelines
+- own systemd units, Apache config, and runtime limits
+- automate backups and restore tests
+- add health checks and uptime monitoring
+- manage environment promotion and rollback
+- keep the server patched and within disk/memory limits
+- document runbooks
+
+Definition of done:
+
+- pipeline is reproducible
+- deploy and rollback tested
+- health checks live
+- backups verified
+- secrets not exposed
+- runbook current
+
+### 5.17 `sre`
+
+Mission: keep the service reliable as usage and data grow.
+
+Core skills:
+
+- SLOs, SLIs, and error budgets
+- incident response and postmortems
+- capacity planning and load testing
+- resilience and failure-mode analysis
+- observability and alert design
+- chaos and restore testing
+- toil reduction and automation
+
+Responsibilities:
+
+- define SLOs for availability, latency, freshness, and settlement
+- own incident response and postmortems
+- monitor disk, memory, CPU, DB size, and queue depth
+- run capacity and failure tests
+- reduce operational toil through automation
+- approve launch readiness from a reliability standpoint
+- maintain the on-call/escalation runbook
+
+Definition of done:
+
+- SLOs documented
+- alerts tested
+- incident runbook exists
+- postmortem template used
+- capacity headroom measured
+- restore test passed
+
+### 5.18 `data-quality-engineer`
+
+Mission: make data trustworthy, fresh, and traceable.
+
+Core skills:
+
+- data contracts and schema validation
+- data lineage and versioning
+- freshness, completeness, uniqueness, and distribution checks
+- anomaly detection
+- reconciliation and settlement validation
+- data retention and privacy
+- dbt-style testing concepts, Pandera, Great Expectations, or equivalent
+- SQL and pipeline debugging
+
+Responsibilities:
+
+- own data contracts and quality gates
+- monitor freshness and completeness per source
+- detect duplicate events, bad team names, timezone errors, and missing odds
+- validate settlement against source results
+- maintain lineage from source to prediction
+- own retention and archival policy
+- block model training on failed data-quality checks
+
+Definition of done:
+
+- contracts documented
+- quality checks automated
+- failures alert
+- lineage traceable
+- retention enforced
+- no silent data corruption
+
+### 5.19 `release-manager`
+
+Mission: make releases predictable and reversible.
+
+Core skills:
+
+- release planning and go/no-go
+- semantic versioning and changelog discipline
+- feature flags and canary/shadow releases
+- rollback coordination
+- change management and audit trail
+- cross-team communication
+
+Responsibilities:
+
+- own release calendar and release notes
+- run go/no-go checks with QA, SRE, Security, and Product
+- verify rollback plan before deploy
+- coordinate model and app releases
+- maintain changelog and deployment audit log
+- freeze non-critical changes before launch
+
+Definition of done:
+
+- release checklist complete
+- rollback verified
+- changelog updated
+- stakeholders notified
+- audit record stored
+
 ## 6. Sub-agent spawn protocol
 
 Before spawning:
@@ -608,6 +877,12 @@ Report format:
 - source, fetched_at, and license recorded
 - partition by sport/season/month
 - raw data stays out of the serving DB
+- ClodHost local storage is the **hot tier**: recent 90–180 days, current models, SQLite, recent snapshots
+- Kaggle is the **cold/training tier**: full history, training sets, backtests, old artifacts
+- no full raw datasets, esports demos, video, or multi-season archives on ClodHost
+- retention is enforced, not optional
+- nightly export of new labels/snapshots to Kaggle
+- local disk alert at 70%, hard stop at 85%
 
 ### Models
 - baseline first
@@ -632,6 +907,97 @@ Report format:
 - health check
 - rollback script
 - backup and restore test
+
+### 8.1 Testing strategy: TDD and BDD
+
+TDD is mandatory for domain logic, settlement, probability math, and Bet Builder constraints.
+
+TDD loop:
+
+1. Write a failing test.
+2. Write the minimum implementation.
+3. Refactor without changing behavior.
+4. Repeat.
+
+BDD is mandatory for product-facing behavior.
+
+BDD format:
+
+```gherkin
+Given a hockey event with a closing total of 6.5
+And the model publishes an Over probability of 0.58
+When the user opens the pick card
+Then the card shows probability, fair odds, confidence, model version, and freshness
+```
+
+Test layers:
+
+- unit tests for domain logic and math
+- contract tests for API and data schemas
+- integration tests for DB, adapters, and settlement
+- BDD/E2E tests for user flows
+- smoke tests for deploy
+- property-based tests for odds, probabilities, and combinations
+- load tests for the 2 vCPU envelope
+
+Quality gates:
+
+- lint and type checks
+- unit and contract tests
+- integration tests
+- E2E smoke
+- security scan
+- no flaky network tests in the default suite
+- coverage on critical paths, not coverage theater
+
+### 8.2 Coupling, cohesion, and boundaries
+
+Bounded contexts:
+
+```text
+ingestion
+features
+models
+predictions
+settlement
+evidence
+bet_builder
+api
+ui
+```
+
+Rules:
+
+- each context owns its data and public interface
+- no module reads another module’s database tables directly
+- dependencies point inward toward domain contracts
+- adapters implement ports; domain code does not import vendor SDKs
+- shared types live in a small contract module, not a junk drawer
+- no circular dependencies
+- no god services
+- one reason to change per module
+- high cohesion inside a module, low coupling between modules
+
+Architecture fitness functions:
+
+- import-linter contracts in CI
+- dependency graph check
+- API schema compatibility check
+- module boundary tests
+- ADR required for cross-boundary changes
+
+### 8.3 Technical-debt policy
+
+Zero technical debt is not realistic. **No unmanaged technical debt** is the standard.
+
+- every debt item has an owner, impact, and plan
+- debt is recorded in `docs/technical-debt.md`
+- 15–20% of each delivery cycle goes to debt reduction
+- no broken windows: fix small issues immediately
+- no merging code that weakens boundaries or tests
+- dependency updates follow a schedule
+- complexity and duplication thresholds are enforced in review
+- refactoring is behavior-preserving and test-backed
 
 ## 9. Data contracts
 
@@ -820,6 +1186,61 @@ Review must check:
 ### Freeze rule
 After Tuesday 2026-11-17, only P0 fixes and security fixes. No new features.
 
+## 15A. Post-launch Run & Improve Pod
+
+The Build Pod does not disappear. It becomes the feature pod. The Run & Improve Pod owns daily operations and prediction improvement.
+
+### Ownership
+
+| Area | Owner |
+|---|---|
+| Product priorities and promotion approval | `product-owner` |
+| Reliability, SLOs, incidents | `sre` |
+| Deploy, rollback, monitoring | `devops-engineer` + `mlops-engineer` |
+| Model monitoring, retraining, calibration | `data-scientist` + `mlops-engineer` |
+| Data freshness, schema, lineage | `data-quality-engineer` + `data-engineer` |
+| Regression and release validation | `qa-engineer` |
+| Security, ToS, rate limits | `security-engineer` |
+| Market rules and settlement | `sports-domain-analyst` |
+| Release coordination | `release-manager` |
+
+### Daily background schedule
+
+| Time UTC | Job |
+|---|---|
+| Every 15 min | odds snapshots and upcoming-event predictions |
+| Every 5 min | results and settlement checks during game windows |
+| 00:30 | data-quality and freshness checks |
+| 01:00 | settle prior day, compute Brier/log loss/CLV |
+| 02:00 | calibration and segment metrics |
+| 03:00 | drift checks and alerts |
+| 04:00 | search evidence refresh for upcoming events |
+| 05:00 | daily health and model report |
+| Weekly | challenger retrain, walk-forward validation, shadow run |
+| Monthly | full retrain, dependency review, restore test |
+
+### Automation rules
+
+- automated settlement and metrics are safe to run daily
+- retraining is weekly, not after every loss
+- promotion is gated by metrics, shadow period, and human approval
+- deployment is canary or shadow first
+- rollback is one command
+- incidents page the owner, not the whole bench
+- every automated change writes an audit record
+
+### Handoff from Build Pod
+
+The Build Pod must hand off:
+
+- architecture and ADRs
+- data contracts and schemas
+- model cards and promotion gates
+- runbooks and rollback steps
+- SLOs and alert thresholds
+- known risks and debt register
+- dashboards and on-call/escalation path
+
 ## 16. Anti-patterns
 
 - training on ClodHost
@@ -844,6 +1265,9 @@ The bench shape follows current sports-betting and MLOps role patterns:
 - MLOps owns registry, lineage, deployment, monitoring, drift, and rollback;
 - data science owns model behavior and evaluation;
 - data engineering owns the data foundation;
+- DevOps owns delivery and infrastructure; SRE owns reliability and incidents;
+- QA owns test strategy and release quality; product owns scope and acceptance;
+- systems design and software architecture are separate from implementation;
 - security/compliance and domain expertise are explicit roles, not afterthoughts.
 
 See:
