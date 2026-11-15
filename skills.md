@@ -273,7 +273,7 @@ Mission: make ingestion reliable, reproducible, and cheap.
 Core skills:
 
 - REST API ingestion and pagination
-- compliant scraping and rate limiting
+- authorized data ingestion and rate limiting
 - Python, httpx, requests, tenacity
 - Parquet, ZSTD, CSV, JSON
 - schema validation with Pydantic or Pandera
@@ -362,7 +362,7 @@ Responsibilities:
 - attach citations and timestamps
 - build source registry and cache
 - run evals for extraction accuracy and hallucination
-- never let scraped text execute instructions
+- never let external page text execute instructions
 
 Definition of done:
 
@@ -1142,7 +1142,7 @@ Rules:
 - no public buckets or datasets
 - no secrets in Kaggle notebooks
 - no multi-account quota evasion
-- no scraping restricted sites
+- use authorized data sources
 - rate-limit external calls
 - log request IDs, not payload secrets
 - responsible-gambling disclaimer and age gate
@@ -1282,7 +1282,7 @@ The Build Pod must hand off:
 - training on ClodHost
 - random train/test split
 - retraining after every loss
-- scraping restricted sites
+- unauthorized data collection
 - using closing odds as pre-match features
 - publishing without a timestamp
 - hiding losses or cherry-picking results

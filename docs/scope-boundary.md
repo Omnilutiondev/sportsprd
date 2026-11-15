@@ -15,6 +15,7 @@ ClodHost hosts the sports analytics and prediction product:
 - fixtures, model metadata, and data freshness
 - neutral read-only predictions API
 - responsible-gambling footer
+- age gate and jurisdiction notice
 - in-app alerts
 - deterministic background jobs for ingestion, settlement, metrics, and retraining
 

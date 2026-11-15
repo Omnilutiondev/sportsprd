@@ -133,7 +133,7 @@ Rules:
 | `EvidenceStore` | Claims, sources, citations, reliability |
 | `ModelRegistry` | Artifacts, manifests, hashes, metrics, status |
 | `StorageAdapter` | Local hot storage and Kaggle export/import |
-| `NotificationAdapter` | Later: daily brief and alerts via ClodHost API |
+| `NotificationAdapter` | Later: opt-in transactional alerts via ClodHost API |
 
 ## 5A. Harvard Dataverse temporary data
 
@@ -408,6 +408,7 @@ Deliverables:
 - evidence endpoint
 - frontend at `/sportsprd/`
 - footer on every page
+- age gate and jurisdiction notice
 - loading, empty, stale, error states
 
 Gate:
@@ -640,6 +641,7 @@ Retention:
 - hockey predictions visible at `/sportsprd/`
 - every pick has probability, odds, confidence, timestamp, model version, freshness
 - responsible-gambling footer on every page
+- age gate and jurisdiction notice
 - no raw odds in the UI
 - health check green
 - deploy and rollback tested
