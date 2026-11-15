@@ -1,0 +1,110 @@
+{
+  "data": {
+    "rows": 33455,
+    "date_min": "2020-01-06",
+    "date_max": "2026-05-25",
+    "train_rows": 19322,
+    "validation_rows": 5893,
+    "test_rows": 8240,
+    "tours": {
+      "ATP": 17514,
+      "WTA": 15941
+    },
+    "surfaces": {
+      "hard": 20332,
+      "clay": 9989,
+      "grass": 3134
+    },
+    "years": {
+      "2020": 2738,
+      "2021": 5330,
+      "2022": 5511,
+      "2023": 5743,
+      "2024": 5893,
+      "2025": 5518,
+      "2026": 2722
+    }
+  },
+  "features": [
+    "rank_diff",
+    "rank_points_diff",
+    "age_diff",
+    "height_diff",
+    "elo_diff",
+    "surface_elo_diff",
+    "form10_diff",
+    "surface_form10_diff",
+    "matches_diff",
+    "surface_matches_diff",
+    "rest_diff",
+    "elo_avg",
+    "surface_elo_avg",
+    "rank_avg_log",
+    "form10_avg",
+    "rank_missing_a",
+    "rank_missing_b",
+    "points_missing_a",
+    "points_missing_b",
+    "age_missing_a",
+    "age_missing_b",
+    "height_missing_a",
+    "height_missing_b",
+    "rest_missing_a",
+    "rest_missing_b",
+    "tour_atp",
+    "surface_hard",
+    "surface_clay",
+    "surface_grass",
+    "surface_carpet",
+    "best_of_5",
+    "round_ord",
+    "a_left",
+    "b_left",
+    "lefty_matchup"
+  ],
+  "baseline": {
+    "coin_flip": {
+      "n": 8240,
+      "accuracy": 0.48895631067961165,
+      "brier": 0.25,
+      "log_loss": 0.6931471805599452,
+      "ece": 0.01104368932038835,
+      "auc": 0.5
+    },
+    "rank_favourite": {
+      "n": 8240,
+      "accuracy": 0.6336165048543689,
+      "brier": 0.23227666103487357,
+      "log_loss": 0.6572686759508268,
+      "ece": 0.01951151371609406,
+      "auc": 0.6349387564710585
+    },
+    "rank_favourite_rate": 0.6260332636191615
+  },
+  "model": {
+    "validation": {
+      "n": 5893,
+      "accuracy": 0.6483964025114543,
+      "brier": 0.2161380169737083,
+      "log_loss": 0.6197819949705363,
+      "ece": 0.027276029475187123,
+      "auc": 0.7104390877986642
+    },
+    "test_train_only": {
+      "n": 8240,
+      "accuracy": 0.6577669902912622,
+      "brier": 0.21584486102257172,
+      "log_loss": 0.6207871750271431,
+      "ece": 0.0346976437528575,
+      "auc": 0.7161143924547504
+    },
+    "test_final": {
+      "n": 8240,
+      "accuracy": 0.6564320388349515,
+      "brier": 0.21455255491287906,
+      "log_loss": 0.6173485787578761,
+      "ece": 0.02688722929828061,
+      "auc": 0.7178032288940093
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "tennis": {
+    "rows": 33455,
+    "date_min": "2020-01-06",
+    "date_max": "2026-05-25",
+    "train_rows": 19322,
+    "validation_rows": 5893,
+    "test_rows": 8240,
+    "tours": {
+      "ATP": 17514,
+      "WTA": 15941
+    },
+    "surfaces": {
+      "hard": 20332,
+      "clay": 9989,
+      "grass": 3134
+    },
+    "years": {
+      "2020": 2738,
+      "2021": 5330,
+      "2022": 5511,
+      "2023": 5743,
+      "2024": 5893,
+      "2025": 5518,
+      "2026": 2722
+    }
+  },
+  "missing": {
+    "rank": 0.0072634882678224485,
+    "rank_points": 0.015065012703631744,
+    "age": 0.0014646540128530861,
+    "height": 0.19847556419070392
+  },
+  "dataverse": [
+    {
+      "file": "data/temp/dataverse/bookmaker_margin/bookmaker_margin_panel.csv",
+      "rows": 343,
+      "sports": {
+        "icehockey_nhl": 175,
+        "tennis_atp_wimbledon": 54,
+        "tennis_wta_wimbledon": 47,
+        "tennis_atp_washington_open": 29,
+        "tennis_wta_washington_open": 26,
+        "tennis_atp_canadian_open": 6,
+        "tennis_wta_canadian_open": 6
+      }
+    },
+    {
+      "file": "data/temp/dataverse/line_movement/distance_to_close.csv",
+      "rows": 2,
+      "sports": {
+        "icehockey_nhl": 2
+      }
+    },
+    {
+      "file": "data/temp/dataverse/line_movement/line_movement_h2h.csv",
+      "rows": 17,
+      "sports": {
+        "tennis_atp_canadian_open": 3,
+        "tennis_atp_washington_open": 3,
+        "tennis_atp_wimbledon": 3,
+        "tennis_wta_canadian_open": 3,
+        "tennis_wta_washington_open": 2,
+        "tennis_wta_wimbledon": 2,
+        "icehockey_nhl": 1
+      }
+    },
+    {
+      "file": "data/temp/dataverse/line_movement/line_movement_points.csv",
+      "rows": 7,
+      "sports": {
+        "icehockey_nhl": 1,
+        "tennis_atp_canadian_open": 1,
+        "tennis_atp_washington_open": 1,
+        "tennis_atp_wimbledon": 1,
+        "tennis_wta_canadian_open": 1,
+        "tennis_wta_washington_open": 1,
+        "tennis_wta_wimbledon": 1
+      }
+    }
+  ]
+}
