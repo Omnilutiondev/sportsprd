@@ -105,7 +105,8 @@ def subq_context(
         (event_id,),
     ).fetchone()
     evidence = conn.execute(
-        "SELECT COUNT(*) AS n FROM evidence WHERE event_id = ?", (event_id,)
+        "SELECT COUNT(*) AS n FROM evidence WHERE event_id = ? AND COALESCE(flags, '') NOT LIKE '%internal%'",
+        (event_id,),
     ).fetchone()["n"]
     check_selection = selection
     if market == "totals":

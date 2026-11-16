@@ -1,9 +1,9 @@
 # Model card — hockey totals
 
-Version date: 2026-11-15T2308
+Version date: 2026-11-16T0441
 Target: total goals >= 6
 Selected estimator: logistic
-Training window: through 2026-11-15 (walk-forward evaluation from 2024-06-30)
+Training window: through 2026-11-16 (walk-forward evaluation from 2024-06-30)
 Validation window: 2024-06-30 to 2025-12-31
 Calibration: isotonic, fitted on validation only
 
@@ -50,20 +50,20 @@ Calibration: isotonic, fitted on validation only
     "auc": 0.5229572777559768
   },
   "test_calibrated": {
-    "n": 1188,
-    "log_loss": 0.6855364581022454,
-    "brier": 0.24544459225107387,
-    "accuracy": 0.5824915824915825,
-    "ece": 0.039181944630055254,
-    "auc": 0.5012360705477438
+    "n": 1191,
+    "log_loss": 0.6854772281599828,
+    "brier": 0.24541700694697732,
+    "accuracy": 0.5827036104114189,
+    "ece": 0.039394645648403455,
+    "auc": 0.5015980226823601
   },
   "baselines": {
     "base_rate": {
-      "n": 1188,
-      "log_loss": 0.6817129363461724,
-      "brier": 0.24429805283948347,
-      "accuracy": 0.5816498316498316,
-      "ece": 0.03106039033768404,
+      "n": 1191,
+      "log_loss": 0.6816694530058653,
+      "brier": 0.24427638556398912,
+      "accuracy": 0.5818639798488665,
+      "ece": 0.03127453853671891,
       "auc": 0.5
     }
   }

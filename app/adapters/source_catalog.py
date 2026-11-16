@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+from urllib.parse import urlparse
+
+# Product-owner source registry. `display` is "public" when a source may appear
+# as a citation, and "internal" when it may inform research but must never be
+# shown publicly (for example, prediction-market prices).
+SOURCES = (
+    {
+        "id": "nhl",
+        "name": "NHL public API",
+        "domains": ("nhl.com", "api-web.nhle.com"),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.9,
+        "notes": "Schedules, scores, rosters and team summaries.",
+    },
+    {
+        "id": "moneypuck",
+        "name": "MoneyPuck",
+        "domains": ("moneypuck.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "5v5 xG, Corsi and goalie GSAE open data.",
+    },
+    {
+        "id": "puckpedia",
+        "name": "PuckPedia",
+        "domains": ("puckpedia.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Line combinations, contracts and injury notes; Cloudflare may block automated fetches.",
+    },
+    {
+        "id": "therundown",
+        "name": "TheRundown",
+        "domains": ("therundown.io",),
+        "sports": ("tennis",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Tennis fixtures and results.",
+    },
+    {
+        "id": "sackmann",
+        "name": "Sackmann tennis archive",
+        "domains": ("github.com",),
+        "sports": ("tennis",),
+        "display": "public",
+        "reliability": 0.9,
+        "notes": "CC BY-NC-SA match archive; results, surface and serve statistics.",
+    },
+    {
+        "id": "tennisabstract",
+        "name": "Tennis Abstract",
+        "domains": ("tennisabstract.com",),
+        "sports": ("tennis",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Surface-speed ratings and player splits; Cloudflare challenge requires a browser fetch.",
+    },
+    {
+        "id": "volleybox",
+        "name": "Volleybox",
+        "domains": ("volleybox.net",),
+        "sports": ("volleyball",),
+        "display": "public",
+        "reliability": 0.75,
+        "notes": "Rosters and player profiles; Cloudflare currently blocks automated fetches.",
+    },
+    {
+        "id": "ncaa",
+        "name": "NCAA statistics",
+        "domains": ("ncaa.com", "ncaa-api.henrygd.me"),
+        "sports": ("volleyball",),
+        "display": "public",
+        "reliability": 0.9,
+        "notes": "Team and individual volleyball statistics via the henrygd mirror.",
+    },
+    {
+        "id": "cev",
+        "name": "CEV",
+        "domains": ("cev.eu",),
+        "sports": ("volleyball",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "European volleyball fixtures and rosters.",
+    },
+    {
+        "id": "pandascore",
+        "name": "PandaScore",
+        "domains": ("pandascore.co",),
+        "sports": ("esports",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Dota 2 fixtures, results and series scores.",
+    },
+    {
+        "id": "opendota",
+        "name": "OpenDota",
+        "domains": ("opendota.com", "api.opendota.com"),
+        "sports": ("esports",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Public match details, drafts, objectives and economy.",
+    },
+    {
+        "id": "liquipedia",
+        "name": "Liquipedia",
+        "domains": ("liquipedia.net",),
+        "sports": ("esports",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Dota 2 fixtures and tournament pages.",
+    },
+    {
+        "id": "polymarket",
+        "name": "Polymarket",
+        "domains": ("polymarket.com",),
+        "sports": ("hockey", "tennis", "volleyball", "esports"),
+        "display": "internal",
+        "reliability": 0.5,
+        "notes": "Prediction-market pages are internal-only. Prices and implied odds never reach the API or UI.",
+    },
+)
+
+SOURCE_BY_ID = {source["id"]: source for source in SOURCES}
+
+# Pages that quote prices, odds or prediction-market contracts are never public.
+INTERNAL_DOMAINS = (
+    "polymarket.com",
+    "robinhood.com",
+    "kalshi.com",
+    "draftkings.com",
+    "fanduel.com",
+    "betmgm.com",
+    "caesars.com",
+    "bet365.com",
+    "pinnacle.com",
+)
+
+
+def is_internal_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == domain or host.endswith("." + domain) for domain in INTERNAL_DOMAINS)
+
+_SITE_QUERIES = {
+    "hockey": (("puckpedia", "site:puckpedia.com"), ("polymarket", "site:polymarket.com"), ("moneypuck", "site:moneypuck.com")),
+    "tennis": (("tennisabstract", "site:tennisabstract.com"), ("polymarket", "site:polymarket.com"), ("sackmann", "site:github.com/JeffSackmann")),
+    "volleyball": (("volleybox", "site:volleybox.net"), ("polymarket", "site:polymarket.com"), ("ncaa", "site:ncaa.com")),
+    "esports": (("liquipedia", "site:liquipedia.net"), ("polymarket", "site:polymarket.com"), ("opendota", "site:opendota.com")),
+}
+
+_TERMS = {
+    "hockey": "injury lineup probable goalie",
+    "tennis": "preview injury surface form",
+    "volleyball": "preview injury roster form",
+    "esports": "preview roster form patch",
+}
+
+
+def source_for_url(url: str) -> dict | None:
+    host = (urlparse(url).hostname or "").lower()
+    for source in SOURCES:
+        if any(host == domain or host.endswith("." + domain) for domain in source["domains"]):
+            return source
+    return None
+
+
+def queries_for_event(event: dict, limit: int = 3) -> list[dict]:
+    sport = event.get("sport")
+    away = event.get("away_name") or "away"
+    home = event.get("home_name") or "home"
+    terms = _TERMS.get(sport, "preview")
+    queries = []
+    for source_id, site in _SITE_QUERIES.get(sport, ()):
+        source = SOURCE_BY_ID[source_id]
+        queries.append(
+            {
+                "source": source_id,
+                "query": f"{site} {away} {home} {terms}",
+                "internal": source["display"] == "internal",
+            }
+        )
+    return queries[:limit]

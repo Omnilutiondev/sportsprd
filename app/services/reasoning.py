@@ -82,11 +82,11 @@ CHECKLISTS = {
     ],
     "esports": [
         {
-            "title": "Map pool & veto phase advantage",
+            "title": "Draft & veto phase advantage",
             "items": [
-                ("perma_ban", "Perma-ban neutralisation"),
-                ("map_winrate", "Map win-rate symmetry"),
-                ("side_selection", "Side-selection win disparity"),
+                ("perma_ban", "Hero ban tendencies"),
+                ("map_winrate", "Recent series win-rate symmetry"),
+                ("side_selection", "Radiant/Dire side win disparity"),
             ],
         },
         {
@@ -117,22 +117,22 @@ UNAVAILABLE = {
     "xg": "Expected-goals data is unavailable for this event.",
     "surface_winrate": "Surface is not known for this fixture.",
     "surface_elo": "Surface is not known for this fixture.",
-    "court_speed": "Court speed is not modelled.",
+    "court_speed": "The Tennis Abstract court-speed report does not list this venue.",
     "server_returner": "Serve and return statistics are unavailable for one or both players.",
     "handedness": "Player handedness is not available for one or both players.",
     "unforced_errors": "Rally and error statistics are not ingested.",
     "defending_points": "Tournament points defended are not modelled.",
-    "setter": "Lineups are not ingested.",
-    "libero": "Reception statistics are not ingested.",
-    "height_block": "Roster height data is not ingested.",
-    "serve_error": "Serve statistics are not ingested.",
-    "transition": "Transition statistics are not ingested.",
-    "perma_ban": "Not applicable to Dota 2: there is no map pool or veto phase.",
-    "map_winrate": "Not applicable to Dota 2: series are not decided on a map pool.",
-    "side_selection": "Not applicable to Dota 2: Radiant/Dire side is not a pre-match choice in the same way.",
-    "patch_fit": "Patch history is not ingested.",
-    "early_objectives": "First-blood and first-objective rates are not ingested.",
-    "economy": "Dota 2 economy statistics are not ingested.",
+    "setter": "NCAA individual setter statistics are missing for one or both teams.",
+    "libero": "NCAA individual dig statistics are missing for one or both teams.",
+    "height_block": "Block and height data are missing for one or both teams.",
+    "serve_error": "Serve statistics are missing for one or both teams.",
+    "transition": "Kills and opponent-hitting statistics are missing for one or both teams.",
+    "perma_ban": "OpenDota draft data is missing for one or both teams.",
+    "map_winrate": "OpenDota recent-match data is missing for one or both teams.",
+    "side_selection": "OpenDota side data is missing for one or both teams.",
+    "patch_fit": "OpenDota patch data is missing for one or both teams.",
+    "early_objectives": "OpenDota objective data is missing for one or both teams.",
+    "economy": "OpenDota economy data is missing for one or both teams.",
     "ping": "Server location and player latency are not ingested.",
     "lan_online": "LAN and online results are not distinguished.",
 }
@@ -231,6 +231,26 @@ def _surface_for(conn, event) -> str | None:
         for candidate in candidates:
             if known == candidate or known in candidate or candidate in known:
                 return row["surface"]
+    return None
+
+
+def _court_speed(conn, event) -> dict | None:
+    events = _fact(conn, "tennis_surface_speed").get("events") or {}
+    venue = (event["venue"] or "").strip()
+    key = re.sub(r"[^a-z0-9]", "", venue.lower())
+    if not key:
+        return None
+    if "atpfinals" in key:
+        key = "tourfinals"
+    if key in events:
+        return events[key]
+    matches = [
+        (candidate, value)
+        for candidate, value in events.items()
+        if len(candidate) > 4 and (candidate in key or key in candidate)
+    ]
+    if matches:
+        return max(matches, key=lambda pair: len(pair[0]))[1]
     return None
 
 
@@ -405,6 +425,34 @@ def _ncaa_team(conn, event, side: str) -> dict | None:
     return None
 
 
+def _ncaa_player(conn, event, side: str, slot: str) -> dict | None:
+    teams = _fact(conn, "ncaa_volleyball_players").get("teams") or {}
+    name = event[f"{side}_name"] or ""
+    key = re.sub(r"[^a-z0-9]", "", name.lower())
+    row = teams.get(key)
+    if row is None:
+        matches = [
+            (candidate, value)
+            for candidate, value in teams.items()
+            if len(candidate) > 3 and (candidate in key or key in candidate)
+        ]
+        if matches:
+            row = max(matches, key=lambda pair: len(pair[0]))[1]
+    return (row or {}).get(slot)
+
+
+def _height_label(player: dict | None) -> str | None:
+    inches = (player or {}).get("height_in")
+    if not inches:
+        return None
+    return f"{inches // 12}-{inches % 12}"
+
+
+def _opendota(conn, event, side: str) -> dict | None:
+    profiles = _fact(conn, "opendota_profiles").get("profiles") or {}
+    return profiles.get(event[f"{side}_team_id"])
+
+
 def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, str | None] | None:
     sport = event["sport"]
     favourite = selection if selection in ("home", "away") else "home"
@@ -554,6 +602,18 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
             return "flag", detail + " Short turnaround or a long previous match.", lean
         return "clear", detail, None
 
+    if item_id == "court_speed":
+        speed = _court_speed(conn, event)
+        if not speed:
+            return None
+        label = "fast" if speed["speed"] >= 1.1 else "slow" if speed["speed"] <= 0.9 else "average"
+        return (
+            "clear",
+            f"{speed['tournament']} rates {speed['speed']:.2f} on the ace-based court-speed scale "
+            f"({label}; 1.00 is tour average).",
+            None,
+        )
+
     if item_id in ("surface_winrate", "surface_elo"):
         surface = _surface_for(conn, event)
         if not surface:
@@ -680,6 +740,163 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         lean = leader_side if max(home_wins, away_wins) >= 3 else None
         return "clear", detail, lean
 
+    if item_id == "perma_ban":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away or not home.get("top_bans") or not away.get("top_bans"):
+            return None
+        def bans(profile):
+            return ", ".join(f"{item['name']} ({item['count']})" for item in profile["top_bans"][:3])
+        return (
+            "clear",
+            f"Most-banned heroes: {event['home_name']} {bans(home)}; {event['away_name']} {bans(away)}.",
+            None,
+        )
+
+    if item_id == "map_winrate":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away or home.get("win_rate") is None or away.get("win_rate") is None:
+            return None
+        detail = (
+            f"Recent match win rate: {event['home_name']} {home['win_rate']:.0%} "
+            f"({home['wins']}-{home['games'] - home['wins']}), {event['away_name']} "
+            f"{away['win_rate']:.0%} ({away['wins']}-{away['games'] - away['wins']})."
+        )
+        if abs(home["win_rate"] - away["win_rate"]) >= 0.2:
+            lean = "home" if home["win_rate"] > away["win_rate"] else "away"
+            return "flag", detail + " One side is in clearly better recent form.", lean
+        return "clear", detail, None
+
+    if item_id == "side_selection":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away:
+            return None
+        if home.get("games", 0) < 2 or away.get("games", 0) < 2:
+            return None
+
+        def side_rate(profile, side):
+            row = profile[side]
+            return f"{row['wins']}/{row['games']}" if row["games"] else "no sample"
+
+        detail = (
+            f"Radiant/Dire record: {event['home_name']} "
+            f"{side_rate(home, 'radiant')}/{side_rate(home, 'dire')}, "
+            f"{event['away_name']} {side_rate(away, 'radiant')}/{side_rate(away, 'dire')}."
+        )
+        return "clear", detail, None
+
+    if item_id == "patch_fit":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away or not home.get("patch_games") or not away.get("patch_games"):
+            return None
+        detail = (
+            f"Patch {home['patch']} win rate: {event['home_name']} {home['patch_win_rate']:.0%} "
+            f"({home['patch_wins']}-{home['patch_games'] - home['patch_wins']}), "
+            f"{event['away_name']} {away['patch_win_rate']:.0%} "
+            f"({away['patch_wins']}-{away['patch_games'] - away['patch_wins']})."
+        )
+        delta = home["patch_win_rate"] - away["patch_win_rate"]
+        if abs(delta) >= 0.3:
+            lean = "home" if delta > 0 else "away"
+            return "flag", detail + " One side has adapted to the current patch much better.", lean
+        return "clear", detail, None
+
+    if item_id == "early_objectives":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away:
+            return None
+        if (
+            home.get("first_blood_rate") is None
+            or away.get("first_blood_rate") is None
+            or home.get("first_tower_rate") is None
+            or away.get("first_tower_rate") is None
+        ):
+            return None
+        detail = (
+            f"First blood / first tower: {event['home_name']} "
+            f"{home['first_blood_rate']:.0%}/{home['first_tower_rate']:.0%}, "
+            f"{event['away_name']} {away['first_blood_rate']:.0%}/{away['first_tower_rate']:.0%}."
+        )
+        home_score = (home["first_blood_rate"] + home["first_tower_rate"]) / 2
+        away_score = (away["first_blood_rate"] + away["first_tower_rate"]) / 2
+        if abs(home_score - away_score) >= 0.2:
+            lean = "home" if home_score > away_score else "away"
+            return "flag", detail + " One side controls the opening objectives more often.", lean
+        return "clear", detail, None
+
+    if item_id == "economy":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away or home.get("avg_gold_lead_10") is None or away.get("avg_gold_lead_10") is None:
+            return None
+        detail = (
+            f"Average 10-minute gold lead: {event['home_name']} "
+            f"{home['avg_gold_lead_10']:+.0f}, {event['away_name']} {away['avg_gold_lead_10']:+.0f}."
+        )
+        delta = home["avg_gold_lead_10"] - away["avg_gold_lead_10"]
+        if abs(delta) >= 1500:
+            lean = "home" if delta > 0 else "away"
+            return "flag", detail + " One side builds a much larger early economy.", lean
+        return "clear", detail, None
+
+    if item_id in ("setter", "libero"):
+        slot = "setter" if item_id == "setter" else "libero"
+        home = _ncaa_player(conn, event, "home", slot)
+        away = _ncaa_player(conn, event, "away", slot)
+        if home and away:
+            home_rate, away_rate = home["value"], away["value"]
+            label = "Assists per set" if slot == "setter" else "Digs per set"
+            detail = (
+                f"{label}: {event['home_name']} {home['name']} {home_rate:.2f}, "
+                f"{event['away_name']} {away['name']} {away_rate:.2f}."
+            )
+        else:
+            home_team = _ncaa_team(conn, event, "home")
+            away_team = _ncaa_team(conn, event, "away")
+            field = "assists_per_set" if slot == "setter" else "digs_per_set"
+            if not home_team or not away_team:
+                return None
+            home_rate = home_team.get(field)
+            away_rate = away_team.get(field)
+            if home_rate is None or away_rate is None:
+                return None
+            detail = (
+                f"Team {field.replace('_', ' ')}: {event['home_name']} {home_rate:.2f}, "
+                f"{event['away_name']} {away_rate:.2f}. Individual leader not in the published top 30."
+            )
+        floor = 8.0 if slot == "setter" else 3.0
+        gap = 2.0 if slot == "setter" else 1.0
+        if min(home_rate, away_rate) < floor or abs(home_rate - away_rate) >= gap:
+            lean = "home" if home_rate > away_rate else "away"
+            return "flag", detail + " One side is clearly stronger at this role.", lean
+        return "clear", detail, None
+
+    if item_id == "transition":
+        home = _ncaa_team(conn, event, "home")
+        away = _ncaa_team(conn, event, "away")
+        if not home or not away:
+            return None
+        home_kills = home.get("kills_per_set")
+        away_kills = away.get("kills_per_set")
+        home_opp = home.get("opp_hitting_pct")
+        away_opp = away.get("opp_hitting_pct")
+        if home_kills is None or away_kills is None or home_opp is None or away_opp is None:
+            return None
+        detail = (
+            f"Kills per set: {event['home_name']} {home_kills:.2f}, {event['away_name']} {away_kills:.2f}. "
+            f"Opponent hitting: {event['home_name']} {home_opp:.3f}, {event['away_name']} {away_opp:.3f}."
+        )
+        home_score = home_kills - home_opp * 20
+        away_score = away_kills - away_opp * 20
+        if abs(home_score - away_score) >= 1.0:
+            lean = "home" if home_score > away_score else "away"
+            return "flag", detail + " One side converts and defends at a clearly better rate.", lean
+        return "clear", detail, None
+
     if item_id in ("serve_error", "height_block"):
         home = _ncaa_team(conn, event, "home")
         away = _ncaa_team(conn, event, "away")
@@ -702,9 +919,14 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         away_rate = away.get("blocks_per_set")
         if home_rate is None or away_rate is None:
             return None
+        home_height = _height_label(_ncaa_player(conn, event, "home", "blocker"))
+        away_height = _height_label(_ncaa_player(conn, event, "away", "blocker"))
+        height_detail = ""
+        if home_height and away_height:
+            height_detail = f" Lead blockers listed at {home_height} and {away_height}."
         detail = (
             f"Blocks per set: {event['home_name']} {home_rate:.2f}, "
-            f"{event['away_name']} {away_rate:.2f}. Roster heights are not in this feed."
+            f"{event['away_name']} {away_rate:.2f}.{height_detail}"
         )
         if abs(home_rate - away_rate) >= 0.5:
             lean = "home" if home_rate > away_rate else "away"
@@ -733,7 +955,7 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
 def _sources(conn, event_id: str, limit: int = 6) -> list[dict]:
     rows = conn.execute(
         "SELECT source, title, url, snippet, published_at, retrieved_at FROM evidence WHERE event_id = ? "
-        "ORDER BY retrieved_at DESC LIMIT ?",
+        "AND COALESCE(flags, '') NOT LIKE '%internal%' ORDER BY retrieved_at DESC LIMIT ?",
         (event_id, limit),
     ).fetchall()
     out = []

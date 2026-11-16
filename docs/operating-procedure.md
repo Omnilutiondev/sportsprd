@@ -35,17 +35,25 @@ that file still apply.
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
+| Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
 | ESPN public scoreboard | NCAA women's volleyball fixtures/results | free, no key | 6 h | fixtures, scores |
-| NCAA API (henrygd mirror) | NCAA volleyball team aces/set, blocks/set, hitting %, W-L | free, no key, 3 req/s | 24 h | serve and block checks |
-| OpenDota | Dota 2 pro series history | free, no key | 6 h | series history |
+| NCAA API (henrygd mirror) | team and individual volleyball statistics, heights, positions | free, no key, 5 req/s | 24 h | setter, libero, height, serve, transition checks |
+| OpenDota | Dota 2 match details, drafts, objectives, economy | free, no key | 24 h | side, patch, objective, economy and ban checks |
 | Liquipedia | Dota 2 upcoming fixtures | free, CC-BY-SA 3.0, rate-limited | 6 h | fixtures |
 | PandaScore | Dota 2 fixtures/results | key, free tier | 6 h | fixtures, results |
+| Polymarket | event context | free web | on demand | **internal only**; prices never displayed |
 | Tavily / Firecrawl | event previews and news | keys, free tier | 12 h + on demand | cited source notes only |
+
+Search priority: source-restricted queries run first, then one broad query.
+The adapter stops at `SEARCH_MAX_QUERIES_PER_EVENT` (default 3) and
+`SEARCH_DAILY_QUERY_BUDGET` (default 30) so free tiers are not exhausted.
+Polymarket is internal-only and its results are filtered from public evidence.
 
 Blocked or unusable at time of writing:
 
-- Volleybox: Cloudflare 403. No roster/height/reception data.
-- PuckPedia: Cloudflare 403. No line-combination or injury data.
+- Volleybox: Cloudflare 403 to plain HTTP. Roster/height data comes from the
+  NCAA individual statistics feed instead.
+- PuckPedia: Cloudflare 403 to plain HTTP. Line combinations remain unavailable.
 - TheSportsDB, Sofascore: 403.
 - ESPN volleyball roster/stat endpoints: empty or 404.
 - FIVB VIS (working, no key) and CEV Umbraco (working, no key) cover international and European volleyball with rosters and heights; not yet wired because the volleyball model is trained on NCAA only. API-Sports volleyball has a free tier but requires signup.
@@ -71,6 +79,7 @@ Blocked or unusable at time of writing:
 |---|---|---|
 | Ingest, settle, predict, evidence, clocks | 30 min | Run Pod / SRE |
 | Volleyball, esports, TheRundown refresh | 6 h | Data Engineer |
+| NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
 | Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |
@@ -106,9 +115,16 @@ the lead and MLOps reviewer.
 
 - Starting goalie confirmation, line combinations and injuries are not in a free
   structured feed. Primary-goalie quality is shown; confirmation is not claimed.
-- Volleyball roster heights, setter/libero availability, reception and transition data remain unavailable. Aces/set and blocks/set are populated from the NCAA API; service errors are not in that feed.
-- Court speed and unforced-error data are not available.
-- Dota 2 map-pool and side-selection items are marked not applicable.
-- Public-sentiment, scrim-rumour, ping and LAN/online signals have no reliable feed.
+- Volleyball setter, libero, height and transition checks are populated from the
+  NCAA individual leaderboards when a team has a player in the published top 30
+  for that category. Teams outside those leaderboards stay unavailable. Service
+  errors are not in the NCAA feed.
+- Tennis court speed is populated from Tennis Abstract for tour-level events;
+  Challenger and WTA-only venues may not appear. Unforced-error data is not in
+  the Sackmann archive.
+- Dota 2 side, patch, objective, economy and hero-ban checks are populated from
+  OpenDota match details. Ping and LAN/online signals have no reliable feed.
+- Public-sentiment and scrim-rumour signals have no reliable feed.
 - Volleyball and esports have no public odds feed; their market factors stay
-  unavailable rather than being estimated.
+  unavailable rather than being estimated. Prediction-market pages are
+  internal-only and never displayed.

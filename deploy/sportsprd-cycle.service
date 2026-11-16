@@ -9,6 +9,7 @@ User=www-data
 Group=www-data
 WorkingDirectory=/opt/sports-prediction
 EnvironmentFile=/etc/sports-prediction/env
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/sports-prediction/.playwright
 ExecStart=/opt/sports-prediction/.venv/bin/python /opt/sports-prediction/scripts/run_cycle.py
 TimeoutStartSec=15min
 Nice=10

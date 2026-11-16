@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app import db
-from app.adapters import search
+from app.adapters import search, source_catalog
 
 
 def _seed(conn):
@@ -53,7 +53,9 @@ def test_refresh_only_queries_published_events_without_evidence(conn, monkeypatc
     result = search.refresh(conn, max_events=5)
 
     assert result["events"] == 1  # only e2: e1 has evidence, e3 has no published prediction
-    assert len(queried) == 1
+    assert len(queried) == 3
+    assert "site:puckpedia.com" in queried[0]
+    assert "site:polymarket.com" in queried[1]
     assert "Stars" in queried[0]
     linked = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = 'e2'").fetchone()["n"]
     assert linked == 1
@@ -82,7 +84,7 @@ def test_fetch_event_caches_search_results(conn, monkeypatch):
     second = search.fetch_event(conn, "e2")
     assert first["linked"] == 1
     assert second["provider"] == "cache"
-    assert len(calls) == 1
+    assert len(calls) == 3
 
 
 def test_fetch_event_rejects_non_http_urls(conn, monkeypatch):
@@ -104,3 +106,34 @@ def test_fetch_event_requires_published_prediction(conn, monkeypatch):
     result = search.fetch_event(conn, "e3")
     assert result["provider"] == "not_published"
     assert called == []
+
+
+def test_given_hockey_event_when_research_runs_then_source_queries_run_first(conn, monkeypatch):
+    _seed(conn)
+    queries = []
+    monkeypatch.setattr(
+        search,
+        "search",
+        lambda query, limit=5: (queries.append(query), ([], "none"))[1],
+    )
+    search.fetch_event(conn, "e2")
+    assert "site:puckpedia.com" in queries[0]
+    assert "site:polymarket.com" in queries[1]
+    assert "site:" not in queries[2]
+
+
+def test_polymarket_results_are_internal_only(conn, monkeypatch):
+    _seed(conn)
+    monkeypatch.setattr(
+        search,
+        "search",
+        lambda *a, **k: (
+            [{"title": "Market page", "url": "https://polymarket.com/event/nhl-bruins-rangers", "snippet": "x", "published": None}],
+            "tavily",
+        ),
+    )
+    search.fetch_event(conn, "e2")
+    row = conn.execute("SELECT source, flags FROM evidence WHERE event_id = 'e2'").fetchone()
+    assert row["source"] == "polymarket"
+    assert "internal" in row["flags"]
+    assert source_catalog.SOURCE_BY_ID["polymarket"]["display"] == "internal"

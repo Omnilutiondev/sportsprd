@@ -40,7 +40,8 @@ def prediction_brief(conn, prediction_id: str) -> dict | None:
         {**dict(r), "snippet": redact.snippet(r["snippet"])}
         for r in conn.execute(
             "SELECT source, url, title, snippet, published_at, retrieved_at, reliability "
-            "FROM evidence WHERE event_id = ? ORDER BY retrieved_at DESC LIMIT 5",
+            "FROM evidence WHERE event_id = ? AND COALESCE(flags, '') NOT LIKE '%internal%' "
+            "ORDER BY retrieved_at DESC LIMIT 5",
             (row["event_id"],),
         ).fetchall()
     ]

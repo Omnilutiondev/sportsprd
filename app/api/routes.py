@@ -300,7 +300,9 @@ def coverage():
 def evidence(event_id: str | None = None, limit: int = Query(20, ge=1, le=100)):
     conn = _conn()
     try:
-        where = "WHERE event_id = ?" if event_id else ""
+        where = "WHERE COALESCE(flags, '') NOT LIKE '%internal%'"
+        if event_id:
+            where += " AND event_id = ?"
         params = (event_id, limit) if event_id else (limit,)
         rows = conn.execute(
             f"""

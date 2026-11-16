@@ -18,6 +18,8 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
+PLAYWRIGHT_BROWSERS_PATH=/opt/sports-prediction/.playwright \
+  .venv/bin/playwright install chromium
 cp .env.example .env   # fill keys, chmod 600
 .venv/bin/python -m pytest -q
 ```
@@ -96,11 +98,13 @@ The backtest ledger is rebuilt from a model trained only through each sport's sp
 
 ## Data
 
-- Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
-- Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from the odds provider's event list.
-- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `enforce`: predictions whose current verdict is abstain are withheld. Set `SUBQ_MODE=flag` for advisory-only mode.
+- Hockey: NHL public API (schedules, scores, venues, rosters), MoneyPuck (xG, Corsi, goalie GSAE), backfilled from 2017-09.
+- Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from TheRundown and Tennis Abstract court-speed ratings.
+- Volleyball: ESPN scoreboard plus NCAA team and individual statistics (setters, liberos, heights, aces, blocks, kills).
+- Esports: PandaScore and Liquipedia fixtures, OpenDota match details (drafts, objectives, economy, side and patch splits).
+- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `flag` (advisory) while checklist coverage is being filled; set `SUBQ_MODE=enforce` to withhold predictions whose verdict is abstain. The enforcement path and settle-clock cleanup are already implemented.
 - Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
-- Evidence: ESPN public NHL news API plus Tavily search (Firecrawl fallback), allowlisted, headlines and snippets only, sanitized.
+- Evidence: source-restricted searches run first (NHL, MoneyPuck, PuckPedia, TheRundown, Sackmann, Tennis Abstract, Volleybox, NCAA, PandaScore, OpenDota, Liquipedia), then one broad Tavily search with Firecrawl fallback. Polymarket is internal-only; its prices and implied odds never reach the API or UI. The full registry is in [`docs/source-catalog.md`](docs/source-catalog.md).
 
 ## Guardrails
 
