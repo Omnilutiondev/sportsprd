@@ -20,6 +20,11 @@ def _iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def _avg_likelihood(rows: list[dict]) -> float | None:
+    values = [row["actual_probability"] for row in rows if row["actual_probability"] is not None]
+    return sum(values) / len(values) if values else None
+
+
 @router.get("/events")
 def events(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
@@ -234,7 +239,19 @@ def settled(
 ):
     conn = _conn()
     try:
-        return {"events": analytics.settled_events(conn, limit, sport)}
+        events = analytics.settled_events(conn, limit, sport)
+        matched = [e for e in events if e["correct"]]
+        missed = [e for e in events if not e["correct"]]
+        return {
+            "events": events,
+            "summary": {
+                "n": len(events),
+                "matched": len(matched),
+                "missed": len(missed),
+                "matched_avg_likelihood": _avg_likelihood(matched),
+                "missed_avg_likelihood": _avg_likelihood(missed),
+            },
+        }
     finally:
         conn.close()
 

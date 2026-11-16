@@ -903,13 +903,23 @@ async function loadSettled() {
       target.replaceChildren(el("div", { class: "empty", text: "No settled events yet. Estimates appear here after the final score is ingested." }));
       return;
     }
-    target.replaceChildren(el("table", { class: "data" },
+    const summary = data.summary || {};
+    const summaryLine = el("p", { class: "settled-summary" },
+      el("b", { text: `${summary.matched ?? 0} matched` }),
+      summary.matched_avg_likelihood !== null && summary.matched_avg_likelihood !== undefined
+        ? ` (avg ${pct(summary.matched_avg_likelihood)} likelihood)` : "",
+      " · ",
+      el("b", { text: `${summary.missed ?? 0} missed` }),
+      summary.missed_avg_likelihood !== null && summary.missed_avg_likelihood !== undefined
+        ? ` (avg ${pct(summary.missed_avg_likelihood)} likelihood)` : "",
+    );
+    target.replaceChildren(summaryLine, el("table", { class: "data" },
       el("thead", {}, el("tr", {},
         el("th", { text: "Settled" }),
         el("th", { text: "Sport" }),
         el("th", { text: "Event" }),
-        el("th", { text: "Estimate" }),
-        el("th", { text: "Actual" }),
+        el("th", { text: "Outcome likelihoods" }),
+        el("th", { class: "num", text: "Actual likelihood" }),
         el("th", { class: "num", text: "Score" }),
         el("th", { text: "Result" }),
         el("th", { class: "num", text: "Brier" }),
@@ -918,10 +928,20 @@ async function loadSettled() {
         el("td", { text: when(row.settled_at || row.start_time_utc) }),
         el("td", { text: row.sport }),
         el("td", { text: `${row.away_name} at ${row.home_name}` }),
-        el("td", { text: `${pct(row.probability)} ${row.selection_label}` }),
-        el("td", { text: row.actual_label }),
+        el("td", {}, el("div", { class: "likelihoods" },
+          ...row.likelihoods.map((item) => el("span", {
+            class: `likelihood${item.actual ? " actual" : ""}${item.selected ? " selected" : ""}`,
+          },
+            el("span", { text: item.label }),
+            " ",
+            el("b", { text: pct(item.probability) }),
+            item.selected ? el("span", { class: "pick", text: "pick" }) : null,
+            item.actual ? el("span", { class: "actual-mark", text: "actual" }) : null,
+          )),
+        )),
+        el("td", { class: "num", text: pct(row.actual_probability) }),
         el("td", { class: "num", text: row.score }),
-        el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "correct" : "missed" })),
+        el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
         el("td", { class: "num", text: fixed(row.brier_component, 3) }),
       ))),
     ));

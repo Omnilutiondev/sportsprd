@@ -1,3 +1,4 @@
+import pytest
 from starlette.requests import Request
 
 from app import db
@@ -44,6 +45,25 @@ def _seed(conn):
             "VALUES ('p1','e1','hockey','moneyline','home',0.62,0.6,0.24,'v1','published',?,?)",
             (now, now),
         )
+
+
+def test_settled_endpoint_includes_matched_and_missed_likelihoods(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p1','away',0,0.3844,0.9676,?)",
+            (db.utcnow(),),
+        )
+    body = client.get("/api/v1/settled").json()
+    assert body["summary"]["matched"] == 0
+    assert body["summary"]["missed"] == 1
+    assert body["summary"]["missed_avg_likelihood"] == pytest.approx(0.38)
+    row = body["events"][0]
+    assert row["actual_label"] == "Rangers"
+    assert row["actual_probability"] == pytest.approx(0.38)
+    assert row["likelihoods"][1]["actual"] is True
+    assert row["likelihoods"][0]["selected"] is True
 
 
 def test_predictions_endpoint(client, conn):

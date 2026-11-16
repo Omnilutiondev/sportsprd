@@ -96,13 +96,28 @@ def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict
     out = []
     for row in conn.execute(query, params).fetchall():
         item = dict(row)
+        probability = float(item["probability"])
         if item["market"] == "moneyline":
-            item["selection_label"] = item["home_name"] if item["selection"] == "home" else item["away_name"]
-            item["actual_label"] = item["home_name"] if item["outcome"] == "home" else item["away_name"]
+            sides = [("home", item["home_name"]), ("away", item["away_name"])]
         else:
             suffix = f" {item['line']:g}" if item["line"] is not None else ""
-            item["selection_label"] = f"{item['selection']}{suffix}"
-            item["actual_label"] = f"{item['outcome']}{suffix}"
+            sides = [("over", f"Over{suffix}"), ("under", f"Under{suffix}")]
+        likelihoods = [
+            {
+                "selection": side,
+                "label": label,
+                "probability": probability if side == item["selection"] else 1 - probability,
+                "selected": side == item["selection"],
+                "actual": side == item["outcome"],
+            }
+            for side, label in sides
+        ]
+        item["selection_label"] = next(l["label"] for l in likelihoods if l["selected"])
+        item["actual_label"] = next((l["label"] for l in likelihoods if l["actual"]), item["outcome"])
+        item["likelihoods"] = likelihoods
+        item["actual_probability"] = next(
+            (l["probability"] for l in likelihoods if l["actual"]), None
+        )
         item["score"] = f"{item['home_score']}-{item['away_score']}"
         out.append(item)
     return out

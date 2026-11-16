@@ -93,6 +93,22 @@ def test_settled_events_include_selection_actual_and_score(conn):
     assert row["score"] == "3-2"
     assert row["correct"] == 1
     assert row["brier_component"] == 0.1444
+    assert row["actual_probability"] == pytest.approx(0.62)
+    assert [l["label"] for l in row["likelihoods"]] == ["Bruins", "Rangers"]
+    assert [l["probability"] for l in row["likelihoods"]] == pytest.approx([0.62, 0.38])
+    assert row["likelihoods"][0]["actual"] is True
+    assert row["likelihoods"][0]["selected"] is True
+
+
+def test_given_missed_estimate_when_settled_events_run_then_actual_likelihood_is_other_side(conn):
+    _settled_fixture(conn)
+    with db.tx(conn):
+        conn.execute("UPDATE settlements SET outcome = 'away', correct = 0 WHERE prediction_id = 'p1'")
+    row = analytics.settled_events(conn, 10)[0]
+    assert row["actual_label"] == "Rangers"
+    assert row["actual_probability"] == pytest.approx(0.38)
+    assert row["likelihoods"][1]["actual"] is True
+    assert row["likelihoods"][1]["selected"] is False
 
 
 def test_settled_events_filter_by_sport(conn):

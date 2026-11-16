@@ -434,6 +434,19 @@ table.data th {
 }
 table.data td.num, table.data th.num { text-align: right; font-family: var(--font-mono); }
 table.data tr:last-child td { border-bottom: none; }
+.settled-summary { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.settled-summary b { color: var(--frost); font-weight: 600; }
+.likelihoods { display: flex; flex-direction: column; gap: 3px; }
+.likelihood { color: var(--muted); white-space: nowrap; }
+.likelihood.actual { color: var(--frost); }
+.likelihood.actual b { color: var(--green); }
+.likelihood .pick,
+.likelihood .actual-mark {
+  margin-left: 6px; padding: 1px 5px; border: 1px solid var(--line-strong);
+  border-radius: 999px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.likelihood .pick { color: var(--ice); }
+.likelihood .actual-mark { color: var(--green); border-color: rgba(111, 211, 168, 0.4); }
 
 /* ---------- models ---------- */
 .models { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
