@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import time
 from datetime import datetime, timezone
 
 import requests
 
+from .. import db
 from ..config import settings
 from ..services import game
 
@@ -56,6 +58,42 @@ def _post(url: str, headers: dict, payload: dict, timeout: int = 20):
     return requests.post(url, headers=headers, json=payload, timeout=timeout)
 
 
+def _open_scope(conn) -> tuple[int, int]:
+    row = conn.execute(
+        "SELECT COUNT(*) AS events, COUNT(DISTINCT sport) AS sports FROM events "
+        "WHERE is_final = 0 AND start_time_utc >= ?",
+        (db.utcnow(),),
+    ).fetchone()
+    return int(row["sports"] or 0), int(row["events"] or 0)
+
+
+def budget(conn) -> dict:
+    """Daily SubQ limits scaled from open events, active sports and retrain cadence."""
+    sports, events = _open_scope(conn)
+    retrains_per_day = max(1, math.ceil(24 / max(1, settings.retrain_cooldown_hours)))
+    projected = (
+        sports * settings.subq_context_tokens_per_sport
+        + events * settings.subq_context_tokens_per_event
+        + sports * retrains_per_day * settings.subq_context_tokens_per_retrain
+    )
+    tokens = min(
+        settings.subq_context_daily_token_ceiling,
+        max(settings.subq_context_daily_token_budget, projected),
+    )
+    event_cap = min(
+        settings.subq_context_max_events_ceiling,
+        max(settings.subq_context_max_events_per_day, events * 2),
+    )
+    return {
+        "tokens": tokens,
+        "events": event_cap,
+        "open_events": events,
+        "sports": sports,
+        "retrains_per_day": retrains_per_day,
+        "projected_tokens": projected,
+    }
+
+
 def _usage(conn) -> dict:
     row = conn.execute("SELECT value_json FROM board_facts WHERE key = 'subq_context_usage'").fetchone()
     if not row:
@@ -71,12 +109,15 @@ def _spend(conn, tokens: int) -> bool:
     usage = _usage(conn)
     if usage.get("date") != today:
         usage = {"date": today, "tokens": 0, "events": 0}
-    if usage["tokens"] + tokens > settings.subq_context_daily_token_budget:
+    limits = budget(conn)
+    if usage["tokens"] + tokens > limits["tokens"]:
         return False
-    if usage["events"] + 1 > settings.subq_context_max_events_per_day:
+    if usage["events"] + 1 > limits["events"]:
         return False
     usage["tokens"] += tokens
     usage["events"] += 1
+    usage["token_budget"] = limits["tokens"]
+    usage["event_budget"] = limits["events"]
     game.set_fact(conn, "subq_context_usage", usage)
     return True
 

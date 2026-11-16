@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, tennis_surface, therundown  # noqa: E402
+from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
 from app.services import context_signals, game, journal, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
@@ -115,6 +115,7 @@ def _opendota_job(conn, payload):
 
 
 def _context_signals_job(conn, payload):
+    game.set_fact(conn, "subq_context_budget", subq_context.budget(conn))
     if not _due(conn, "context_signals", 2):
         return {"skipped": True}
     try:

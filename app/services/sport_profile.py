@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+from ..config import settings
+
 PROFILE_VERSION = "2026.11.16"
 
 PROFILES: dict[str, dict] = {
@@ -15,7 +17,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["dailyfaceoff", "nhl", "espn"],
         "retraining": {
             "min_settled": 50,
-            "cooldown_hours": 48,
+            "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
@@ -32,7 +34,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["tennisabstract", "ultimatetennisstatistics", "flashscore", "espn"],
         "retraining": {
             "min_settled": 50,
-            "cooldown_hours": 48,
+            "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
@@ -49,7 +51,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["ncaa", "cev", "fivb", "espn"],
         "retraining": {
             "min_settled": 50,
-            "cooldown_hours": 48,
+            "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
@@ -66,7 +68,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
         "retraining": {
             "min_settled": 50,
-            "cooldown_hours": 48,
+            "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
@@ -83,7 +85,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["nba", "espn", "ncaa"],
         "retraining": {
             "min_settled": 50,
-            "cooldown_hours": 48,
+            "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
@@ -128,8 +130,10 @@ def validate(profile: dict) -> dict:
     if profile["baseline_family"] not in BASELINE_FAMILIES:
         raise ValueError(f"unsupported baseline family: {profile['baseline_family']}")
     retraining = profile["retraining"]
-    if int(retraining.get("cooldown_hours", 0)) != 48:
-        raise ValueError("retraining cooldown must be 48 hours")
+    if int(retraining.get("cooldown_hours", 0)) != settings.retrain_cooldown_hours:
+        raise ValueError(
+            f"retraining cooldown must be {settings.retrain_cooldown_hours} hours"
+        )
     if int(retraining.get("min_settled", 0)) < 1:
         raise ValueError("retraining min_settled must be positive")
     if not isinstance(profile["market_available"], bool):
@@ -149,7 +153,11 @@ def baseline_family(sport: str) -> str | None:
 
 def cooldown_hours(sport: str) -> int:
     profile = PROFILES.get(sport)
-    return int(profile["retraining"]["cooldown_hours"]) if profile else 48
+    return (
+        int(profile["retraining"]["cooldown_hours"])
+        if profile
+        else settings.retrain_cooldown_hours
+    )
 
 
 for _name, _profile in PROFILES.items():

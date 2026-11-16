@@ -18,12 +18,12 @@ from app.services import (
 )
 
 
-def test_sport_profiles_validate_and_share_48h_cooldown():
+def test_sport_profiles_validate_and_share_12h_cooldown():
     for sport in ("hockey", "tennis", "volleyball", "esports", "basketball"):
         profile = sport_profile.get(sport)
         assert profile is not None
         sport_profile.validate(profile)
-        assert profile["retraining"]["cooldown_hours"] == 48
+        assert profile["retraining"]["cooldown_hours"] == 12
         vector = sport_profile.mechanism_vector(profile)
         assert len(vector) == 3
         assert all(0.0 <= value <= 1.0 for value in vector)
@@ -155,7 +155,7 @@ def test_given_insufficient_settlements_when_monitor_runs_then_window_is_stored_
     assert stored["n"] == 1
 
 
-def test_given_recent_retraining_run_when_cooldown_checked_then_48h_window_is_active(conn):
+def test_given_recent_retraining_run_when_cooldown_checked_then_12h_window_is_active(conn):
     now = db.utcnow()
     with db.tx(conn):
         conn.execute(
@@ -216,6 +216,38 @@ def test_given_out_of_range_context_signal_when_validated_then_value_error_is_ra
         context_signals.validate({"availability_impact": 1.5, "evidence_confidence": 0.5})
 
 
+def test_given_open_events_and_sports_when_budget_runs_then_limits_scale(conn, monkeypatch):
+    monkeypatch.setattr(
+        subq_context,
+        "settings",
+        SimpleNamespace(
+            subq_context_daily_token_budget=1000,
+            subq_context_max_events_per_day=10,
+            subq_context_tokens_per_event=500,
+            subq_context_tokens_per_sport=1000,
+            subq_context_tokens_per_retrain=100,
+            subq_context_daily_token_ceiling=100000,
+            subq_context_max_events_ceiling=1000,
+            retrain_cooldown_hours=12,
+        ),
+    )
+    now = db.utcnow()
+    start = (datetime.now(timezone.utc) + timedelta(hours=6)).isoformat().replace("+00:00", "Z")
+    with db.tx(conn):
+        for index, sport in enumerate(("hockey", "hockey", "tennis", "tennis")):
+            conn.execute(
+                "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,'scheduled',0,'test',?,?)",
+                (f"b{index}", sport, "L", start, f"h{index}", f"a{index}", now, now),
+            )
+    limits = subq_context.budget(conn)
+    assert limits["sports"] == 2
+    assert limits["open_events"] == 4
+    assert limits["retrains_per_day"] == 2
+    assert limits["tokens"] == 4400
+    assert limits["events"] == 10
+
+
 def test_given_subq_answers_when_context_extract_runs_then_scores_are_parsed(conn, monkeypatch):
     monkeypatch.setattr(
         subq_context,
@@ -228,6 +260,12 @@ def test_given_subq_answers_when_context_extract_runs_then_scores_are_parsed(con
             subq_context_daily_token_budget=1000000,
             subq_context_max_events_per_day=300,
             subq_context_max_tokens_per_request=4000,
+            subq_context_tokens_per_event=12000,
+            subq_context_tokens_per_sport=250000,
+            subq_context_tokens_per_retrain=100000,
+            subq_context_daily_token_ceiling=24000000,
+            subq_context_max_events_ceiling=3000,
+            retrain_cooldown_hours=12,
         ),
     )
 

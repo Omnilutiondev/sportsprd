@@ -108,10 +108,13 @@ Blocked or unusable at time of writing:
   the checklist and factor summaries; unavailable items are explicitly unknown.
   In `enforce` mode, a verdict of abstain withholds the prediction and clears its
   publication timestamp; `flag` mode records the verdict without withholding.
-- Context extraction has a separate SubQ budget: 1,000,000 tokens/day, 300 events/day,
-  and 4,000 tokens per request. It is cached by content hash and never blocks the
-  prediction cycle.
-- Retraining cooldown is 48 hours per sport/market. Promotion requires the existing
+- Context extraction has a separate SubQ budget that scales with the live board:
+  a 4,000,000-token and 600-event daily floor, plus 250,000 tokens per active sport,
+  12,000 tokens per open event and 100,000 tokens per sport retrain, capped at
+  24,000,000 tokens and 3,000 events per day. Each request is capped at 8,000 tokens.
+  The batch size starts at 50 and grows with the open-event count. It is cached by
+  content hash and never blocks the prediction cycle.
+- Retraining cooldown is 12 hours per sport/market. Promotion requires the existing
   walk-forward gates plus human approval until the challenger has a clean record.
 - Search notes never change a probability. They are citations for a human reader.
 
@@ -135,7 +138,9 @@ Blocked or unusable at time of writing:
 - Context signals are extracted from vetted, non-internal evidence snippets through
   SubQ Snap into `availability_impact`, `morale_impact`, `coaching_stability`, and
   `travel_disruption`, each with an evidence-confidence score. They remain off until
-  `CONTEXT_SIGNALS_MODE` is enabled and are never shown publicly as raw text.
+  `CONTEXT_SIGNALS_MODE` is enabled and are never shown publicly as raw text. The
+  effective daily budget is recorded in the `subq_context_budget` board fact so it can
+  be checked as sports and events are added.
 
 ## 8. Review bench
 

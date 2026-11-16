@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 
 from .. import db
@@ -113,9 +114,20 @@ def _evidence_text(conn, event_id: str) -> tuple[str, list[dict]]:
     return "\n".join(parts)[:12000], evidence
 
 
-def refresh(conn, limit: int = 25) -> dict:
+def _batch_size(conn) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE is_final = 0 AND start_time_utc >= ?",
+        (db.utcnow(),),
+    ).fetchone()
+    open_events = int(row["n"] or 0)
+    return max(settings.subq_context_batch_size, min(500, math.ceil(open_events / 12)))
+
+
+def refresh(conn, limit: int | None = None) -> dict:
     if settings.context_signals_mode == "off":
         return {"skipped": "context signals disabled"}
+    if limit is None:
+        limit = _batch_size(conn)
     rows = conn.execute(
         "SELECT DISTINCT p.event_id, p.sport FROM predictions p "
         "WHERE p.status = 'published' AND p.market = 'moneyline' "
