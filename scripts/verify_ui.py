@@ -56,6 +56,8 @@ def run() -> int:
         if "unreachable" in status_text.lower():
             failures.append("status strip reports API unreachable")
 
+        if page.locator("#settled-table table, #settled-table .empty").count() == 0:
+            failures.append("settled events table missing")
         if page.locator("#backtest-panels .panel").count() < 4:
             failures.append("backtest panels missing")
         backtest_titles = " ".join(page.locator("#backtest-panels h2").all_inner_texts()).lower()

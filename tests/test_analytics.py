@@ -55,6 +55,52 @@ def test_backtest_exact_metrics(conn):
     assert result["log_loss"] == pytest.approx(0.1054, abs=1e-3)
 
 
+def _settled_fixture(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('h1','hockey','NHL','Bruins','BOS','test',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('a1','hockey','NHL','Rangers','NYR','test',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, home_score, away_score, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','hockey','NHL',?,'h1','a1','final',3,2,1,'test',?,?)",
+            (now, now, now),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, model_version, status, created_at, published_at) "
+            "VALUES ('p1','e1','hockey','moneyline','home',0.62,0.24,'v1','settled',?,?)",
+            (now, now),
+        )
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p1','home',1,0.1444,0.478,?)",
+            (now,),
+        )
+
+
+def test_settled_events_include_selection_actual_and_score(conn):
+    _settled_fixture(conn)
+    rows = analytics.settled_events(conn, 10)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["selection_label"] == "Bruins"
+    assert row["actual_label"] == "Bruins"
+    assert row["score"] == "3-2"
+    assert row["correct"] == 1
+    assert row["brier_component"] == 0.1444
+
+
+def test_settled_events_filter_by_sport(conn):
+    _settled_fixture(conn)
+    assert analytics.settled_events(conn, 10, "hockey")
+    assert analytics.settled_events(conn, 10, "tennis") == []
+
+
 def test_data_quality_flags_missing_artifact(conn):
     with db.tx(conn):
         conn.execute("DELETE FROM model_versions")

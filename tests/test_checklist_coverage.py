@@ -76,6 +76,73 @@ def test_given_ncaa_individual_stats_when_volleyball_reasoning_runs_then_roles_a
         assert items[item_id]["status"] != "unavailable", item_id
 
 
+def test_given_dailyfaceoff_starters_and_lines_when_hockey_reasoning_runs_then_checks_are_computed(conn):
+    _seed(conn, "hockey", "h1", "h2", "New York Rangers", "Montreal Canadiens")
+    with db.tx(conn):
+        conn.execute("UPDATE teams SET abbreviation = 'NYR' WHERE id = 'h1'")
+        conn.execute("UPDATE teams SET abbreviation = 'MTL' WHERE id = 'h2'")
+    day = _iso(1)[:10]
+    game.set_fact(
+        conn,
+        "dailyfaceoff_goalies",
+        {
+            "games": [
+                {
+                    "date_gmt": f"{day}T00:30:00.000Z",
+                    "home": "NYR",
+                    "away": "MTL",
+                    "home_goalie": {
+                        "name": "Dylan Garand",
+                        "save_pct": "0.910",
+                        "gaa": "2.37",
+                        "wins": 7,
+                        "losses": 7,
+                        "ot_losses": 1,
+                    },
+                    "away_goalie": {
+                        "name": "Jacob Fowler",
+                        "save_pct": "0.924",
+                        "gaa": "2.26",
+                        "wins": 8,
+                        "losses": 0,
+                        "ot_losses": 2,
+                    },
+                }
+            ]
+        },
+    )
+    game.set_fact(
+        conn,
+        "dailyfaceoff_lines",
+        {
+            "teams": {
+                "NYR": {
+                    "forward1": [
+                        {"name": "Gabriel Perreault", "injury": None, "gtd": False},
+                        {"name": "Mika Zibanejad", "injury": None, "gtd": False},
+                        {"name": "Alexis Lafreniere", "injury": None, "gtd": False},
+                    ],
+                    "pp1": [{"name": "Adam Fox", "injury": None, "gtd": False}],
+                },
+                "MTL": {
+                    "forward1": [
+                        {"name": "Cole Caufield", "injury": None, "gtd": False},
+                        {"name": "Nick Suzuki", "injury": None, "gtd": False},
+                        {"name": "Juraj Slafkovsky", "injury": "day-to-day", "gtd": False},
+                    ],
+                    "pp1": [{"name": "Lane Hutson", "injury": None, "gtd": False}],
+                },
+            }
+        },
+    )
+    items = _items(reasoning.build(conn, "e1", "home"))
+    assert items["goalie_starter"]["status"] == "clear"
+    assert "Dylan Garand" in items["goalie_starter"]["detail"]
+    assert items["top_line"]["status"] == "flag"
+    assert "Juraj Slafkovsky" in items["top_line"]["detail"]
+    assert items["top_line"]["lean"] == "home"
+
+
 def test_given_opendota_profiles_when_esports_reasoning_runs_then_match_signals_are_computed(conn):
     _seed(conn, "esports", "dota-1", "dota-2", "Team One", "Team Two")
     base = {

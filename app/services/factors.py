@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from .common import court_speed as _court_speed
 from .common import event as _event
 from .common import fact as _fact
 from .common import parse_iso as _parse
 from .common import same_team as _same
+from .common import slug as _slug
 
 TEAM_TZ = {
     "BOS": -5, "NYR": -5, "NYI": -5, "NJD": -5, "PHI": -5, "PIT": -5, "WSH": -5,
@@ -136,6 +138,51 @@ def _puck_line(conn, event, selection):
     if dog_prob >= 0.55 and dog_line is not None and dog_line > 0:
         return "favours_away" if favourite == "home" else "favours_home", "Spread pricing implies a tight, low-margin game.", "away" if favourite == "home" else "home"
     return "neutral", "Spread pricing is close to a coin flip.", None
+
+
+def _conditions(conn, event):
+    if event["sport"] != "tennis":
+        return None
+    speed = _court_speed(conn, event["venue"])
+    if not speed or speed.get("speed") is None:
+        return None
+    value = float(speed["speed"])
+    surface = speed.get("surface") or "unknown"
+    label = "fast" if value >= 1.4 else "slow" if value <= 1.2 else "medium-paced"
+    return "neutral", f"Court speed index {value:g} on {surface} ({label}); no side-specific conditions edge.", None
+
+
+def _bus_travel(conn, event):
+    if event["sport"] != "volleyball" or not event["venue"]:
+        return None
+    start = _parse(event["start_time_utc"])
+    assessed = 0
+    travelled = []
+    for side, team_id, name in (
+        ("home", event["home_team_id"], event["home_name"]),
+        ("away", event["away_team_id"], event["away_name"]),
+    ):
+        previous = conn.execute(
+            "SELECT start_time_utc, venue FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+            "AND start_time_utc < ? AND (home_team_id = ? OR away_team_id = ?) "
+            "ORDER BY start_time_utc DESC LIMIT 1",
+            (event["start_time_utc"], team_id, team_id),
+        ).fetchone()
+        if not previous or not previous["venue"]:
+            continue
+        assessed += 1
+        gap = (start - _parse(previous["start_time_utc"])).days
+        if gap <= 2 and _slug(previous["venue"]) != _slug(event["venue"]):
+            travelled.append((side, f"{name} played at {previous['venue']} {gap} day(s) ago"))
+    if not assessed:
+        return None
+    if len(travelled) == 1:
+        side, detail = travelled[0]
+        detail += f" and travels to {event['venue']} on a short turnaround."
+        return ("favours_away" if side == "home" else "favours_home"), detail, ("away" if side == "home" else "home")
+    if len(travelled) == 2:
+        return "neutral", "Both teams changed venue on a short turnaround; travel cancels out.", None
+    return "neutral", "No short-turnaround venue change for either side.", None
 
 
 def _tz(abbrev: str | None) -> int | None:
@@ -326,6 +373,8 @@ def _item(conn, event, selection, item_id: str, label: str, weight: int, reason:
     checks = {
         "market_drift": lambda: _market_drift(conn, event, selection),
         "puck_line": lambda: _puck_line(conn, event, selection),
+        "conditions": lambda: _conditions(conn, event),
+        "bus_travel": lambda: _bus_travel(conn, event),
         "jet_lag": lambda: _jet_lag(conn, event),
         "road_trip": lambda: _road_trip(conn, event),
         "altitude": lambda: _altitude(conn, event),

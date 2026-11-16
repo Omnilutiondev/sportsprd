@@ -227,6 +227,18 @@ def track_record(sport: str | None = Query(None)):
         conn.close()
 
 
+@router.get("/settled")
+def settled(
+    sport: str | None = Query(None, pattern="^(hockey|tennis|volleyball|esports)$"),
+    limit: int = Query(25, ge=1, le=100),
+):
+    conn = _conn()
+    try:
+        return {"events": analytics.settled_events(conn, limit, sport)}
+    finally:
+        conn.close()
+
+
 @router.get("/backtest")
 def backtest(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),

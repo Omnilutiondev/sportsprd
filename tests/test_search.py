@@ -53,9 +53,10 @@ def test_refresh_only_queries_published_events_without_evidence(conn, monkeypatc
     result = search.refresh(conn, max_events=5)
 
     assert result["events"] == 1  # only e2: e1 has evidence, e3 has no published prediction
-    assert len(queried) == 3
-    assert "site:puckpedia.com" in queried[0]
-    assert "site:polymarket.com" in queried[1]
+    assert len(queried) == 4
+    assert "site:dailyfaceoff.com" in queried[0]
+    assert "site:hockey-reference.com" in queried[1]
+    assert "site:polymarket.com" in queried[2]
     assert "Stars" in queried[0]
     linked = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = 'e2'").fetchone()["n"]
     assert linked == 1
@@ -84,7 +85,7 @@ def test_fetch_event_caches_search_results(conn, monkeypatch):
     second = search.fetch_event(conn, "e2")
     assert first["linked"] == 1
     assert second["provider"] == "cache"
-    assert len(calls) == 3
+    assert len(calls) == 4
 
 
 def test_fetch_event_rejects_non_http_urls(conn, monkeypatch):
@@ -117,9 +118,10 @@ def test_given_hockey_event_when_research_runs_then_source_queries_run_first(con
         lambda query, limit=5: (queries.append(query), ([], "none"))[1],
     )
     search.fetch_event(conn, "e2")
-    assert "site:puckpedia.com" in queries[0]
-    assert "site:polymarket.com" in queries[1]
-    assert "site:" not in queries[2]
+    assert "site:dailyfaceoff.com" in queries[0]
+    assert "site:hockey-reference.com" in queries[1]
+    assert "site:polymarket.com" in queries[2]
+    assert "site:" not in queries[3]
 
 
 def test_polymarket_results_are_internal_only(conn, monkeypatch):
@@ -137,3 +139,23 @@ def test_polymarket_results_are_internal_only(conn, monkeypatch):
     assert row["source"] == "polymarket"
     assert "internal" in row["flags"]
     assert source_catalog.SOURCE_BY_ID["polymarket"]["display"] == "internal"
+
+
+def test_source_catalog_prioritises_sport_specific_feeds():
+    tennis = source_catalog.queries_for_event(
+        {"sport": "tennis", "home_name": "Player A", "away_name": "Player B"}, limit=3
+    )
+    assert tennis[0]["source"] == "tennisabstract"
+    assert tennis[1]["source"] == "ultimatetennisstatistics"
+    assert tennis[2]["source"] == "polymarket"
+
+    esports = source_catalog.queries_for_event(
+        {"sport": "esports", "home_name": "Team A", "away_name": "Team B"}, limit=3
+    )
+    assert [item["source"] for item in esports] == ["liquipedia", "opendota", "polymarket"]
+
+
+def test_prediction_market_domains_are_internal():
+    assert source_catalog.is_internal_url("https://polymarket.com/event/x")
+    assert source_catalog.is_internal_url("https://robinhood.com/us/en/prediction-markets/x")
+    assert not source_catalog.is_internal_url("https://www.nhl.com/gamecenter/x")

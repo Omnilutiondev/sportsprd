@@ -40,7 +40,7 @@ class Settings:
     frontend_dir: Path = _path("FRONTEND_DIR", ROOT / "frontend")
     reports_dir: Path = _path("REPORTS_DIR", ROOT / "reports")
     log_level: str = os.environ.get("LOG_LEVEL", "INFO")
-    search_max_queries_per_event: int = int(os.environ.get("SEARCH_MAX_QUERIES_PER_EVENT", "3"))
+    search_max_queries_per_event: int = int(os.environ.get("SEARCH_MAX_QUERIES_PER_EVENT", "4"))
     search_daily_query_budget: int = int(os.environ.get("SEARCH_DAILY_QUERY_BUDGET", "30"))
     nhl_api_base: str = os.environ.get("NHL_API_BASE", "https://api-web.nhle.com")
     odds_api_key: str = os.environ.get("ODDS_API_KEY", "")

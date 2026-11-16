@@ -32,6 +32,25 @@ def fact(conn, key: str) -> dict:
         return {}
 
 
+def court_speed(conn, venue: str | None) -> dict | None:
+    events = fact(conn, "tennis_surface_speed").get("events") or {}
+    key = slug(venue)
+    if not key:
+        return None
+    if "atpfinals" in key:
+        key = "tourfinals"
+    if key in events:
+        return events[key]
+    matches = [
+        (candidate, value)
+        for candidate, value in events.items()
+        if len(candidate) > 4 and (candidate in key or key in candidate)
+    ]
+    if matches:
+        return max(matches, key=lambda pair: len(pair[0]))[1]
+    return None
+
+
 def event(conn, event_id: str):
     return conn.execute(
         "SELECT e.*, th.name AS home_name, th.abbreviation AS home_abbrev, "

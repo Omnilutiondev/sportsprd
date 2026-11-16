@@ -22,23 +22,41 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 | `nhl` | NHL public API | hockey | free | public | schedules, scores, rosters, team summaries |
 | `moneypuck` | MoneyPuck | hockey | free CSV | public | 5v5 xG, Corsi, goalie GSAE |
 | `puckpedia` | PuckPedia | hockey | free web; Cloudflare may block | public | line combinations, injury notes |
+| `dailyfaceoff` | DailyFaceoff | hockey | free web; embedded JSON | public | projected lines, starting goalies, availability |
+| `naturalstattrick` | Natural Stat Trick | hockey | free web; Cloudflare 403 | public | advanced 5v5 and special-teams metrics |
+| `hockeyreference` | Hockey Reference | hockey | free web | public | historical team/player tables and splits |
 | `therundown` | TheRundown | tennis | key, free tier | public | tennis fixtures and results |
 | `sackmann` | Sackmann archive | tennis | free, CC BY-NC-SA 4.0 | public | results, surface, serve stats, handedness |
 | `tennisabstract` | Tennis Abstract | tennis | free web; browser fetch | public | ace-based court-speed ratings |
+| `flashscore` | Flashscore | tennis + all | free web | public | live scores, results, match stats |
+| `ultimatetennisstatistics` | Ultimate Tennis Statistics | tennis | free web | public | ratings, surface splits, H2H, match logs |
 | `volleybox` | Volleybox | volleyball | free web; Cloudflare may block | public | rosters and player profiles |
 | `ncaa` | NCAA statistics | volleyball | free, 5 req/s | public | team and individual volleyball stats |
+| `volleymetrics` | VolleyMetrics | volleyball | federation portals; direct access resets | public | advanced volleyball metrics |
 | `cev` | CEV | volleyball | free web | public | European fixtures and rosters |
 | `pandascore` | PandaScore | esports | key, free tier | public | Dota 2 fixtures, results, series scores |
 | `opendota` | OpenDota | esports | free | public | match details, drafts, objectives, economy |
-| `liquipedia` | Liquipedia | esports | free, CC-BY-SA 3.0 | public | Dota 2 fixtures and tournament pages |
+| `hltv` | HLTV | esports (CS2) | browser fetch; Cloudflare | public | CS2 results, rankings, match stats |
+| `oracleselixir` | Oracle's Elixir | esports (LoL) | Cloudflare; GitHub mirrors | public | LoL pro match CSVs |
+| `liquipedia` | Liquipedia | esports | free, CC-BY-SA 3.0; browser fetch may be blocked | public | Dota 2 fixtures and tournament pages |
 | `polymarket` | Polymarket | all four | free web | **internal** | event context only; prices and implied odds are never displayed |
 
 ## Current access notes
 
+- DailyFaceoff and Hockey Reference are reachable directly. DailyFaceoff's
+  starting-goalies page and team line pages embed JSON, so the adapter reads
+  projections without a browser. Natural Stat Trick returns Cloudflare 403 to
+  automated clients.
 - Volleybox and PuckPedia still return Cloudflare 403 to plain HTTP clients.
   They are searched through the provider, not scraped directly.
 - Tennis Abstract is Cloudflare-protected but readable through headless Chromium;
-  the surface-speed report is stored as a board fact every 24 hours.
+  the surface-speed report is stored as a board fact every 24 hours. Flashscore
+  and Ultimate Tennis Statistics are reachable.
+- VolleyMetrics direct access resets; federation and league portals are the
+  intended route.
+- HLTV is readable through headless Chromium. Oracle's Elixir is Cloudflare
+  protected; GitHub mirrors of the yearly CSVs are the fallback. Both are
+  catalogued for future CS2 and LoL models; the current esports model is Dota 2.
 - FIVB VIS and CEV are reachable; CEV is catalogued for future roster work.
 - Polymarket pages are internal-only. The public evidence, brief and reasoning
   queries filter `flags` containing `internal`.

@@ -77,6 +77,37 @@ def calibration(conn, sport: str, market: str) -> dict:
     return {"sport": sport, "market": market, "n": len(rows), "bins": _bins(rows)}
 
 
+def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict]:
+    query = (
+        "SELECT p.id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
+        "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
+        "e.start_time_utc, e.league, e.home_score, e.away_score, th.name AS home_name, ta.name AS away_name "
+        "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+        "JOIN events e ON e.id = p.event_id "
+        "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+        "WHERE 1=1"
+    )
+    params: list = []
+    if sport:
+        query += " AND p.sport = ?"
+        params.append(sport)
+    query += " ORDER BY s.settled_at DESC, p.id LIMIT ?"
+    params.append(limit)
+    out = []
+    for row in conn.execute(query, params).fetchall():
+        item = dict(row)
+        if item["market"] == "moneyline":
+            item["selection_label"] = item["home_name"] if item["selection"] == "home" else item["away_name"]
+            item["actual_label"] = item["home_name"] if item["outcome"] == "home" else item["away_name"]
+        else:
+            suffix = f" {item['line']:g}" if item["line"] is not None else ""
+            item["selection_label"] = f"{item['selection']}{suffix}"
+            item["actual_label"] = f"{item['outcome']}{suffix}"
+        item["score"] = f"{item['home_score']}-{item['away_score']}"
+        out.append(item)
+    return out
+
+
 def track_record(conn, sport: str | None = None) -> dict:
     rows = _settled(conn, sport, None)
     by_market: dict[str, dict] = {}

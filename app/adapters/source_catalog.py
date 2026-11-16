@@ -34,6 +34,33 @@ SOURCES = (
         "notes": "Line combinations, contracts and injury notes; Cloudflare may block automated fetches.",
     },
     {
+        "id": "dailyfaceoff",
+        "name": "DailyFaceoff",
+        "domains": ("dailyfaceoff.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Projected lines, starting goalies and injury news.",
+    },
+    {
+        "id": "naturalstattrick",
+        "name": "Natural Stat Trick",
+        "domains": ("naturalstattrick.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Advanced 5v5 and special-teams metrics; Cloudflare 403 to automated clients.",
+    },
+    {
+        "id": "hockeyreference",
+        "name": "Hockey Reference",
+        "domains": ("hockey-reference.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Historical team and player tables, standings and splits.",
+    },
+    {
         "id": "therundown",
         "name": "TheRundown",
         "domains": ("therundown.io",),
@@ -61,6 +88,24 @@ SOURCES = (
         "notes": "Surface-speed ratings and player splits; Cloudflare challenge requires a browser fetch.",
     },
     {
+        "id": "flashscore",
+        "name": "Flashscore",
+        "domains": ("flashscore.com",),
+        "sports": ("tennis", "hockey", "volleyball", "esports"),
+        "display": "public",
+        "reliability": 0.7,
+        "notes": "Live scores, results and match statistics.",
+    },
+    {
+        "id": "ultimatetennisstatistics",
+        "name": "Ultimate Tennis Statistics",
+        "domains": ("ultimatetennisstatistics.com",),
+        "sports": ("tennis",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Player ratings, surface splits, head-to-head and match logs.",
+    },
+    {
         "id": "volleybox",
         "name": "Volleybox",
         "domains": ("volleybox.net",),
@@ -77,6 +122,15 @@ SOURCES = (
         "display": "public",
         "reliability": 0.9,
         "notes": "Team and individual volleyball statistics via the henrygd mirror.",
+    },
+    {
+        "id": "volleymetrics",
+        "name": "VolleyMetrics",
+        "domains": ("volleymetrics.com",),
+        "sports": ("volleyball",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Advanced volleyball metrics via league and federation portals; direct access currently resets.",
     },
     {
         "id": "cev",
@@ -104,6 +158,24 @@ SOURCES = (
         "display": "public",
         "reliability": 0.85,
         "notes": "Public match details, drafts, objectives and economy.",
+    },
+    {
+        "id": "hltv",
+        "name": "HLTV",
+        "domains": ("hltv.org",),
+        "sports": ("esports",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "Counter-Strike 2 results, rankings and match stats; Cloudflare requires a browser fetch.",
+    },
+    {
+        "id": "oracleselixir",
+        "name": "Oracle's Elixir",
+        "domains": ("oracleselixir.com",),
+        "sports": ("esports",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "League of Legends pro match CSVs; Cloudflare-protected, GitHub mirrors exist.",
     },
     {
         "id": "liquipedia",
@@ -146,10 +218,31 @@ def is_internal_url(url: str) -> bool:
     return any(host == domain or host.endswith("." + domain) for domain in INTERNAL_DOMAINS)
 
 _SITE_QUERIES = {
-    "hockey": (("puckpedia", "site:puckpedia.com"), ("polymarket", "site:polymarket.com"), ("moneypuck", "site:moneypuck.com")),
-    "tennis": (("tennisabstract", "site:tennisabstract.com"), ("polymarket", "site:polymarket.com"), ("sackmann", "site:github.com/JeffSackmann")),
-    "volleyball": (("volleybox", "site:volleybox.net"), ("polymarket", "site:polymarket.com"), ("ncaa", "site:ncaa.com")),
-    "esports": (("liquipedia", "site:liquipedia.net"), ("polymarket", "site:polymarket.com"), ("opendota", "site:opendota.com")),
+    "hockey": (
+        ("dailyfaceoff", "site:dailyfaceoff.com"),
+        ("hockeyreference", "site:hockey-reference.com"),
+        ("polymarket", "site:polymarket.com"),
+        ("puckpedia", "site:puckpedia.com"),
+    ),
+    "tennis": (
+        ("tennisabstract", "site:tennisabstract.com"),
+        ("ultimatetennisstatistics", "site:ultimatetennisstatistics.com"),
+        ("polymarket", "site:polymarket.com"),
+        ("flashscore", "site:flashscore.com"),
+    ),
+    "volleyball": (
+        ("volleybox", "site:volleybox.net"),
+        ("ncaa", "site:ncaa.com"),
+        ("polymarket", "site:polymarket.com"),
+        ("volleymetrics", "site:volleymetrics.com"),
+    ),
+    "esports": (
+        ("liquipedia", "site:liquipedia.net"),
+        ("opendota", "site:opendota.com"),
+        ("polymarket", "site:polymarket.com"),
+        ("hltv", "site:hltv.org"),
+        ("oracleselixir", "site:oracleselixir.com"),
+    ),
 }
 
 _TERMS = {

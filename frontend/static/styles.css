@@ -425,7 +425,8 @@ section[id] { scroll-margin-top: 84px; }
 .cal-chart .bar:hover { fill: var(--ice); }
 .cal-chart text { fill: var(--dim); font-family: var(--font-mono); font-size: 9px; }
 
-table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table-scroll { overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 720px; }
 table.data th, table.data td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 table.data th {
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em;

@@ -112,6 +112,32 @@ def test_defending_champion_favours_holder(conn):
     assert "defending the title" in item["detail"]
 
 
+def test_given_tennis_venue_with_surface_speed_when_factors_build_then_conditions_are_checked(conn):
+    _team(conn, "p1", "Player One", "tennis", "ATP")
+    _team(conn, "p2", "Player Two", "tennis", "ATP")
+    _event(conn, "e1", "tennis", _iso(1), "p1", "p2", venue="Paris Masters")
+    game.set_fact(conn, "tennis_surface_speed", {"events": {
+        "parismasters": {"surface": "Hard", "speed": 1.42, "ace_pct": "8%"},
+    }})
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "conditions")
+    assert item["status"] == "neutral"
+    assert "Court speed index 1.42" in item["detail"]
+    assert "Hard" in item["detail"]
+
+
+def test_given_volleyball_team_changed_venue_when_factors_build_then_bus_travel_flags(conn):
+    _team(conn, "v1", "Home", "volleyball", "NCAA")
+    _team(conn, "v2", "Away", "volleyball", "NCAA")
+    _team(conn, "v3", "Other", "volleyball", "NCAA")
+    _event(conn, "old", "volleyball", _iso(-1), "v1", "v3", True, 3, 0, venue="Arena A")
+    _event(conn, "e1", "volleyball", _iso(1), "v1", "v2", venue="Arena B")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "bus_travel")
+    assert item["status"] == "favours_away"
+    assert "Arena A" in item["detail"]
+
+
 def test_volleyball_reports_unavailable_without_lean(conn):
     _team(conn, "v1", "Home", "volleyball", "NCAA")
     _team(conn, "v2", "Away", "volleyball", "NCAA")

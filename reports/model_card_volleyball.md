@@ -9,7 +9,7 @@ Cold-start teams (fewer than 5 prior matches) are excluded.
 ## Gate
 ```json
 {
-  "model_val_log_loss": 0.53258,
+  "model_val_log_loss": 0.52961,
   "base_val_log_loss": 0.67922,
   "pass": true
 }
@@ -20,27 +20,27 @@ Cold-start teams (fewer than 5 prior matches) are excluded.
 {
   "train": {
     "n": 5375,
-    "log_loss": 0.5280150797622265,
-    "brier": 0.17679130317057237,
-    "accuracy": 0.7315348837209302,
-    "ece": 0.013370929853229564,
-    "auc": 0.8051474552378892
+    "log_loss": 0.5186428452260237,
+    "brier": 0.1734833247548013,
+    "accuracy": 0.7400930232558139,
+    "ece": 0.012357373454360278,
+    "auc": 0.811994324062201
   },
   "validation_calibrated": {
     "n": 2252,
-    "log_loss": 0.5325796889588376,
-    "brier": 0.18139041501156425,
-    "accuracy": 0.7135879218472468,
-    "ece": 0.00074600355239793,
-    "auc": 0.7905811363018451
+    "log_loss": 0.5296091663530008,
+    "brier": 0.1803683897511709,
+    "accuracy": 0.7140319715808171,
+    "ece": 0.0012344582593250353,
+    "auc": 0.7927874333992071
   },
   "test_calibrated": {
     "n": 2444,
-    "log_loss": 0.5092714707080321,
-    "brier": 0.16767045330920377,
-    "accuracy": 0.7463175122749591,
-    "ece": 0.026911378932605368,
-    "auc": 0.8287842544286621
+    "log_loss": 0.50289472499775,
+    "brier": 0.16501313143037039,
+    "accuracy": 0.7508183306055647,
+    "ece": 0.02604117591500333,
+    "auc": 0.8332371353877692
   },
   "baselines": {
     "base_rate": {

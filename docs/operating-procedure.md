@@ -32,20 +32,28 @@ that file still apply.
 |---|---|---|---|---|
 | NHL public API (`api-web.nhle.com`) | schedules, results, team summaries | free, no key | 30 min ingest; 12 h stats | schedules, scores, team stats |
 | MoneyPuck open data | 5v5 xG%, Corsi, goalie GSAE | free CSV | 24 h | xG and goalie-quality checks |
+| DailyFaceoff | projected lines, starting goalies, injuries | free web | 6 h | starter confirmation, top-line and availability checks |
+| Natural Stat Trick | advanced 5v5 and special-teams metrics | free web; Cloudflare 403 | on demand | future advanced hockey checks |
+| Hockey Reference | historical team/player tables and splits | free web | on demand | historical splits |
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
+| Flashscore | live scores, results and match stats | free web | on demand | source notes |
+| Ultimate Tennis Statistics | ratings, surface splits, H2H and match logs | free web | on demand | source notes |
 | ESPN public scoreboard | NCAA women's volleyball fixtures/results | free, no key | 6 h | fixtures, scores |
 | NCAA API (henrygd mirror) | team and individual volleyball statistics, heights, positions | free, no key, 5 req/s | 24 h | setter, libero, height, serve, transition checks |
+| VolleyMetrics | advanced volleyball metrics via federation portals | free portals; direct access resets | on demand | future advanced checks |
 | OpenDota | Dota 2 match details, drafts, objectives, economy | free, no key | 24 h | side, patch, objective, economy and ban checks |
 | Liquipedia | Dota 2 upcoming fixtures | free, CC-BY-SA 3.0, rate-limited | 6 h | fixtures |
+| HLTV | CS2 results, rankings and match stats | browser fetch; Cloudflare | on demand | future CS2 checks |
+| Oracle's Elixir | LoL pro match CSVs | Cloudflare; GitHub mirrors | on demand | future LoL checks |
 | PandaScore | Dota 2 fixtures/results | key, free tier | 6 h | fixtures, results |
 | Polymarket | event context | free web | on demand | **internal only**; prices never displayed |
 | Tavily / Firecrawl | event previews and news | keys, free tier | 12 h + on demand | cited source notes only |
 
 Search priority: source-restricted queries run first, then one broad query.
-The adapter stops at `SEARCH_MAX_QUERIES_PER_EVENT` (default 3) and
+The adapter stops at `SEARCH_MAX_QUERIES_PER_EVENT` (default 4) and
 `SEARCH_DAILY_QUERY_BUDGET` (default 30) so free tiers are not exhausted.
 Polymarket is internal-only and its results are filtered from public evidence.
 
@@ -80,6 +88,7 @@ Blocked or unusable at time of writing:
 | Ingest, settle, predict, evidence, clocks | 30 min | Run Pod / SRE |
 | Volleyball, esports, TheRundown refresh | 6 h | Data Engineer |
 | NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
+| DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
 | Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |
@@ -113,15 +122,18 @@ the lead and MLOps reviewer.
 
 ## 8. Known gaps
 
-- Starting goalie confirmation, line combinations and injuries are not in a free
-  structured feed. Primary-goalie quality is shown; confirmation is not claimed.
+- Starting goalies and line combinations come from DailyFaceoff projections.
+  Today's games use the starting-goalies page; later games use the latest team
+  line page. A projected starter is labelled as projected, never confirmed.
+  Goalie-versus-opponent history still has no free split feed.
 - Volleyball setter, libero, height and transition checks are populated from the
   NCAA individual leaderboards when a team has a player in the published top 30
   for that category. Teams outside those leaderboards stay unavailable. Service
-  errors are not in the NCAA feed.
-- Tennis court speed is populated from Tennis Abstract for tour-level events;
-  Challenger and WTA-only venues may not appear. Unforced-error data is not in
-  the Sackmann archive.
+  errors are not in the NCAA feed. Regional bus travel is inferred from a venue
+  change with two days or less between matches.
+- Tennis court speed is populated from Tennis Abstract for tour-level events and
+  feeds the conditions factor. Challenger and WTA-only venues may not appear.
+  Unforced-error data is not in the Sackmann archive.
 - Dota 2 side, patch, objective, economy and hero-ban checks are populated from
   OpenDota match details. Ping and LAN/online signals have no reliable feed.
 - Public-sentiment and scrim-rumour signals have no reliable feed.

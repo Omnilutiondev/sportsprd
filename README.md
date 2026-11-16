@@ -98,7 +98,7 @@ The backtest ledger is rebuilt from a model trained only through each sport's sp
 
 ## Data
 
-- Hockey: NHL public API (schedules, scores, venues, rosters), MoneyPuck (xG, Corsi, goalie GSAE), backfilled from 2017-09.
+- Hockey: NHL public API (schedules, scores, venues, rosters), MoneyPuck (xG, Corsi, goalie GSAE), DailyFaceoff projected lines and starters, backfilled from 2017-09.
 - Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from TheRundown and Tennis Abstract court-speed ratings.
 - Volleyball: ESPN scoreboard plus NCAA team and individual statistics (setters, liberos, heights, aces, blocks, kills).
 - Esports: PandaScore and Liquipedia fixtures, OpenDota match details (drafts, objectives, economy, side and patch splits).

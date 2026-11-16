@@ -893,6 +893,43 @@ async function loadBacktest() {
   }
 }
 
+async function loadSettled() {
+  const target = $("#settled-table");
+  if (!target) return;
+  try {
+    const data = await getJSON(`${API}/settled?limit=25`);
+    const rows = data.events || [];
+    if (!rows.length) {
+      target.replaceChildren(el("div", { class: "empty", text: "No settled events yet. Estimates appear here after the final score is ingested." }));
+      return;
+    }
+    target.replaceChildren(el("table", { class: "data" },
+      el("thead", {}, el("tr", {},
+        el("th", { text: "Settled" }),
+        el("th", { text: "Sport" }),
+        el("th", { text: "Event" }),
+        el("th", { text: "Estimate" }),
+        el("th", { text: "Actual" }),
+        el("th", { class: "num", text: "Score" }),
+        el("th", { text: "Result" }),
+        el("th", { class: "num", text: "Brier" }),
+      )),
+      el("tbody", {}, ...rows.map((row) => el("tr", {},
+        el("td", { text: when(row.settled_at || row.start_time_utc) }),
+        el("td", { text: row.sport }),
+        el("td", { text: `${row.away_name} at ${row.home_name}` }),
+        el("td", { text: `${pct(row.probability)} ${row.selection_label}` }),
+        el("td", { text: row.actual_label }),
+        el("td", { class: "num", text: row.score }),
+        el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "correct" : "missed" })),
+        el("td", { class: "num", text: fixed(row.brier_component, 3) }),
+      ))),
+    ));
+  } catch {
+    target.replaceChildren(errorState("Settled events", loadSettled));
+  }
+}
+
 async function loadQuality() {
   const target = $("#quality-panel");
   if (!target) return;
@@ -1011,6 +1048,7 @@ initGate();
 loadStatus();
 loadBoard();
 loadRecord();
+loadSettled();
 loadBacktest();
 loadModels();
 loadCoverage();

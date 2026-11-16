@@ -262,6 +262,7 @@ TEAM_FEATURES = [
     "win_rate_diff",
     "rest_diff",
     "matches_diff",
+    "margin_diff",
     "neutral_site",
     "month",
     "home_cold",
@@ -287,6 +288,7 @@ class GenericTeamState:
     elo: float = 1500.0
     wins: deque = field(default_factory=lambda: deque(maxlen=10))
     totals: deque = field(default_factory=lambda: deque(maxlen=10))
+    margins: deque = field(default_factory=lambda: deque(maxlen=10))
     last_date: date | None = None
     matches: int = 0
 
@@ -323,6 +325,9 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
         def total_avg(state: GenericTeamState) -> float:
             return sum(state.totals) / len(state.totals) if state.totals else default_total
 
+        def margin_avg(state: GenericTeamState) -> float:
+            return sum(state.margins) / len(state.margins) if state.margins else 0.0
+
         neutral = default_neutral
         if ev.get("score_detail"):
             try:
@@ -339,6 +344,7 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             "win_rate_diff": form(home) - form(away),
             "rest_diff": float(min(rest_home, 21) - min(rest_away, 21)),
             "matches_diff": float(home.matches - away.matches),
+            "margin_diff": margin_avg(home) - margin_avg(away),
             "neutral_site": 1.0 if neutral else 0.0,
             "month": float(day.month),
             "home_cold": 1.0 if home.matches < 5 else 0.0,
@@ -369,8 +375,11 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             home.wins.append(home_won)
             away.wins.append(1 - home_won)
             total = int(ev["home_score"]) + int(ev["away_score"])
+            margin = int(ev["home_score"]) - int(ev["away_score"])
             home.totals.append(float(total))
             away.totals.append(float(total))
+            home.margins.append(float(margin))
+            away.margins.append(float(-margin))
             home.matches += 1
             away.matches += 1
             home.last_date = away.last_date = day

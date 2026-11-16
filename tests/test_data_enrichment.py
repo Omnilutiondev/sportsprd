@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.adapters import ncaa_volleyball, opendota, tennis_surface
+from app.adapters import dailyfaceoff, ncaa_volleyball, opendota, tennis_surface
 
 
 def test_ncaa_height_parser():
@@ -84,6 +84,58 @@ def test_opendota_profile_aggregates_sides_patch_and_economy():
     assert profile["first_tower_rate"] == 1.0
     assert profile["avg_gold_lead_10"] == 200.0
     assert {item["name"] for item in profile["top_bans"]} == {"Anti-Mage", "Axe"}
+
+
+def test_dailyfaceoff_goalies_and_lines_are_parsed():
+    goalie_data = {
+        "props": {
+            "pageProps": {
+                "data": [
+                    {
+                        "date": "2026-11-16",
+                        "dateGmt": "2026-11-17T00:30:00.000Z",
+                        "homeTeamAbbreviation": "NYR",
+                        "awayTeamAbbreviation": "MTL",
+                        "homeGoalieName": "Dylan Garand",
+                        "homeGoalieSavePercentage": "0.910",
+                        "homeGoalieGoalsAgainstAvg": "2.37",
+                        "homeGoalieWins": 7,
+                        "homeGoalieLosses": 7,
+                        "homeGoalieOvertimeLosses": 1,
+                        "awayGoalieName": "Jacob Fowler",
+                        "awayGoalieSavePercentage": "0.924",
+                        "awayGoalieGoalsAgainstAvg": "2.26",
+                    }
+                ]
+            }
+        }
+    }
+    parsed = dailyfaceoff.parse_goalies(goalie_data)
+    assert parsed["games"][0]["home_goalie"]["name"] == "Dylan Garand"
+    assert parsed["games"][0]["away_goalie"]["save_pct"] == "0.924"
+
+    line_data = {
+        "props": {
+            "pageProps": {
+                "combinations": {
+                    "teamAbbreviation": "NYR",
+                    "teamName": "New York Rangers",
+                    "players": [
+                        {"name": "Gabriel Perreault", "categoryIdentifier": "ev", "groupIdentifier": "f1", "positionIdentifier": "lw"},
+                        {"name": "Mika Zibanejad", "categoryIdentifier": "ev", "groupIdentifier": "f1", "positionIdentifier": "c"},
+                        {"name": "Adam Fox", "categoryIdentifier": "pp", "groupIdentifier": "pp1", "positionIdentifier": "sk5"},
+                        {"name": "Igor Shesterkin", "categoryIdentifier": "oi", "groupIdentifier": "ir", "injuryStatus": "ir"},
+                    ],
+                }
+            }
+        }
+    }
+    lines = dailyfaceoff.parse_lines(line_data)
+    assert lines["team"] == "NYR"
+    assert [player["name"] for player in lines["forward1"]] == ["Gabriel Perreault", "Mika Zibanejad"]
+    assert lines["pp1"][0]["name"] == "Adam Fox"
+    assert lines["injuries"][0]["injury"] == "ir"
+    assert dailyfaceoff.team_slug("Montréal Canadiens") == "montreal-canadiens"
 
 
 def test_tennis_surface_rows_are_parsed_and_normalized():

@@ -5,6 +5,7 @@ import re
 from datetime import timedelta
 
 from . import redact
+from .common import court_speed as _court_speed
 from .common import event as _event
 from .common import fact as _fact
 from .common import parse_iso as _parse
@@ -234,24 +235,6 @@ def _surface_for(conn, event) -> str | None:
     return None
 
 
-def _court_speed(conn, event) -> dict | None:
-    events = _fact(conn, "tennis_surface_speed").get("events") or {}
-    venue = (event["venue"] or "").strip()
-    key = re.sub(r"[^a-z0-9]", "", venue.lower())
-    if not key:
-        return None
-    if "atpfinals" in key:
-        key = "tourfinals"
-    if key in events:
-        return events[key]
-    matches = [
-        (candidate, value)
-        for candidate, value in events.items()
-        if len(candidate) > 4 and (candidate in key or key in candidate)
-    ]
-    if matches:
-        return max(matches, key=lambda pair: len(pair[0]))[1]
-    return None
 
 
 def _surface_record(conn, team_id: str, surface: str, before: str) -> dict:
@@ -409,6 +392,42 @@ def _mp_goalie(conn, event, side: str) -> dict | None:
     return goalies.get(row["abbreviation"])
 
 
+def _df_goalies(conn, event) -> dict | None:
+    games = _fact(conn, "dailyfaceoff_goalies").get("games") or []
+    day = _parse(event["start_time_utc"]).date().isoformat()
+    for game in games:
+        if (game.get("date_gmt") or "")[:10] != day:
+            continue
+        if game.get("home") == event["home_abbrev"] and game.get("away") == event["away_abbrev"]:
+            return game
+    return None
+
+
+def _df_lines(conn, event) -> tuple[dict, dict] | None:
+    teams = _fact(conn, "dailyfaceoff_lines").get("teams") or {}
+    home = teams.get(event["home_abbrev"])
+    away = teams.get(event["away_abbrev"])
+    if not home or not away:
+        return None
+    return home, away
+
+
+def _goalie_line(goalie: dict) -> str:
+    record = None
+    if all(goalie.get(key) is not None for key in ("wins", "losses", "ot_losses")):
+        record = f"{goalie['wins']}-{goalie['losses']}-{goalie['ot_losses']}"
+    stats = [
+        part
+        for part in (
+            record,
+            f"{goalie['save_pct']} SV%" if goalie.get("save_pct") else None,
+            f"{goalie['gaa']} GAA" if goalie.get("gaa") else None,
+        )
+        if part
+    ]
+    return f"{goalie['name']} ({', '.join(stats)})" if stats else (goalie.get("name") or "")
+
+
 def _ncaa_team(conn, event, side: str) -> dict | None:
     teams = _fact(conn, "ncaa_volleyball_stats").get("teams") or {}
     name = event[f"{side}_name"] or ""
@@ -527,6 +546,31 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         return "clear", detail, lean
 
     if item_id == "goalie_starter":
+        starters = _df_goalies(conn, event)
+        if starters:
+            home_goalie = starters.get("home_goalie") or {}
+            away_goalie = starters.get("away_goalie") or {}
+            if home_goalie.get("name") and away_goalie.get("name"):
+                return (
+                    "clear",
+                    f"Projected starters: {event['home_name']} {_goalie_line(home_goalie)}; "
+                    f"{event['away_name']} {_goalie_line(away_goalie)}.",
+                    None,
+                )
+        lines = _df_lines(conn, event)
+        if lines:
+            home_line, away_line = lines
+            home_name = ((home_line.get("goalies") or [{}])[0] or {}).get("name")
+            away_name = ((away_line.get("goalies") or [{}])[0] or {}).get("name")
+            if home_name and away_name:
+                updated = home_line.get("updated_at") or away_line.get("updated_at") or ""
+                suffix = f" (team line pages updated {updated[:10]})" if updated else ""
+                return (
+                    "clear",
+                    f"Projected starters: {event['home_name']} {home_name}; "
+                    f"{event['away_name']} {away_name}{suffix}.",
+                    None,
+                )
         home = _mp_goalie(conn, event, "home")
         away = _mp_goalie(conn, event, "away")
         if not home or not away:
@@ -538,6 +582,36 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
             f"{event['away_name']} {away['name']} (GSAE {away['gsae']:+.1f}, {away['games_played']:.0f} appearances).",
             None,
         )
+
+    if item_id == "top_line":
+        lines = _df_lines(conn, event)
+        if not lines:
+            return None
+        home_line, away_line = lines
+        if not home_line.get("forward1") or not away_line.get("forward1"):
+            return None
+        parts = []
+        concerns = []
+        for side, lineup in (("home", home_line), ("away", away_line)):
+            names = [player["name"] for player in lineup["forward1"] if player.get("name")]
+            parts.append(f"{event[f'{side}_name']} {'-'.join(names)}")
+            seen = set()
+            for player in (lineup.get("forward1") or []) + (lineup.get("pp1") or []):
+                name = player.get("name")
+                if not name or name in seen:
+                    continue
+                seen.add(name)
+                if player.get("injury") or player.get("gtd"):
+                    state = player.get("injury") or "game-time decision"
+                    concerns.append((side, f"{name} ({state})"))
+        detail = "Top lines: " + "; ".join(parts) + "."
+        if concerns:
+            detail += " Availability concern: " + "; ".join(text for _, text in concerns)
+            detail += "."
+            sides = {side for side, _ in concerns}
+            lean = None if len(sides) == 2 else ("away" if "home" in sides else "home")
+            return "flag", detail, lean
+        return "clear", detail, None
 
     if item_id == "look_ahead":
         stats = _nhl_stats(conn)
@@ -603,7 +677,7 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         return "clear", detail, None
 
     if item_id == "court_speed":
-        speed = _court_speed(conn, event)
+        speed = _court_speed(conn, event["venue"])
         if not speed:
             return None
         label = "fast" if speed["speed"] >= 1.1 else "slow" if speed["speed"] <= 0.9 else "average"
