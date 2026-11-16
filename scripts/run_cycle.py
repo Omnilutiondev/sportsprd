@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, tennis_surface, therundown  # noqa: E402
-from app.services import game, journal, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
+from app.services import context_signals, game, journal, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -111,6 +111,17 @@ def _opendota_job(conn, payload):
         result = opendota.refresh(conn)
     except Exception as exc:  # noqa: BLE001
         return {"error": str(exc)[:200]}
+    return result
+
+
+def _context_signals_job(conn, payload):
+    if not _due(conn, "context_signals", 2):
+        return {"skipped": True}
+    try:
+        result = context_signals.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "context_signals", result)
     return result
 
 
@@ -278,6 +289,7 @@ def main() -> int:
                 "dailyfaceoff",
                 "monitor",
                 "closing_snapshot",
+                "context_signals",
                 "volleyball",
                 "esports",
                 "odds",
@@ -308,6 +320,7 @@ def main() -> int:
                 "dailyfaceoff": handler("dailyfaceoff", _dailyfaceoff_job),
                 "monitor": handler("monitor", _monitor_job),
                 "closing_snapshot": handler("closing_snapshot", _closing_snapshot_job),
+                "context_signals": handler("context_signals", _context_signals_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),

@@ -106,6 +106,7 @@ The backtest ledger is rebuilt from a model trained only through each sport's sp
 - Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
 - Diagnostics: each moneyline estimate stores an independent baseline (Skellam for hockey, Elo for the other sports), disagreement, conformal interval, flag level, confidence components, and lean contributions in `prediction_diagnostics`. These are internal only; market probabilities never enter features or public output.
 - Market consensus: de-vigged closing snapshots can be captured for hockey and tennis with `MARKET_CONSENSUS_MODE=internal`. They are internal diagnostics only and are never model inputs or public output.
+- Context signals: vetted evidence snippets can be parsed by SubQ Snap into typed availability, morale, coaching, and travel signals with `CONTEXT_SIGNALS_MODE=internal`. Raw text is never logged or published.
 - Evidence: source-restricted searches run first (NHL, MoneyPuck, PuckPedia, TheRundown, Sackmann, Tennis Abstract, Volleybox, NCAA, PandaScore, OpenDota, Liquipedia), then one broad Tavily search with Firecrawl fallback. Polymarket is internal-only; its prices and implied odds never reach the API or UI. The full registry is in [`docs/source-catalog.md`](docs/source-catalog.md).
 
 ## Guardrails

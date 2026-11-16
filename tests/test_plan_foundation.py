@@ -2,11 +2,20 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from app import db
-from app.services import market_consensus, model_monitor, outlier_shield, prediction_diagnostics, sport_profile
+from app.adapters import subq_context
+from app.services import (
+    context_signals,
+    market_consensus,
+    model_monitor,
+    outlier_shield,
+    prediction_diagnostics,
+    sport_profile,
+)
 
 
 def test_sport_profiles_validate_and_share_48h_cooldown():
@@ -183,3 +192,64 @@ def test_given_odds_snapshot_when_consensus_runs_then_probability_is_de_vigged(c
     probability = market_consensus.consensus_probability(conn, "e1", "Bruins")
     assert probability == pytest.approx((1 / 1.8) / ((1 / 1.8) + (1 / 2.2)), abs=1e-4)
     assert market_consensus.capture(conn, "hockey") == {"skipped": "market consensus disabled"}
+
+
+def test_given_context_signals_when_stored_then_weighted_summary_is_returned(conn):
+    payload = {
+        "availability_impact": -0.5,
+        "morale_impact": -0.25,
+        "coaching_stability": 0.0,
+        "travel_disruption": -0.75,
+        "evidence_confidence": 0.8,
+    }
+    with db.tx(conn):
+        context_signals.store(conn, "e1", "hockey", "test", payload, [{"url": "https://example.com"}], "h1")
+    result = context_signals.summary(conn, "e1")
+    assert result["available"] is True
+    assert result["coverage"] == 1.0
+    assert result["score"] == pytest.approx(-0.375)
+    assert result["confidence"] == pytest.approx(0.8)
+
+
+def test_given_out_of_range_context_signal_when_validated_then_value_error_is_raised():
+    with pytest.raises(ValueError):
+        context_signals.validate({"availability_impact": 1.5, "evidence_confidence": 0.5})
+
+
+def test_given_subq_answers_when_context_extract_runs_then_scores_are_parsed(conn, monkeypatch):
+    monkeypatch.setattr(
+        subq_context,
+        "settings",
+        SimpleNamespace(
+            subq_api_key="test",
+            subq_api_base="https://example.invalid/v1",
+            subq_model="subq-snap-latest",
+            context_signals_mode="internal",
+            subq_context_daily_token_budget=1000000,
+            subq_context_max_events_per_day=300,
+            subq_context_max_tokens_per_request=4000,
+        ),
+    )
+
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "answers": {
+                    "availability_impact": {"score": -0.75},
+                    "morale_impact": {"score": -0.5},
+                    "coaching_stability": {"score": 0.0},
+                    "travel_disruption": {"score": -0.25},
+                    "evidence_confidence": {"score": 0.9},
+                }
+            }
+
+    monkeypatch.setattr(subq_context, "_post", lambda *args, **kwargs: Response())
+    signals = subq_context.extract(conn, "Team news text", "test")
+    assert signals["availability_impact"] == -0.75
+    assert signals["evidence_confidence"] == 0.9
+    assert context_signals.refresh(conn) == {"skipped": "context signals disabled"}

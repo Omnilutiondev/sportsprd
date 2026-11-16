@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import json
+import logging
+import time
+from datetime import datetime, timezone
+
+import requests
+
+from ..config import settings
+from ..services import game
+
+log = logging.getLogger("sportsprd.subq_context")
+
+QUESTIONS = {
+    "availability_impact": {
+        "type": "score",
+        "instructions": "How much does this text change the team's available-player strength?",
+        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+    },
+    "morale_impact": {
+        "type": "score",
+        "instructions": "How much does this text change team morale or internal stability?",
+        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+    },
+    "coaching_stability": {
+        "type": "score",
+        "instructions": "How much does this text change coaching or tactical stability?",
+        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+    },
+    "travel_disruption": {
+        "type": "score",
+        "instructions": "How much does this text indicate travel or schedule disruption?",
+        "levels": ["-1 severe disruption", "-0.5 minor disruption", "0 neutral", "0.5 helpful", "1 strongly helpful"],
+    },
+    "evidence_confidence": {
+        "type": "score",
+        "instructions": "How well does the supplied text support these judgments?",
+        "levels": ["0 no evidence", "0.25 weak", "0.5 mixed", "0.75 good", "1 strong"],
+    },
+}
+SIGNAL_RANGES = {
+    "availability_impact": (-1.0, 1.0),
+    "morale_impact": (-1.0, 1.0),
+    "coaching_stability": (-1.0, 1.0),
+    "travel_disruption": (-1.0, 1.0),
+    "evidence_confidence": (0.0, 1.0),
+}
+
+
+def configured() -> bool:
+    return bool(settings.subq_api_key and settings.subq_api_base and settings.subq_model)
+
+
+def _post(url: str, headers: dict, payload: dict, timeout: int = 20):
+    return requests.post(url, headers=headers, json=payload, timeout=timeout)
+
+
+def _usage(conn) -> dict:
+    row = conn.execute("SELECT value_json FROM board_facts WHERE key = 'subq_context_usage'").fetchone()
+    if not row:
+        return {"date": "", "tokens": 0, "events": 0}
+    try:
+        return json.loads(row["value_json"]) or {"date": "", "tokens": 0, "events": 0}
+    except (TypeError, ValueError):
+        return {"date": "", "tokens": 0, "events": 0}
+
+
+def _spend(conn, tokens: int) -> bool:
+    today = datetime.now(timezone.utc).date().isoformat()
+    usage = _usage(conn)
+    if usage.get("date") != today:
+        usage = {"date": today, "tokens": 0, "events": 0}
+    if usage["tokens"] + tokens > settings.subq_context_daily_token_budget:
+        return False
+    if usage["events"] + 1 > settings.subq_context_max_events_per_day:
+        return False
+    usage["tokens"] += tokens
+    usage["events"] += 1
+    game.set_fact(conn, "subq_context_usage", usage)
+    return True
+
+
+def _parse_answer(answer):
+    if isinstance(answer, dict):
+        for key in ("score", "value", "answer", "noul"):
+            if answer.get(key) is not None:
+                return answer[key]
+        return None
+    return answer
+
+
+def extract(conn, text: str, source: str) -> dict | None:
+    if settings.context_signals_mode == "off" or not configured():
+        return None
+    text = (text or "").strip()
+    if not text:
+        return None
+    tokens = max(1, len(text) // 4)
+    max_tokens = settings.subq_context_max_tokens_per_request
+    if tokens > max_tokens:
+        text = text[: max_tokens * 4]
+        tokens = max_tokens
+    if not _spend(conn, tokens):
+        log.warning("subq_context_budget_exhausted")
+        return None
+    started = time.perf_counter()
+    try:
+        response = _post(
+            f"{settings.subq_api_base.rstrip('/')}/systemone",
+            {
+                "Authorization": f"Bearer {settings.subq_api_key}",
+                "Content-Type": "application/json",
+            },
+            {
+                "model": settings.subq_model,
+                "state": {"source": source, "text": text},
+                "questions": QUESTIONS,
+            },
+        )
+        if response.status_code in (401, 402, 403, 429):
+            raise RuntimeError(f"subq context unavailable: {response.status_code}")
+        response.raise_for_status()
+        data = response.json()
+        answers = data.get("answers") or data
+        signals = {}
+        for name, (low, high) in SIGNAL_RANGES.items():
+            value = _parse_answer(answers.get(name))
+            if value is None:
+                continue
+            signals[name] = round(max(low, min(high, float(value))), 4)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("subq_context_failed", extra={"status": "error", "detail": str(exc)[:160]})
+        return None
+    log.info(
+        "subq_context_extracted",
+        extra={"status": "ok", "latency_ms": int((time.perf_counter() - started) * 1000)},
+    )
+    return signals or None

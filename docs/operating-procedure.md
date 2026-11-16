@@ -91,6 +91,7 @@ Blocked or unusable at time of writing:
 | DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
 | Challenger diagnostics and model monitor windows | 1 h | MLOps |
 | Internal closing snapshots (hockey/tennis, mode-gated) | 5 min | MLOps |
+| Evidence-backed context signals (mode-gated) | 2 h | AI/Search Engineer |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
 | Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |
@@ -131,6 +132,10 @@ Blocked or unusable at time of writing:
 - Closing snapshots, context signals, monitor windows, and retraining runs have their
   own tables and are internal-only. `scripts/diagnostics_report.py` prints the
   per-sport flag distribution, average confidence, disagreement, and lean coverage.
+- Context signals are extracted from vetted, non-internal evidence snippets through
+  SubQ Snap into `availability_impact`, `morale_impact`, `coaching_stability`, and
+  `travel_disruption`, each with an evidence-confidence score. They remain off until
+  `CONTEXT_SIGNALS_MODE` is enabled and are never shown publicly as raw text.
 
 ## 8. Review bench
 
