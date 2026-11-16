@@ -279,7 +279,7 @@ function reasoningRows(data) {
         el("span", { class: "acc-count", text: `${sources.length} links` }),
       ),
       el("p", { class: "insight-note", text: "Search results for this event. They are not verified checks and do not change the estimate." }),
-      ...sources.map((source) => el("div", { class: "source" },
+      ...sources.filter((source) => /^https?:\/\//i.test(source.url || "")).map((source) => el("div", { class: "source" },
         el("a", {
           class: "source-link", href: source.url, target: "_blank", rel: "noopener noreferrer",
           text: source.title || source.url,

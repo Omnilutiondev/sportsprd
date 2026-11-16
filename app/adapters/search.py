@@ -116,6 +116,8 @@ def _fetch(conn, event: dict, now: str) -> tuple[int, str | None]:
         for item in results:
             if not item["url"] or not item["title"]:
                 continue
+            if not str(item["url"]).lower().startswith(("http://", "https://")):
+                continue
             evidence_id = hashlib.sha256(f"{event['id']}:{item['url']}".encode()).hexdigest()[:24]
             conn.execute(
                 "INSERT OR REPLACE INTO evidence (id, event_id, sport, source, url, title, snippet, published_at, retrieved_at, reliability, flags) "
