@@ -25,21 +25,6 @@ def _avg_likelihood(rows: list[dict]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def _settled_summary(events: list[dict]) -> dict:
-    matched = [e for e in events if e["correct"]]
-    missed = [e for e in events if not e["correct"]]
-    brier = [e["brier_component"] for e in events if e.get("brier_component") is not None]
-    return {
-        "n": len(events),
-        "matched": len(matched),
-        "missed": len(missed),
-        "matched_avg_likelihood": _avg_likelihood(matched),
-        "missed_avg_likelihood": _avg_likelihood(missed),
-        "avg_actual_likelihood": _avg_likelihood(events),
-        "brier": sum(brier) / len(brier) if brier else None,
-    }
-
-
 @router.get("/events")
 def events(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
@@ -255,11 +240,18 @@ def settled(
     conn = _conn()
     try:
         events = analytics.settled_events(conn, limit, sport)
-        by_sport = [
-            {"sport": name, **_settled_summary([e for e in events if e["sport"] == name])}
-            for name in sorted({e["sport"] for e in events})
-        ]
-        return {"events": events, "summary": {**_settled_summary(events), "by_sport": by_sport}}
+        matched = [e for e in events if e["correct"]]
+        missed = [e for e in events if not e["correct"]]
+        return {
+            "events": events,
+            "summary": {
+                "n": len(events),
+                "matched": len(matched),
+                "missed": len(missed),
+                "matched_avg_likelihood": _avg_likelihood(matched),
+                "missed_avg_likelihood": _avg_likelihood(missed),
+            },
+        }
     finally:
         conn.close()
 

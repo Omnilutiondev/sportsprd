@@ -58,11 +58,6 @@ def run() -> int:
 
         if page.locator("#settled-table table, #settled-table .empty").count() == 0:
             failures.append("settled events table missing")
-        if page.locator("#settled-table table").count():
-            if page.locator("#settled-table .settled-by-sport table").count() == 0:
-                failures.append("settled likelihood by sport missing")
-            elif page.locator("#settled-table .settled-by-sport tbody tr").count() == 0:
-                failures.append("settled likelihood by sport has no rows")
         if page.locator("#backtest-panels .panel").count() < 4:
             failures.append("backtest panels missing")
         backtest_titles = " ".join(page.locator("#backtest-panels h2").all_inner_texts()).lower()

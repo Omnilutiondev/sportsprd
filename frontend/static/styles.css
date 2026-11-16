@@ -447,11 +447,6 @@ table.data tr:last-child td { border-bottom: none; }
 }
 .likelihood .pick { color: var(--ice); }
 .likelihood .actual-mark { color: var(--green); border-color: rgba(111, 211, 168, 0.4); }
-.settled-by-sport { margin-top: 18px; }
-.settled-by-sport h3 {
-  margin: 0 0 8px; font-family: var(--font-body); font-size: 13px;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
-}
 
 /* ---------- models ---------- */
 .models { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
