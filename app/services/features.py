@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from collections import deque
 from dataclasses import dataclass, field
@@ -47,8 +48,26 @@ TENNIS_FEATURES = [
 class TennisState:
     elo: float = 1500.0
     wins: deque = field(default_factory=lambda: deque(maxlen=10))
+    totals: deque = field(default_factory=lambda: deque(maxlen=10))
     matches: int = 0
     last_date: date | None = None
+
+
+def _tennis_games(score: str | None) -> int | None:
+    if not score:
+        return None
+    text = str(score).upper()
+    if any(token in text for token in ("RET", "W/O", "DEF", "ABD")):
+        return None
+    total = 0
+    sets = 0
+    for token in text.split():
+        match = re.match(r"(\d+)-(\d+)", token)
+        if not match:
+            continue
+        total += int(match.group(1)) + int(match.group(2))
+        sets += 1
+    return total if sets >= 2 else None
 
 
 def build_tennis_features(events: list[dict]) -> list[dict]:
@@ -76,11 +95,18 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
         if rest_home is not None and rest_away is not None:
             rest_diff = float(min(rest_home, 60) - min(rest_away, 60))
 
+        def games_avg(state: TennisState) -> float:
+            return sum(state.totals) / len(state.totals) if state.totals else 22.0
+
         features = {
             "elo_diff": home.elo - away.elo,
             "elo_home": home.elo,
             "elo_away": away.elo,
             "form10_diff": form(home) - form(away),
+            "total_games_home": games_avg(home),
+            "total_games_away": games_avg(away),
+            "total_games_avg": (games_avg(home) + games_avg(away)) / 2,
+            "total_games_diff": games_avg(home) - games_avg(away),
             "matches_diff": float(home.matches - away.matches),
             "tour_atp": 1.0 if (ev.get("league") or "").upper() == "ATP" else 0.0,
             "elo_avg": (home.elo + away.elo) / 2,
@@ -108,6 +134,9 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
             away.elo -= k_factor * (home_won - expected)
             home.wins.append(home_won)
             away.wins.append(1 - home_won)
+            total = int(ev["home_score"]) + int(ev["away_score"])
+            home.totals.append(float(total))
+            away.totals.append(float(total))
             home.matches += 1
             away.matches += 1
             home.last_date = away.last_date = day
@@ -246,15 +275,24 @@ TEAM_FEATURES = [
 ]
 
 TEAM_SETTINGS = {
-    "volleyball": {"k": 24.0, "home_advantage": 40.0, "neutral": False},
-    "esports": {"k": 24.0, "home_advantage": 0.0, "neutral": True},
+    "volleyball": {"k": 24.0, "home_advantage": 40.0, "neutral": False, "total_default": 4.0},
+    "esports": {"k": 24.0, "home_advantage": 0.0, "neutral": True, "total_default": 2.4},
 }
+
+TOTAL_FEATURES = TEAM_FEATURES + ["total_avg_home", "total_avg_away", "total_avg", "total_avg_diff"]
+TENNIS_TOTAL_FEATURES = TENNIS_FEATURES + [
+    "total_games_home",
+    "total_games_away",
+    "total_games_avg",
+    "total_games_diff",
+]
 
 
 @dataclass
 class GenericTeamState:
     elo: float = 1500.0
     wins: deque = field(default_factory=lambda: deque(maxlen=10))
+    totals: deque = field(default_factory=lambda: deque(maxlen=10))
     last_date: date | None = None
     matches: int = 0
 
@@ -286,6 +324,11 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
 
         rest_home = (day - home.last_date).days if home.last_date else 7
         rest_away = (day - away.last_date).days if away.last_date else 7
+        default_total = settings["total_default"]
+
+        def total_avg(state: GenericTeamState) -> float:
+            return sum(state.totals) / len(state.totals) if state.totals else default_total
+
         neutral = default_neutral
         if ev.get("score_detail"):
             try:
@@ -306,6 +349,10 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             "month": float(day.month),
             "home_cold": 1.0 if home.matches < 5 else 0.0,
             "away_cold": 1.0 if away.matches < 5 else 0.0,
+            "total_avg_home": total_avg(home),
+            "total_avg_away": total_avg(away),
+            "total_avg": (total_avg(home) + total_avg(away)) / 2,
+            "total_avg_diff": total_avg(home) - total_avg(away),
         }
 
         record = {
@@ -327,6 +374,9 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             away.elo -= k_factor * (home_won - expected)
             home.wins.append(home_won)
             away.wins.append(1 - home_won)
+            total = int(ev["home_score"]) + int(ev["away_score"])
+            home.totals.append(float(total))
+            away.totals.append(float(total))
             home.matches += 1
             away.matches += 1
             home.last_date = away.last_date = day

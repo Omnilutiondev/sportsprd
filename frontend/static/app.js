@@ -373,22 +373,22 @@ function gameCard(event, ml, totals) {
       ),
     ),
     marketBlock("Moneyline", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
-    event.sport === "hockey"
-      ? (totals
-          ? marketBlock(
-              `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
-              "over", "under",
-              totals.selection === "over" ? totals.probability : 1 - totals.probability,
-              typeof totals.raw_probability === "number"
-                ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
-                : null,
-              true,
-            )
-          : el("div", { class: "market" },
-              el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
-              el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
-            ))
-      : null,
+    totals
+      ? marketBlock(
+          `Total ${({ hockey: "goals", tennis: "games", volleyball: "sets", esports: "maps" })[event.sport] || "points"}${totals.line ? ` · ${totals.line}` : ""}`,
+          "over", "under",
+          totals.selection === "over" ? totals.probability : 1 - totals.probability,
+          typeof totals.raw_probability === "number"
+            ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
+            : null,
+          true,
+        )
+      : event.sport === "hockey"
+        ? el("div", { class: "market" },
+            el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
+            el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
+          )
+        : null,
     el("div", { class: "card-foot" },
       el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
       el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
@@ -486,11 +486,10 @@ async function loadSportBoard(sport) {
   const ids = BOARD_IDS[sport];
   const grid = $(ids.grid);
   try {
-    const ml = await getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`);
-    let totals = { predictions: [] };
-    if (sport === "hockey") {
-      totals = await getJSON(`${API}/predictions?sport=hockey&market=totals&limit=100`);
-    }
+    const [ml, totals] = await Promise.all([
+      getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`),
+      getJSON(`${API}/predictions?sport=${sport}&market=totals&limit=100`),
+    ]);
     const byEvent = new Map();
     for (const row of ml.predictions) byEvent.set(row.event_id, { event: row, ml: row });
     for (const row of totals.predictions) {

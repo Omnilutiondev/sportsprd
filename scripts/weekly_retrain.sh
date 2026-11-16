@@ -11,4 +11,9 @@ fi
 
 .venv/bin/python scripts/train_hockey.py
 .venv/bin/python scripts/train_tennis.py
+.venv/bin/python scripts/train_team.py --sport volleyball
+.venv/bin/python scripts/train_team.py --sport esports
+.venv/bin/python scripts/train_totals.py --sport volleyball
+.venv/bin/python scripts/train_totals.py --sport esports
+.venv/bin/python scripts/train_totals.py --sport tennis
 .venv/bin/python scripts/backtest.py

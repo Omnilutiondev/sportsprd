@@ -31,7 +31,9 @@ BUILDERS = {
     "volleyball": _build_volleyball,
     "esports": _build_esports,
 }
-TOTAL_LINES = {"hockey": 5.5}
+TOTAL_LINES = {"hockey": 5.5, "tennis": 22.5, "volleyball": 3.5, "esports": 2.5}
+TOTAL_UNITS = {"hockey": "goals", "tennis": "games", "volleyball": "sets", "esports": "maps"}
+GRAND_SLAMS = ("australian open", "roland garros", "french open", "wimbledon", "us open")
 
 _CACHE: dict[str, tuple[float, dict]] = {}
 
@@ -64,7 +66,21 @@ def _freshness(conn, sport: str, now: datetime) -> int:
     return int((now - _parse(row["ts"])).total_seconds())
 
 
-def subq_context(conn, *, event_id, sport, market, selection, probability, confidence, freshness, model_row) -> dict:
+def _totals_eligible(event: dict, sport: str) -> bool:
+    if sport == "esports":
+        try:
+            detail = json.loads(event.get("score_detail") or "{}")
+        except (TypeError, ValueError):
+            detail = {}
+        return str(detail.get("best_of") or "bo3").lower() != "bo5"
+    if sport == "tennis":
+        league = (event.get("league") or "").upper()
+        venue = (event.get("venue") or "").lower()
+        return not (league == "ATP" and any(name in venue for name in GRAND_SLAMS))
+    return True
+
+
+def subq_context(conn, *, event_id, sport, market, selection, probability, confidence, freshness, model_row, line=None) -> dict:
     try:
         metrics = json.loads(model_row["metrics_json"])
     except (TypeError, ValueError):
@@ -83,11 +99,14 @@ def subq_context(conn, *, event_id, sport, market, selection, probability, confi
     selection_team = None
     if event:
         selection_team = event["home_name"] if selection == "home" else event["away_name"]
-    claim = (
-        f"{selection_team or selection} wins with probability {probability * 100:.1f}%"
-        if market == "moneyline"
-        else f"{selection} covers the {market} line with probability {probability * 100:.1f}%"
-    )
+    if market == "moneyline":
+        claim = f"{selection_team or selection} wins with probability {probability * 100:.1f}%"
+    else:
+        unit = TOTAL_UNITS.get(sport, "points")
+        claim = f"the total {unit} will be {selection}"
+        if line is not None:
+            claim += f" {line}"
+        claim += f" with probability {probability * 100:.1f}%"
     return {
         "sport": sport,
         "league": event["league"] if event else None,
@@ -141,6 +160,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
                 "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
             ).fetchall()
         ]
+        event_by_id = {e["id"]: e for e in events}
         records = builder(events)
         upcoming = [
             r for r in records if not r["is_final"] and now_s <= r["start_time_utc"] <= cutoff
@@ -151,7 +171,10 @@ def generate(conn, horizon_days: int = 10) -> dict:
 
         with db.tx(conn):
             for record in upcoming:
+                event = event_by_id[record["event_id"]]
                 for market, model_row in models.items():
+                    if market == "totals" and not _totals_eligible(event, sport):
+                        continue
                     payload = _load_artifact(model_row["artifact_path"])
                     features = payload["features"]
                     x = [[record["features"][f] for f in features]]
@@ -234,6 +257,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
                                     confidence=confidence,
                                     freshness=freshness,
                                     model_row=model_row,
+                                    line=line,
                                 ),
                             }
                         )
