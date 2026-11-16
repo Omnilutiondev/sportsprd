@@ -218,7 +218,7 @@ function renderInsights(data) {
   const h2h = data.h2h || [];
   tabs.push({
     id: "h2h",
-    label: "Head to head",
+    label: "H2H",
     content: h2h.length
       ? h2h.map((m) => el("div", { class: "insight-row" },
           el("span", { text: `${m.date} · ${m.home} v ${m.away}` }),
