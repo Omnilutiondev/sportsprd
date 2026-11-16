@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sportsprd — calibrated sports estimates</title>
-<meta name="description" content="Calibrated statistical estimates for hockey and tennis. Probabilities, calibration and track record. No odds, no picks.">
+<meta name="description" content="Calibrated statistical estimates for hockey, tennis, volleyball and Dota 2. Probabilities, calibration and track record. No odds, no picks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -33,6 +33,8 @@
     <nav class="head-nav" aria-label="Sections">
       <a href="#board">Hockey</a>
       <a href="#tennis">Tennis</a>
+      <a href="#volleyball">Volleyball</a>
+      <a href="#esports">Esports</a>
       <a href="#record">Track record</a>
       <a href="#models">Models</a>
       <a href="#data">Data &amp; method</a>
@@ -97,6 +99,50 @@
         <span class="filter-count" id="tennis-count"></span>
       </div>
       <div class="board" id="tennis-grid" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+
+    <section id="volleyball" aria-labelledby="volleyball-title">
+      <div class="section-head">
+        <h2 id="volleyball-title">Volleyball board</h2>
+        <p class="note" id="volleyball-note">NCAA women's volleyball · moneyline · published before the first serve</p>
+      </div>
+      <div class="filters" id="volleyball-filters" role="group" aria-label="Volleyball board filters">
+        <span class="filter-label">Confidence</span>
+        <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <span class="filter-label">Sort</span>
+        <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
+        <button class="filter-btn" type="button" data-sort="confidence" aria-pressed="false">Confidence</button>
+        <span class="filter-count" id="volleyball-count"></span>
+      </div>
+      <div class="board" id="volleyball-grid" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+
+    <section id="esports" aria-labelledby="esports-title">
+      <div class="section-head">
+        <h2 id="esports-title">Esports board</h2>
+        <p class="note" id="esports-note">Dota 2 · moneyline · published before the series starts</p>
+      </div>
+      <div class="filters" id="esports-filters" role="group" aria-label="Esports board filters">
+        <span class="filter-label">Confidence</span>
+        <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <span class="filter-label">Sort</span>
+        <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
+        <button class="filter-btn" type="button" data-sort="confidence" aria-pressed="false">Confidence</button>
+        <span class="filter-count" id="esports-count"></span>
+      </div>
+      <div class="board" id="esports-grid" aria-live="polite">
         <div class="skeleton"></div><div class="skeleton"></div>
       </div>
     </section>
@@ -190,7 +236,7 @@
     <div class="foot-grid">
       <div>
         <h4>sportsprd</h4>
-        <p>Calibrated statistical estimates for hockey and tennis, published before the result and scored after it.</p>
+        <p>Calibrated statistical estimates for hockey, tennis, volleyball and Dota 2, published before the result and scored after it.</p>
         <p class="disclaimer">Statistical estimates only. Not betting advice, not a recommendation, and not a guarantee. Past calibration does not ensure future accuracy. No odds or prices are shown. 18+ only. You are responsible for compliance with the laws of your jurisdiction. Non-commercial use.</p>
       </div>
       <div>
@@ -198,6 +244,8 @@
         <ul>
           <li><a href="#board">Hockey</a></li>
           <li><a href="#tennis">Tennis</a></li>
+          <li><a href="#volleyball">Volleyball</a></li>
+          <li><a href="#esports">Esports</a></li>
           <li><a href="#record">Track record</a></li>
           <li><a href="#models">Models</a></li>
           <li><a href="#data">Data &amp; method</a></li>

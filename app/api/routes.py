@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
-from ..services import analytics, brief, game, insights, journal, queue
+from ..services import analytics, brief, game, insights, journal, queue, reasoning
 
 router = APIRouter(prefix="/api/v1")
 
@@ -121,6 +121,18 @@ def event_insights(event_id: str):
     conn = _conn()
     try:
         data = insights.event_insights(conn, event_id)
+    finally:
+        conn.close()
+    if not data:
+        raise HTTPException(status_code=404, detail="event not found")
+    return data
+
+
+@router.get("/events/{event_id}/reasoning")
+def event_reasoning(event_id: str):
+    conn = _conn()
+    try:
+        data = reasoning.build(conn, event_id)
     finally:
         conn.close()
     if not data:

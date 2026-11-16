@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import evidence, nhl, odds, search, therundown  # noqa: E402
+from app.adapters import dota, espn_volleyball, evidence, nhl, odds, search, therundown  # noqa: E402
 from app.services import game, journal, predictions, queue, settlement  # noqa: E402
 
 
@@ -72,6 +72,34 @@ def _rundown_job(conn, payload):
     return result
 
 
+def _volleyball_job(conn, payload):
+    if not _due(conn, "volleyball_fetch", 6):
+        return {"skipped": True}
+    try:
+        result = espn_volleyball.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "volleyball_fetch", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "volleyball_fetch", result)
+    return result
+
+
+def _esports_job(conn, payload):
+    if not _due(conn, "esports_fetch", 6):
+        return {"skipped": True}
+    result = {}
+    try:
+        result["fixtures"] = dota.upcoming(conn)
+    except Exception as exc:  # noqa: BLE001
+        result["fixtures"] = {"error": str(exc)[:200]}
+    try:
+        result["results"] = dota.history(conn, pages=2)
+    except Exception as exc:  # noqa: BLE001
+        result["results"] = {"error": str(exc)[:200]}
+    game.set_fact(conn, "esports_fetch", result)
+    return result
+
+
 def _facts(conn) -> dict:
     now = db.utcnow()
     row = conn.execute(
@@ -129,7 +157,18 @@ def main() -> int:
             game.resolve_clock(conn, "ingest", "hockey")
 
             with run.step("enqueue"):
-                for kind in ("ingest", "tennis_fixtures", "rundown", "odds", "search", "settle", "predict", "evidence"):
+                for kind in (
+                "ingest",
+                "tennis_fixtures",
+                "rundown",
+                "volleyball",
+                "esports",
+                "odds",
+                "search",
+                "settle",
+                "predict",
+                "evidence",
+            ):
                     queue.enqueue(conn, kind, {}, job_id=f"{run.run_id}:{kind}")
 
             def handler(kind, fn):
@@ -143,6 +182,8 @@ def main() -> int:
                 "ingest": handler("ingest", lambda c, p: nhl.fetch_upcoming(c)),
                 "tennis_fixtures": handler("tennis_fixtures", _tennis_fixtures_job),
                 "rundown": handler("rundown", _rundown_job),
+                "volleyball": handler("volleyball", _volleyball_job),
+                "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),
                 "search": handler("search", _search_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),

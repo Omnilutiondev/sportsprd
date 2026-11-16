@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -223,6 +225,111 @@ def build_hockey_features(events: list[dict]) -> list[dict]:
             home.last_date = away.last_date = day
             home.season_games += 1
             away.season_games += 1
+
+        out.append(record)
+    return out
+
+
+TEAM_FEATURES = [
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form5_diff",
+    "form10_diff",
+    "win_rate_diff",
+    "rest_diff",
+    "matches_diff",
+    "neutral_site",
+    "month",
+    "home_cold",
+    "away_cold",
+]
+
+TEAM_SETTINGS = {
+    "volleyball": {"k": 24.0, "home_advantage": 40.0, "neutral": False},
+    "esports": {"k": 24.0, "home_advantage": 0.0, "neutral": True},
+}
+
+
+@dataclass
+class GenericTeamState:
+    elo: float = 1500.0
+    wins: deque = field(default_factory=lambda: deque(maxlen=10))
+    last_date: date | None = None
+    matches: int = 0
+
+
+def build_team_features(events: list[dict], sport: str) -> list[dict]:
+    """Causal Elo and form pass for sports with a simple home/away result."""
+    settings = TEAM_SETTINGS[sport]
+    k_factor = settings["k"]
+    home_advantage = settings["home_advantage"]
+    default_neutral = settings["neutral"]
+    states: dict[str, GenericTeamState] = {}
+    seen: set[str] = set()
+    out: list[dict] = []
+
+    for ev in events:
+        if ev["id"] in seen:
+            continue
+        seen.add(ev["id"])
+        home_id, away_id = ev["home_team_id"], ev["away_team_id"]
+        home = states.setdefault(home_id, GenericTeamState())
+        away = states.setdefault(away_id, GenericTeamState())
+        day = _parse_day(ev["start_time_utc"])
+
+        def form(state: GenericTeamState, window: int | None = None) -> float:
+            games = list(state.wins)
+            if window:
+                games = games[-window:]
+            return sum(games) / len(games) if games else 0.5
+
+        rest_home = (day - home.last_date).days if home.last_date else 7
+        rest_away = (day - away.last_date).days if away.last_date else 7
+        neutral = default_neutral
+        if ev.get("score_detail"):
+            try:
+                neutral = bool(json.loads(ev["score_detail"]).get("neutral_site", default_neutral))
+            except (TypeError, ValueError):
+                pass
+
+        features = {
+            "elo_diff": home.elo - away.elo,
+            "elo_home": home.elo,
+            "elo_away": away.elo,
+            "form5_diff": form(home, 5) - form(away, 5),
+            "form10_diff": form(home) - form(away),
+            "win_rate_diff": form(home) - form(away),
+            "rest_diff": float(min(rest_home, 21) - min(rest_away, 21)),
+            "matches_diff": float(home.matches - away.matches),
+            "neutral_site": 1.0 if neutral else 0.0,
+            "month": float(day.month),
+            "home_cold": 1.0 if home.matches < 5 else 0.0,
+            "away_cold": 1.0 if away.matches < 5 else 0.0,
+        }
+
+        record = {
+            "event_id": ev["id"],
+            "sport": sport,
+            "start_time_utc": ev["start_time_utc"],
+            "home_team_id": home_id,
+            "away_team_id": away_id,
+            "features": features,
+            "is_final": bool(ev.get("is_final")),
+            "home_win": None,
+        }
+
+        if ev.get("is_final") and ev.get("home_score") is not None and ev.get("away_score") is not None:
+            home_won = 1 if int(ev["home_score"]) > int(ev["away_score"]) else 0
+            record["home_win"] = home_won
+            expected = _expected(home.elo, away.elo, 0.0 if neutral else home_advantage)
+            home.elo += k_factor * (home_won - expected)
+            away.elo -= k_factor * (home_won - expected)
+            home.wins.append(home_won)
+            away.wins.append(1 - home_won)
+            home.matches += 1
+            away.matches += 1
+            home.last_date = away.last_date = day
 
         out.append(record)
     return out

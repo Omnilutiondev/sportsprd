@@ -10,15 +10,26 @@ import joblib
 
 from .. import db
 from ..adapters import subq
+from . import reasoning
 from ..config import settings
 from ..services import game
-from ..services.features import build_hockey_features, build_tennis_features
+from ..services.features import build_hockey_features, build_team_features, build_tennis_features
 
 log = logging.getLogger("sportsprd.predictions")
+
+def _build_volleyball(events):
+    return build_team_features(events, "volleyball")
+
+
+def _build_esports(events):
+    return build_team_features(events, "esports")
+
 
 BUILDERS = {
     "hockey": build_hockey_features,
     "tennis": build_tennis_features,
+    "volleyball": _build_volleyball,
+    "esports": _build_esports,
 }
 TOTAL_LINES = {"hockey": 5.5}
 
@@ -96,6 +107,7 @@ def subq_context(conn, *, event_id, sport, market, selection, probability, confi
         "model_test_accuracy": test.get("accuracy"),
         "model_test_n": test.get("n"),
         "base_rate_log_loss": base.get("log_loss"),
+        "review_checklist": reasoning.summary(conn, event_id, selection),
     }
 
 
@@ -155,7 +167,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
                     status = "published"
                     reason = None
                     cold = record["features"].get("home_cold") or record["features"].get("away_cold")
-                    if sport == "tennis" and cold:
+                    if cold:
                         status = "abstain"
                         reason = "cold_start"
                     elif confidence < 0.04:

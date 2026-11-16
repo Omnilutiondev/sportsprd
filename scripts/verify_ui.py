@@ -67,6 +67,27 @@ def run() -> int:
         if page.locator("#tennis-grid > *").count() == 0:
             failures.append("tennis board did not render")
         page.locator("#tennis").screenshot(path=str(OUT / "ui-tennis.png"))
+        for sport in ("volleyball", "esports"):
+            if page.locator(f"#{sport}-grid > *").count() == 0:
+                failures.append(f"{sport} board did not render")
+            page.locator(f"#{sport}").screenshot(path=str(OUT / f"ui-{sport}.png"))
+
+        card = page.locator("#volleyball-grid .game-card").first
+        card.locator(".details-btn").nth(0).click()
+        page.wait_for_selector("#volleyball-grid .tab", timeout=10000)
+        if card.locator(".tab").count() < 3:
+            failures.append("details tabs missing")
+        card.locator(".tab").nth(1).click()
+        if card.locator('.tab[aria-selected="true"]').count() != 1:
+            failures.append("details tab selection did not update")
+
+        card.locator(".details-btn").nth(1).click()
+        page.wait_for_selector("#volleyball-grid .check", timeout=10000)
+        if card.locator(".check").count() < 5:
+            failures.append("reasoning checklist missing")
+        if "not performed" not in card.locator(".reasoning").inner_text().lower():
+            failures.append("reasoning note missing")
+        page.locator("#volleyball").screenshot(path=str(OUT / "ui-reasoning.png"))
 
         total_cards = page.locator("#board-grid .game-card").count()
         page.click('#board-filters [data-min="0.3"]')

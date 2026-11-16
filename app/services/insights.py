@@ -178,7 +178,12 @@ def event_insights(conn, event_id: str) -> dict | None:
     if not event:
         return None
     event = dict(event)
-    derived = _hockey_thresholds(conn, event) if event["sport"] == "hockey" else _tennis_sets(conn, event)
+    if event["sport"] == "hockey":
+        derived = _hockey_thresholds(conn, event)
+    elif event["sport"] == "tennis":
+        derived = _tennis_sets(conn, event)
+    else:
+        derived = None
     return {
         "event": {
             "id": event["id"],

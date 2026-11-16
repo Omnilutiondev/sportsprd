@@ -169,7 +169,7 @@ def data_quality(conn) -> dict:
         else:
             add(f"artifact:{model['version']}", "ok", "hash verified")
 
-    for sport in ("hockey", "tennis"):
+    for sport in ("hockey", "tennis", "volleyball", "esports"):
         live = _summary(_settled(conn, sport, None))
         if live.get("n", 0) >= 50:
             back = backtest(conn, sport)

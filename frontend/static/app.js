@@ -135,6 +135,131 @@ function marketBlock(label, leftLabel, rightLabel, pLeft, rawLeft, high) {
   );
 }
 
+let TAB_SEQ = 0;
+
+function tabPanel(tabs) {
+  const seq = ++TAB_SEQ;
+  const list = el("div", { class: "tabs", role: "tablist" });
+  const buttons = [];
+  const panels = [];
+  const select = (index) => {
+    buttons.forEach((btn, i) => {
+      btn.setAttribute("aria-selected", String(i === index));
+      btn.tabIndex = i === index ? 0 : -1;
+    });
+    panels.forEach((panel, i) => { panel.hidden = i !== index; });
+  };
+  tabs.forEach((tab, i) => {
+    const tabId = `tab-${seq}-${tab.id}`;
+    const panelId = `panel-${seq}-${tab.id}`;
+    const btn = el("button", {
+      class: "tab", type: "button", role: "tab", id: tabId,
+      "aria-controls": panelId, "aria-selected": "false", tabindex: "-1", text: tab.label,
+    });
+    btn.addEventListener("click", () => select(i));
+    btn.addEventListener("keydown", (ev) => {
+      if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+      ev.preventDefault();
+      const next = (i + (ev.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+      buttons[next].focus();
+      select(next);
+    });
+    const panel = el("div", { class: "tab-panel", role: "tabpanel", id: panelId, "aria-labelledby": tabId },
+      ...tab.content);
+    buttons.push(btn);
+    panels.push(panel);
+    list.append(btn);
+  });
+  select(0);
+  return el("div", { class: "tabs-wrap" }, list, ...panels);
+}
+
+function scoreLine(item) {
+  if (item.score_detail) return item.score_detail;
+  if (item.home_score !== null && item.home_score !== undefined) return `${item.home_score}–${item.away_score}`;
+  if (item.team_score !== null && item.team_score !== undefined) return `${item.team_score}–${item.opponent_score}`;
+  return "—";
+}
+
+function formRows(rows, name) {
+  return rows.length
+    ? rows.map((f) => el("div", { class: "insight-row" },
+        el("span", { text: `${f.date} · ${f.venue} v ${f.opponent}` }),
+        el("b", {},
+          el("span", { class: f.result === "W" ? "w" : f.result === "L" ? "l" : "", text: f.result || "—" }),
+          " ",
+          f.score_detail || (f.team_score !== null && f.team_score !== undefined
+            ? `${f.team_score}–${f.opponent_score}`
+            : ""),
+        ),
+      ))
+    : [el("div", { class: "insight-empty", text: `No recent games for ${name}.` })];
+}
+
+function renderInsights(data) {
+  const tabs = [];
+  const home = data.event.home || "Home";
+  const away = data.event.away || "Away";
+
+  if (data.derived && data.derived.items && data.derived.items.length) {
+    tabs.push({
+      id: "likelihood",
+      label: "Likelihood",
+      content: [
+        ...data.derived.items.map((item) => el("div", { class: "insight-row" },
+          el("span", { text: item.label }),
+          el("b", { text: pct(item.probability) }),
+        )),
+        data.derived.note ? el("p", { class: "insight-note", text: data.derived.note }) : null,
+      ],
+    });
+  }
+
+  const h2h = data.h2h || [];
+  tabs.push({
+    id: "h2h",
+    label: "Head to head",
+    content: h2h.length
+      ? h2h.map((m) => el("div", { class: "insight-row" },
+          el("span", { text: `${m.date} · ${m.home} v ${m.away}` }),
+          el("b", { text: scoreLine(m) }),
+        ))
+      : [el("div", { class: "insight-empty", text: "No previous meetings in the dataset." })],
+  });
+
+  tabs.push({ id: "home-form", label: `${home} form`, content: formRows((data.form && data.form.home) || [], home) });
+  tabs.push({ id: "away-form", label: `${away} form`, content: formRows((data.form && data.form.away) || [], away) });
+
+  return [tabPanel(tabs)];
+}
+
+function reasoningRows(data) {
+  const wrap = el("div", { class: "reasoning" });
+  wrap.append(el("p", { class: "insight-note", text: data.note }));
+  data.sections.forEach((section, index) => {
+    const checked = section.items.filter((item) => item.status !== "unavailable").length;
+    const details = el("details", { class: "acc" },
+      el("summary", {},
+        el("span", { text: section.title }),
+        el("span", { class: "acc-count", text: `${checked}/${section.items.length} checked` }),
+      ),
+      ...section.items.map((item) => el("div", { class: `check ${item.status}` },
+        el("span", { class: "check-mark", "aria-hidden": "true", text: item.status === "clear" ? "✓" : item.status === "flag" ? "!" : "–" }),
+        el("div", { class: "check-body" },
+          el("div", { class: "check-label" },
+            el("b", { text: item.label }),
+            el("span", { class: "check-status", text: item.status === "clear" ? "checked" : item.status === "flag" ? "attention" : "not available" }),
+          ),
+          el("div", { class: "check-detail", text: item.detail }),
+        ),
+      )),
+    );
+    if (index === 0) details.open = true;
+    wrap.append(details);
+  });
+  return [wrap];
+}
+
 function gameCard(event, ml, totals) {
   const home = event.home_name || event.home_team_id;
   const away = event.away_name || event.away_team_id;
@@ -165,10 +290,31 @@ function gameCard(event, ml, totals) {
     }
   });
 
+  const reasoning = el("div", { class: "card-details reasoning-panel", hidden: "" });
+  const reasoningBtn = el("button", {
+    class: "details-btn", type: "button", "aria-expanded": "false", text: "Reasoning",
+  });
+  reasoningBtn.addEventListener("click", async () => {
+    const opening = reasoning.hidden;
+    reasoning.hidden = !opening;
+    reasoningBtn.setAttribute("aria-expanded", String(opening));
+    reasoningBtn.textContent = opening ? "Hide reasoning" : "Reasoning";
+    if (!opening || reasoning.dataset.loaded === "1") return;
+    reasoning.dataset.loaded = "1";
+    reasoning.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
+    try {
+      const data = await getJSON(`${API}/events/${event.event_id}/reasoning`);
+      reasoning.replaceChildren(...reasoningRows(data));
+    } catch {
+      reasoning.dataset.loaded = "";
+      reasoning.replaceChildren(el("div", { class: "insight-empty", text: "Could not load reasoning." }));
+    }
+  });
+
   return el("article", { class: "game-card" },
     el("div", { class: "game-meta" },
       el("span", { class: "time", text: when(event.start_time_utc) }),
-      el("span", { text: event.league || "NHL" }),
+      el("span", { text: event.league || "—" }),
     ),
     el("div", { class: "matchup" },
       el("div", { class: "team away" },
@@ -182,96 +328,39 @@ function gameCard(event, ml, totals) {
       ),
     ),
     marketBlock("Moneyline", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
-    event.sport === "tennis"
-      ? null
-      : totals
-        ? marketBlock(
-            `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
-            "over", "under",
-            totals.selection === "over" ? totals.probability : 1 - totals.probability,
-            typeof totals.raw_probability === "number"
-              ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
-              : null,
-            true,
-          )
-        : el("div", { class: "market" },
-            el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
-            el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
-          ),
+    event.sport === "hockey"
+      ? (totals
+          ? marketBlock(
+              `Total goals${totals.line ? ` · ${totals.line}` : ""}`,
+              "over", "under",
+              totals.selection === "over" ? totals.probability : 1 - totals.probability,
+              typeof totals.raw_probability === "number"
+                ? (totals.selection === "over" ? totals.raw_probability : 1 - totals.raw_probability)
+                : null,
+              true,
+            )
+          : el("div", { class: "market" },
+              el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
+              el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
+            ))
+      : null,
     el("div", { class: "card-foot" },
       el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
-      el("span", { text: ml.model_version.replace(/^(hockey|tennis)-/, "") }),
+      el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
       el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
       detailsBtn,
+      reasoningBtn,
     ),
     details,
+    reasoning,
   );
-}
-
-function insightBlock(title, rows, note) {
-  return el("div", { class: "insight-block" },
-    el("h4", { text: title }),
-    ...rows,
-    note ? el("p", { class: "insight-note", text: note }) : null,
-  );
-}
-
-function scoreLine(item) {
-  if (item.score_detail) return item.score_detail;
-  if (item.home_score !== null && item.home_score !== undefined) return `${item.home_score}–${item.away_score}`;
-  if (item.team_score !== null && item.team_score !== undefined) return `${item.team_score}–${item.opponent_score}`;
-  return "—";
-}
-
-function renderInsights(data) {
-  const blocks = [];
-
-  if (data.derived && data.derived.items && data.derived.items.length) {
-    blocks.push(insightBlock(
-      "Likelihood",
-      data.derived.items.map((item) => el("div", { class: "insight-row" },
-        el("span", { text: item.label }),
-        el("b", { text: pct(item.probability) }),
-      )),
-      data.derived.note,
-    ));
-  }
-
-  const h2h = data.h2h || [];
-  blocks.push(insightBlock(
-    "Head to head",
-    h2h.length
-      ? h2h.map((m) => el("div", { class: "insight-row" },
-          el("span", { text: `${m.date} · ${m.home} v ${m.away}` }),
-          el("b", { text: scoreLine(m) }),
-        ))
-      : [el("div", { class: "insight-empty", text: "No previous meetings in the dataset." })],
-  ));
-
-  for (const side of ["home", "away"]) {
-    const rows = (data.form && data.form[side]) || [];
-    blocks.push(insightBlock(
-      `Recent form · ${data.event[side] || side}`,
-      rows.length
-        ? rows.map((f) => el("div", { class: "insight-row" },
-            el("span", { text: `${f.date} · ${f.venue} v ${f.opponent}` }),
-            el("b", {},
-              el("span", { class: f.result === "W" ? "w" : f.result === "L" ? "l" : "", text: f.result || "—" }),
-              " ",
-              f.score_detail || (f.team_score !== null && f.team_score !== undefined
-                ? `${f.team_score}–${f.opponent_score}`
-                : ""),
-            ),
-          ))
-        : [el("div", { class: "insight-empty", text: "No recent games." })],
-    ));
-  }
-  return blocks;
 }
 
 const BOARD_IDS = {
   hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", label: "NHL" },
   tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", label: "ATP / WTA" },
+  volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", label: "NCAA women's volleyball" },
+  esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", label: "Dota 2" },
 };
 const BOARDS = {};
 
@@ -371,9 +460,9 @@ async function loadSportBoard(sport) {
 }
 
 function loadBoard() {
-  wireBoardFilters("hockey");
-  wireBoardFilters("tennis");
-  return Promise.all([loadSportBoard("hockey"), loadSportBoard("tennis")]);
+  const sports = ["hockey", "tennis", "volleyball", "esports"];
+  sports.forEach(wireBoardFilters);
+  return Promise.all(sports.map(loadSportBoard));
 }
 
 /* ---------- track record ---------- */
