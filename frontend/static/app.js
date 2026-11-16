@@ -913,7 +913,7 @@ async function loadSettled() {
       summary.missed_avg_likelihood !== null && summary.missed_avg_likelihood !== undefined
         ? ` (avg ${pct(summary.missed_avg_likelihood)} likelihood)` : "",
     );
-    target.replaceChildren(summaryLine, el("table", { class: "data" },
+    const table = el("table", { class: "data" },
       el("thead", {}, el("tr", {},
         el("th", { text: "Settled" }),
         el("th", { text: "Sport" }),
@@ -944,7 +944,34 @@ async function loadSettled() {
         el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
         el("td", { class: "num", text: fixed(row.brier_component, 3) }),
       ))),
-    ));
+    );
+    const bySport = summary.by_sport || [];
+    const sportDetails = bySport.length ? el("div", { class: "settled-by-sport" },
+      el("h3", { text: "Likelihood by sport" }),
+      el("table", { class: "data" },
+        el("thead", {}, el("tr", {},
+          el("th", { text: "Sport" }),
+          el("th", { class: "num", text: "Settled" }),
+          el("th", { class: "num", text: "Matched" }),
+          el("th", { class: "num", text: "Avg matched" }),
+          el("th", { class: "num", text: "Missed" }),
+          el("th", { class: "num", text: "Avg missed" }),
+          el("th", { class: "num", text: "Avg actual" }),
+          el("th", { class: "num", text: "Brier" }),
+        )),
+        el("tbody", {}, ...bySport.map((item) => el("tr", {},
+          el("td", { text: item.sport }),
+          el("td", { class: "num", text: String(item.n) }),
+          el("td", { class: "num", text: String(item.matched) }),
+          el("td", { class: "num", text: pct(item.matched_avg_likelihood) }),
+          el("td", { class: "num", text: String(item.missed) }),
+          el("td", { class: "num", text: pct(item.missed_avg_likelihood) }),
+          el("td", { class: "num", text: pct(item.avg_actual_likelihood) }),
+          el("td", { class: "num", text: fixed(item.brier, 3) }),
+        ))),
+      ),
+    ) : null;
+    target.replaceChildren(summaryLine, table, sportDetails);
   } catch {
     target.replaceChildren(errorState("Settled events", loadSettled));
   }

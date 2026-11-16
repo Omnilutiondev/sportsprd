@@ -64,6 +64,12 @@ def test_settled_endpoint_includes_matched_and_missed_likelihoods(client, conn):
     assert row["actual_probability"] == pytest.approx(0.38)
     assert row["likelihoods"][1]["actual"] is True
     assert row["likelihoods"][0]["selected"] is True
+    sport = body["summary"]["by_sport"][0]
+    assert sport["sport"] == "hockey"
+    assert sport["n"] == 1
+    assert sport["missed"] == 1
+    assert sport["missed_avg_likelihood"] == pytest.approx(0.38)
+    assert sport["avg_actual_likelihood"] == pytest.approx(0.38)
 
 
 def test_predictions_endpoint(client, conn):
