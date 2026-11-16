@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app import db
@@ -72,8 +74,18 @@ def _settled_fixture(conn):
             (now, now, now),
         )
         conn.execute(
-            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, model_version, status, created_at, published_at) "
-            "VALUES ('p1','e1','hockey','moneyline','home',0.62,0.24,'v1','settled',?,?)",
+            "INSERT INTO feature_snapshots (id, event_id, sport, model_version, features_json, created_at) "
+            "VALUES ('s1','e1','hockey','v1',?,?)",
+            (
+                json.dumps(
+                    {"home_gf_avg": 3.4, "home_ga_avg": 2.1, "away_gf_avg": 2.7, "away_ga_avg": 2.9}
+                ),
+                now,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, model_version, feature_snapshot_id, status, created_at, published_at) "
+            "VALUES ('p1','e1','hockey','moneyline','home',0.62,0.24,'v1','s1','settled',?,?)",
             (now, now),
         )
         conn.execute(
@@ -98,6 +110,11 @@ def test_settled_events_include_selection_actual_and_score(conn):
     assert [l["probability"] for l in row["likelihoods"]] == pytest.approx([0.62, 0.38])
     assert row["likelihoods"][0]["actual"] is True
     assert row["likelihoods"][0]["selected"] is True
+    derived = row["derived"]
+    assert derived["kind"] == "team_goals"
+    flags = {item["label"]: item["actual"] for item in derived["items"]}
+    assert flags["Bruins scores 2+"] is True
+    assert flags["Rangers scores 2+"] is True
 
 
 def test_given_missed_estimate_when_settled_events_run_then_actual_likelihood_is_other_side(conn):

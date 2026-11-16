@@ -58,6 +58,15 @@ def run() -> int:
 
         if page.locator("#settled-table table, #settled-table .empty").count() == 0:
             failures.append("settled events table missing")
+        if page.locator("#settled-table table").count():
+            if page.locator("#settled-table .derived-detail").count() == 0:
+                failures.append("settled model-derived detail missing")
+            else:
+                first = page.locator("#settled-table .derived-detail").first
+                first.locator("summary").click()
+                if first.locator(".derived-item").count() == 0:
+                    failures.append("settled model-derived detail did not expand")
+                first.locator("summary").click()
         if page.locator("#backtest-panels .panel").count() < 4:
             failures.append("backtest panels missing")
         backtest_titles = " ".join(page.locator("#backtest-panels h2").all_inner_texts()).lower()

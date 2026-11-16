@@ -893,6 +893,76 @@ async function loadBacktest() {
   }
 }
 
+const openSettled = new Set();
+
+function derivedGroups(row) {
+  const items = (row.derived && row.derived.items) || [];
+  const groups = new Map();
+  for (const item of items) {
+    const key = item.scope === "match" ? "Match" : (item.subject || "Match");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const homeWon = Number(row.home_score) > Number(row.away_score);
+  const order = [homeWon ? row.home_name : row.away_name, homeWon ? row.away_name : row.home_name, "Match"];
+  const rank = (key) => {
+    const index = order.indexOf(key);
+    return index === -1 ? order.length : index;
+  };
+  return [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));
+}
+
+function renderDerived(row) {
+  const derived = row.derived;
+  if (!derived || !derived.items || !derived.items.length) return null;
+  const items = derived.items.slice(0, 8);
+  const assessed = items.filter((item) => item.actual !== null && item.actual !== undefined);
+  const happened = assessed.filter((item) => item.actual).length;
+  const details = el("details", { class: "derived-detail" },
+    el("summary", {},
+      el("span", { class: "derived-title", text: "Model-derived detail" }),
+      el("span", { class: "derived-count", text: `${assessed.length} items · ${happened} happened` }),
+    ),
+    el("p", { class: "derived-note", text: derived.note || "Statistical estimates, not official stats." }),
+    ...derivedGroups(row).map(([group, groupItems]) => el("div", { class: "derived-group" },
+      el("div", { class: "derived-group-label", text: group.toUpperCase() }),
+      ...groupItems.slice(0, 8).map((item) => el("div", { class: "derived-item" },
+        el("span", { class: "derived-label", text: item.label }),
+        el("span", { class: "derived-prob", text: pct(item.probability) }),
+        item.actual === null || item.actual === undefined ? null : el("span", {
+          class: item.actual ? "derived-outcome happened" : "derived-outcome missed",
+          text: item.actual ? "✓ happened" : "✗ did not happen",
+        }),
+      )),
+    )),
+  );
+  details.open = openSettled.has(row.id);
+  details.addEventListener("toggle", () => {
+    if (details.open) openSettled.add(row.id);
+    else openSettled.delete(row.id);
+  });
+  return details;
+}
+
+function likelihoodCell(row) {
+  const cell = el("td", {},
+    el("div", { class: "likelihoods" },
+      ...row.likelihoods.map((item) => el("span", {
+        class: `likelihood${item.actual ? " actual" : ""}${item.selected ? " selected" : ""}`,
+      },
+        el("span", { text: item.label }),
+        " ",
+        el("b", { text: pct(item.probability) }),
+        item.selected ? el("span", { class: "pick", text: "published" }) : null,
+        item.actual ? el("span", { class: "actual-mark", text: "actual" }) : null,
+      )),
+    ),
+  );
+  const derived = renderDerived(row);
+  if (derived) cell.append(derived);
+  return cell;
+}
+
 async function loadSettled() {
   const target = $("#settled-table");
   if (!target) return;
@@ -928,17 +998,7 @@ async function loadSettled() {
         el("td", { text: when(row.settled_at || row.start_time_utc) }),
         el("td", { text: row.sport }),
         el("td", { text: `${row.away_name} at ${row.home_name}` }),
-        el("td", {}, el("div", { class: "likelihoods" },
-          ...row.likelihoods.map((item) => el("span", {
-            class: `likelihood${item.actual ? " actual" : ""}${item.selected ? " selected" : ""}`,
-          },
-            el("span", { text: item.label }),
-            " ",
-            el("b", { text: pct(item.probability) }),
-            item.selected ? el("span", { class: "pick", text: "pick" }) : null,
-            item.actual ? el("span", { class: "actual-mark", text: "actual" }) : null,
-          )),
-        )),
+        likelihoodCell(row),
         el("td", { class: "num", text: pct(row.actual_probability) }),
         el("td", { class: "num", text: row.score }),
         el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),

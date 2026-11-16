@@ -447,6 +447,33 @@ table.data tr:last-child td { border-bottom: none; }
 }
 .likelihood .pick { color: var(--ice); }
 .likelihood .actual-mark { color: var(--green); border-color: rgba(111, 211, 168, 0.4); }
+.derived-detail { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.derived-detail summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  cursor: pointer; list-style: none;
+}
+.derived-detail summary::-webkit-details-marker { display: none; }
+.derived-detail summary::before { content: "▸"; color: var(--dim); font-size: 10px; }
+.derived-detail[open] summary::before { content: "▾"; }
+.derived-title {
+  color: var(--muted); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.derived-count { color: var(--dim); font-size: 11.5px; }
+.derived-note { margin: 6px 0; color: var(--dim); font-size: 11px; }
+.derived-group { margin-top: 7px; }
+.derived-group-label {
+  margin-bottom: 2px; color: var(--dim); font-size: 10px;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.derived-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px; align-items: baseline; padding: 2px 0; font-size: 11.5px;
+}
+.derived-label { color: var(--muted); }
+.derived-prob { color: var(--frost); font-family: var(--font-mono); font-size: 11px; }
+.derived-outcome { font-size: 10.5px; white-space: nowrap; }
+.derived-outcome.happened { color: var(--frost); }
+.derived-outcome.missed { color: var(--dim); }
 
 /* ---------- models ---------- */
 .models { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }

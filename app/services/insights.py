@@ -120,6 +120,16 @@ def _form(conn, team_id: str, sport: str, before: str, limit: int = 5) -> list[d
     return out
 
 
+def _actual_at_least(score, threshold: int) -> bool | None:
+    return None if score is None else int(score) >= threshold
+
+
+def _actual_between(score, opp_score, team: int, opp: int) -> bool | None:
+    if score is None or opp_score is None:
+        return None
+    return int(score) == team and int(opp_score) == opp
+
+
 def _hockey_thresholds(conn, event) -> dict | None:
     snapshot = conn.execute(
         "SELECT fs.features_json FROM predictions p JOIN feature_snapshots fs ON fs.id = p.feature_snapshot_id "
@@ -135,14 +145,40 @@ def _hockey_thresholds(conn, event) -> dict | None:
     lam_away = SHRINK * away_rate + (1 - SHRINK) * LEAGUE_GOALS_PER_TEAM
     home = event["home_name"] or "Home"
     away = event["away_name"] or "Away"
+    home_goals = event.get("home_score")
+    away_goals = event.get("away_score")
     return {
         "kind": "team_goals",
         "note": "Derived from recent scoring rates (Poisson), not a published estimate.",
         "items": [
-            {"label": f"{home} scores 1+", "probability": round(_poisson_at_least(1, lam_home), 4)},
-            {"label": f"{home} scores 2+", "probability": round(_poisson_at_least(2, lam_home), 4)},
-            {"label": f"{away} scores 1+", "probability": round(_poisson_at_least(1, lam_away), 4)},
-            {"label": f"{away} scores 2+", "probability": round(_poisson_at_least(2, lam_away), 4)},
+            {
+                "label": f"{home} scores 1+",
+                "probability": round(_poisson_at_least(1, lam_home), 4),
+                "actual": _actual_at_least(home_goals, 1),
+                "subject": home,
+                "scope": "team",
+            },
+            {
+                "label": f"{home} scores 2+",
+                "probability": round(_poisson_at_least(2, lam_home), 4),
+                "actual": _actual_at_least(home_goals, 2),
+                "subject": home,
+                "scope": "team",
+            },
+            {
+                "label": f"{away} scores 1+",
+                "probability": round(_poisson_at_least(1, lam_away), 4),
+                "actual": _actual_at_least(away_goals, 1),
+                "subject": away,
+                "scope": "team",
+            },
+            {
+                "label": f"{away} scores 2+",
+                "probability": round(_poisson_at_least(2, lam_away), 4),
+                "actual": _actual_at_least(away_goals, 2),
+                "subject": away,
+                "scope": "team",
+            },
         ],
         "expected_goals": {"home": round(lam_home, 2), "away": round(lam_away, 2)},
     }
@@ -174,14 +210,41 @@ def _tennis_sets(conn, event) -> dict | None:
     s = _set_probability(match_prob)
     home = event["home_name"] or "Player A"
     away = event["away_name"] or "Player B"
+    home_sets = event.get("home_score")
+    away_sets = event.get("away_score")
+    total_sets = None if home_sets is None or away_sets is None else int(home_sets) + int(away_sets)
     return {
         "kind": "sets",
         "note": "Derived from the match probability assuming independent sets.",
         "items": [
-            {"label": f"{home} wins at least 1 set", "probability": round(1 - (1 - s) ** 2, 4)},
-            {"label": f"{home} wins 2 sets", "probability": round(s * s, 4)},
-            {"label": f"{away} wins at least 1 set", "probability": round(1 - s * s, 4)},
-            {"label": "Match goes to 3 sets", "probability": round(2 * s * (1 - s), 4)},
+            {
+                "label": f"{home} wins at least 1 set",
+                "probability": round(1 - (1 - s) ** 2, 4),
+                "actual": _actual_at_least(home_sets, 1),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 2 sets",
+                "probability": round(s * s, 4),
+                "actual": _actual_at_least(home_sets, 2),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{away} wins at least 1 set",
+                "probability": round(1 - s * s, 4),
+                "actual": _actual_at_least(away_sets, 1),
+                "subject": away,
+                "scope": "competitor",
+            },
+            {
+                "label": "Match goes to 3 sets",
+                "probability": round(2 * s * (1 - s), 4),
+                "actual": None if total_sets is None else total_sets >= 3,
+                "subject": None,
+                "scope": "match",
+            },
         ],
         "set_probability": {"home": round(s, 4), "away": round(1 - s, 4)},
     }
@@ -212,15 +275,48 @@ def _volleyball_sets(conn, event) -> dict | None:
     s = _solve(target, lambda m: m**3 * (1 + 3 * (1 - m) + 6 * (1 - m) ** 2))
     home = event["home_name"] or "Home"
     away = event["away_name"] or "Away"
+    home_sets = event.get("home_score")
+    away_sets = event.get("away_score")
+    total_sets = None if home_sets is None or away_sets is None else int(home_sets) + int(away_sets)
     return {
         "kind": "sets",
         "note": "Derived from the match probability assuming independent sets, best of five.",
         "items": [
-            {"label": f"{home} wins 3-0", "probability": round(s**3, 4)},
-            {"label": f"{home} wins 3-1", "probability": round(3 * s**3 * (1 - s), 4)},
-            {"label": f"{home} wins 3-2", "probability": round(6 * s**3 * (1 - s) ** 2, 4)},
-            {"label": f"{away} wins at least 1 set", "probability": round(1 - s**3, 4)},
-            {"label": "Match goes to 5 sets", "probability": round(6 * s**2 * (1 - s) ** 2, 4)},
+            {
+                "label": f"{home} wins 3-0",
+                "probability": round(s**3, 4),
+                "actual": _actual_between(home_sets, away_sets, 3, 0),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 3-1",
+                "probability": round(3 * s**3 * (1 - s), 4),
+                "actual": _actual_between(home_sets, away_sets, 3, 1),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 3-2",
+                "probability": round(6 * s**3 * (1 - s) ** 2, 4),
+                "actual": _actual_between(home_sets, away_sets, 3, 2),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{away} wins at least 1 set",
+                "probability": round(1 - s**3, 4),
+                "actual": _actual_at_least(away_sets, 1),
+                "subject": away,
+                "scope": "competitor",
+            },
+            {
+                "label": "Match goes to 5 sets",
+                "probability": round(6 * s**2 * (1 - s) ** 2, 4),
+                "actual": None if total_sets is None else total_sets >= 5,
+                "subject": None,
+                "scope": "match",
+            },
         ],
         "set_probability": {"home": round(s, 4), "away": round(1 - s, 4)},
     }
@@ -242,22 +338,79 @@ def _esports_maps(conn, event) -> dict | None:
     target = min(0.98, max(0.02, match_prob))
     home = event["home_name"] or "Home"
     away = event["away_name"] or "Away"
+    home_maps = event.get("home_score")
+    away_maps = event.get("away_score")
+    total_maps = None if home_maps is None or away_maps is None else int(home_maps) + int(away_maps)
     if best_of == "bo3":
         m = _solve(target, lambda x: x**2 * (3 - 2 * x))
         items = [
-            {"label": f"{home} wins 2-0", "probability": round(m**2, 4)},
-            {"label": f"{home} wins 2-1", "probability": round(2 * m**2 * (1 - m), 4)},
-            {"label": f"{away} wins at least 1 map", "probability": round(1 - m**2, 4)},
-            {"label": "Series goes to 3 maps", "probability": round(2 * m * (1 - m), 4)},
+            {
+                "label": f"{home} wins 2-0",
+                "probability": round(m**2, 4),
+                "actual": _actual_between(home_maps, away_maps, 2, 0),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 2-1",
+                "probability": round(2 * m**2 * (1 - m), 4),
+                "actual": _actual_between(home_maps, away_maps, 2, 1),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{away} wins at least 1 map",
+                "probability": round(1 - m**2, 4),
+                "actual": _actual_at_least(away_maps, 1),
+                "subject": away,
+                "scope": "competitor",
+            },
+            {
+                "label": "Series goes to 3 maps",
+                "probability": round(2 * m * (1 - m), 4),
+                "actual": None if total_maps is None else total_maps >= 3,
+                "subject": None,
+                "scope": "match",
+            },
         ]
     else:
         m = _solve(target, lambda x: x**3 * (1 + 3 * (1 - x) + 6 * (1 - x) ** 2))
         items = [
-            {"label": f"{home} wins 3-0", "probability": round(m**3, 4)},
-            {"label": f"{home} wins 3-1", "probability": round(3 * m**3 * (1 - m), 4)},
-            {"label": f"{home} wins 3-2", "probability": round(6 * m**3 * (1 - m) ** 2, 4)},
-            {"label": f"{away} wins at least 1 map", "probability": round(1 - m**3, 4)},
-            {"label": "Series goes to 5 maps", "probability": round(6 * m**2 * (1 - m) ** 2, 4)},
+            {
+                "label": f"{home} wins 3-0",
+                "probability": round(m**3, 4),
+                "actual": _actual_between(home_maps, away_maps, 3, 0),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 3-1",
+                "probability": round(3 * m**3 * (1 - m), 4),
+                "actual": _actual_between(home_maps, away_maps, 3, 1),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{home} wins 3-2",
+                "probability": round(6 * m**3 * (1 - m) ** 2, 4),
+                "actual": _actual_between(home_maps, away_maps, 3, 2),
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"{away} wins at least 1 map",
+                "probability": round(1 - m**3, 4),
+                "actual": _actual_at_least(away_maps, 1),
+                "subject": away,
+                "scope": "competitor",
+            },
+            {
+                "label": "Series goes to 5 maps",
+                "probability": round(6 * m**2 * (1 - m) ** 2, 4),
+                "actual": None if total_maps is None else total_maps >= 5,
+                "subject": None,
+                "scope": "match",
+            },
         ]
     return {
         "kind": "maps",
@@ -267,26 +420,37 @@ def _esports_maps(conn, event) -> dict | None:
     }
 
 
-def event_insights(conn, event_id: str) -> dict | None:
-    event = conn.execute(
+def _derived(conn, event) -> dict | None:
+    if event["sport"] == "hockey":
+        return _hockey_thresholds(conn, event)
+    if event["sport"] == "tennis":
+        return _tennis_sets(conn, event)
+    if event["sport"] == "volleyball":
+        return _volleyball_sets(conn, event)
+    if event["sport"] == "esports":
+        return _esports_maps(conn, event)
+    return None
+
+
+def _event(conn, event_id: str):
+    row = conn.execute(
         "SELECT e.*, th.name AS home_name, ta.name AS away_name FROM events e "
         "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
         "WHERE e.id = ?",
         (event_id,),
     ).fetchone()
+    return dict(row) if row else None
+
+
+def derived_insights(conn, event_id: str) -> dict | None:
+    event = _event(conn, event_id)
+    return _derived(conn, event) if event else None
+
+
+def event_insights(conn, event_id: str) -> dict | None:
+    event = _event(conn, event_id)
     if not event:
         return None
-    event = dict(event)
-    if event["sport"] == "hockey":
-        derived = _hockey_thresholds(conn, event)
-    elif event["sport"] == "tennis":
-        derived = _tennis_sets(conn, event)
-    elif event["sport"] == "volleyball":
-        derived = _volleyball_sets(conn, event)
-    elif event["sport"] == "esports":
-        derived = _esports_maps(conn, event)
-    else:
-        derived = None
     return {
         "event": {
             "id": event["id"],
@@ -301,5 +465,5 @@ def event_insights(conn, event_id: str) -> dict | None:
             "home": _form(conn, event["home_team_id"], event["sport"], event["start_time_utc"]),
             "away": _form(conn, event["away_team_id"], event["sport"], event["start_time_utc"]),
         },
-        "derived": derived,
+        "derived": _derived(conn, event),
     }

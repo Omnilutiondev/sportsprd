@@ -57,6 +57,21 @@ def test_hockey_insights_h2h_form_and_thresholds(conn):
     assert derived["expected_goals"]["home"] > derived["expected_goals"]["away"]
 
 
+def test_derived_items_mark_what_happened(conn):
+    _seed_hockey(conn)
+    with db.tx(conn):
+        conn.execute("UPDATE events SET is_final = 1, status = 'final', home_score = 4, away_score = 1 WHERE id = 'f1'")
+    derived = insights.derived_insights(conn, "f1")
+    flags = {item["label"]: item["actual"] for item in derived["items"]}
+    assert flags["Bruins scores 1+"] is True
+    assert flags["Bruins scores 2+"] is True
+    assert flags["Rangers scores 1+"] is True
+    assert flags["Rangers scores 2+"] is False
+    assert {item["scope"] for item in derived["items"]} == {"team"}
+    assert {item["subject"] for item in derived["items"]} == {"Bruins", "Rangers"}
+    assert insights.event_insights(conn, "f1")["derived"] == derived
+
+
 def test_tennis_set_probabilities(conn):
     now = db.utcnow()
     future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat().replace("+00:00", "Z")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 
 from .. import db
+from . import insights
 
 
 def _bins(rows: list[dict], bins: int = 10) -> list[dict]:
@@ -79,7 +80,7 @@ def calibration(conn, sport: str, market: str) -> dict:
 
 def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict]:
     query = (
-        "SELECT p.id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
+        "SELECT p.id, p.event_id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
         "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
         "e.start_time_utc, e.league, e.home_score, e.away_score, th.name AS home_name, ta.name AS away_name "
         "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
@@ -119,6 +120,7 @@ def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict
             (l["probability"] for l in likelihoods if l["actual"]), None
         )
         item["score"] = f"{item['home_score']}-{item['away_score']}"
+        item["derived"] = insights.derived_insights(conn, item["event_id"])
         out.append(item)
     return out
 
