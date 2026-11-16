@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS events (
     score_detail TEXT,
     surface TEXT,
     duration_minutes INTEGER,
+    round TEXT,
+    home_entry TEXT,
+    away_entry TEXT,
     source TEXT NOT NULL,
     source_url TEXT,
     license TEXT,
@@ -49,6 +52,26 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_start ON events (sport, start_time_utc);
 CREATE INDEX IF NOT EXISTS idx_events_final ON events (sport, is_final, start_time_utc);
+
+CREATE TABLE IF NOT EXISTS research_requests (
+    event_id TEXT PRIMARY KEY,
+    requested_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tennis_match_stats (
+    event_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    aces INTEGER,
+    double_faults INTEGER,
+    serve_points INTEGER,
+    first_in INTEGER,
+    first_won INTEGER,
+    second_won INTEGER,
+    service_games INTEGER,
+    bp_saved INTEGER,
+    bp_faced INTEGER,
+    PRIMARY KEY (event_id, player_id)
+);
 
 CREATE TABLE IF NOT EXISTS odds_raw (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,6 +160,9 @@ CREATE TABLE IF NOT EXISTS predictions (
     line REAL,
     probability REAL NOT NULL,
     raw_probability REAL,
+    reasoning_lean TEXT,
+    factor_lean TEXT,
+    lean TEXT,
     confidence REAL NOT NULL,
     model_version TEXT NOT NULL,
     feature_snapshot_id TEXT,

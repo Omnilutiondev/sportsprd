@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
 from ..adapters import search as search_adapter
-from ..services import analytics, brief, game, insights, journal, queue, reasoning
+from ..services import analytics, brief, factors, game, insights, journal, queue, reasoning
 
 router = APIRouter(prefix="/api/v1")
 
@@ -141,11 +141,32 @@ def event_research(event_id: str):
     return result
 
 
+def _selection(conn, event_id: str) -> str | None:
+    row = conn.execute(
+        "SELECT selection FROM predictions WHERE event_id = ? AND market = 'moneyline' "
+        "ORDER BY created_at DESC LIMIT 1",
+        (event_id,),
+    ).fetchone()
+    return row["selection"] if row else None
+
+
+@router.get("/events/{event_id}/factors")
+def event_factors(event_id: str):
+    conn = _conn()
+    try:
+        data = factors.build(conn, event_id, _selection(conn, event_id))
+    finally:
+        conn.close()
+    if not data:
+        raise HTTPException(status_code=404, detail="event not found")
+    return data
+
+
 @router.get("/events/{event_id}/reasoning")
 def event_reasoning(event_id: str):
     conn = _conn()
     try:
-        data = reasoning.build(conn, event_id)
+        data = reasoning.build(conn, event_id, _selection(conn, event_id))
     finally:
         conn.close()
     if not data:

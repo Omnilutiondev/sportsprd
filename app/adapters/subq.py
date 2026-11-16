@@ -18,7 +18,8 @@ GATE = {
         "Should this statistical sports estimate be published to the public board right now? "
         "Judge only data quality and internal consistency, not sporting opinion. "
         "review_checklist lists the pre-match checks that were actually performed; items it marks "
-        "unavailable were not performed and must be treated as unknown, never as satisfied."
+        "unavailable were not performed and must be treated as unknown, never as satisfied. "
+        "review_factors lists directional market, travel and motivation signals; unavailable signals are unknown."
     ),
     "criteria": {
         "true": "The inputs are fresh, the probability is inside the model's calibrated range, and nothing looks inconsistent or stale.",

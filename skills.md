@@ -37,6 +37,8 @@ Build a standalone sports prediction application that:
 
 The Bet Builder is a separate local build documented in `docs/bet-builder-prd.md`. It is not hosted on ClodHost.
 
+Source vetting, the data-source registry, reasoning/factor semantics and the Run Pod schedule are defined in `docs/operating-procedure.md`.
+
 The app is not part of Paperclip. Do not edit, import, or depend on the Paperclip plugin tree.
 
 ## 2. Non-negotiable operating rules

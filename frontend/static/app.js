@@ -241,6 +241,14 @@ function renderInsights(data) {
 
 function reasoningRows(data) {
   const wrap = el("div", { class: "reasoning" });
+  const home = data.event.home || "Home";
+  const away = data.event.away || "Away";
+  const leanText = data.lean === "home"
+    ? `Reasoning favours ${home}`
+    : data.lean === "away"
+      ? `Reasoning favours ${away}`
+      : "Reasoning: no clear lean";
+  wrap.append(el("p", { class: `factor-summary${data.lean ? " favoured" : ""}`, text: leanText }));
   wrap.append(el("p", { class: "insight-note", text: data.note }));
   data.sections.forEach((section, index) => {
     const checked = section.items.filter((item) => item.status !== "unavailable").length;
@@ -285,6 +293,51 @@ function reasoningRows(data) {
   return [wrap];
 }
 
+function factorRows(data) {
+  const wrap = el("div", { class: "reasoning" });
+  const home = data.event.home || "Home";
+  const away = data.event.away || "Away";
+  const leanText = data.lean === "home"
+    ? `Factors favour ${home}`
+    : data.lean === "away"
+      ? `Factors favour ${away}`
+      : "No clear factor lean";
+  wrap.append(el("p", { class: `factor-summary${data.lean ? " favoured" : ""}`, text: leanText }));
+  data.sections.forEach((section, index) => {
+    const checked = section.items.filter((item) => item.status !== "unavailable").length;
+    const details = el("details", { class: "acc" },
+      el("summary", {},
+        el("span", { text: section.title }),
+        el("span", { class: "acc-count", text: `${checked}/${section.items.length} available` }),
+      ),
+      ...section.items.map((item) => {
+        const statusText = item.status === "favours_home"
+          ? home
+          : item.status === "favours_away"
+            ? away
+            : item.status === "neutral"
+              ? "neutral"
+              : "not available";
+        const mark = item.status === "favours_home" || item.status === "favours_away" ? "→" : item.status === "neutral" ? "·" : "–";
+        return el("div", { class: `check ${item.status}` },
+          el("span", { class: "check-mark", "aria-hidden": "true", text: mark }),
+          el("div", { class: "check-body" },
+            el("div", { class: "check-label" },
+              el("b", { text: item.label }),
+              el("span", { class: "check-status", text: statusText }),
+            ),
+            el("div", { class: "check-detail", text: item.detail }),
+          ),
+        );
+      }),
+    );
+    if (index === 0) details.open = true;
+    wrap.append(details);
+  });
+  wrap.append(el("p", { class: "insight-note", text: data.note }));
+  return [wrap];
+}
+
 function wireResearch(container, data, eventId) {
   if ((data.sources || []).length) return;
   const btn = el("button", { class: "details-btn source-fetch", type: "button", text: "Fetch source notes" });
@@ -312,6 +365,7 @@ function gameCard(event, ml, totals) {
     ? (ml.selection === "home" ? ml.raw_probability : 1 - ml.raw_probability)
     : null;
   const confidence = Math.max(ml.confidence || 0, totals ? totals.confidence || 0 : 0);
+  const lean = ml.lean || null;
 
   const details = el("div", { class: "card-details", hidden: "" });
   const detailsBtn = el("button", {
@@ -331,6 +385,27 @@ function gameCard(event, ml, totals) {
     } catch {
       details.dataset.loaded = "";
       details.replaceChildren(el("div", { class: "insight-empty", text: "Could not load details." }));
+    }
+  });
+
+  const factorsPanel = el("div", { class: "card-details factors-panel", hidden: "" });
+  const factorsBtn = el("button", {
+    class: "details-btn", type: "button", "aria-expanded": "false", text: "Factors",
+  });
+  factorsBtn.addEventListener("click", async () => {
+    const opening = factorsPanel.hidden;
+    factorsPanel.hidden = !opening;
+    factorsBtn.setAttribute("aria-expanded", String(opening));
+    factorsBtn.textContent = opening ? "Hide factors" : "Factors";
+    if (!opening || factorsPanel.dataset.loaded === "1") return;
+    factorsPanel.dataset.loaded = "1";
+    factorsPanel.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
+    try {
+      const data = await getJSON(`${API}/events/${event.event_id}/factors`);
+      factorsPanel.replaceChildren(...factorRows(data));
+    } catch {
+      factorsPanel.dataset.loaded = "";
+      factorsPanel.replaceChildren(el("div", { class: "insight-empty", text: "Could not load factors." }));
     }
   });
 
@@ -362,12 +437,12 @@ function gameCard(event, ml, totals) {
       el("span", { text: event.league || "—" }),
     ),
     el("div", { class: "matchup" },
-      el("div", { class: "team away" },
+      el("div", { class: `team away${lean === "away" ? " favoured" : ""}` },
         event.away_abbrev ? el("span", { class: "abbr", text: event.away_abbrev }) : null,
         el("span", { class: "name", text: away }),
       ),
       el("span", { class: "versus", text: "at" }),
-      el("div", { class: "team home" },
+      el("div", { class: `team home${lean === "home" ? " favoured" : ""}` },
         el("span", { class: "name", text: home }),
         event.home_abbrev ? el("span", { class: "abbr", text: event.home_abbrev }) : null,
       ),
@@ -391,12 +466,15 @@ function gameCard(event, ml, totals) {
         : null,
     el("div", { class: "card-foot" },
       el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
+      el("span", { class: `chip${lean ? " lean" : ""}`, text: lean ? `lean ${lean === "home" ? home : away}` : "lean tie" }),
       el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
       el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
       detailsBtn,
+      factorsBtn,
       reasoningBtn,
     ),
     details,
+    factorsPanel,
     reasoning,
   );
 }

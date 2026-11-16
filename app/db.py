@@ -52,9 +52,19 @@ def init_db(path: Path | None = None) -> None:
                 conn.execute("ALTER TABLE events ADD COLUMN surface TEXT")
             if "duration_minutes" not in event_columns:
                 conn.execute("ALTER TABLE events ADD COLUMN duration_minutes INTEGER")
+            if "round" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN round TEXT")
+            if "home_entry" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN home_entry TEXT")
+            if "away_entry" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN away_entry TEXT")
             team_columns = {r["name"] for r in conn.execute("PRAGMA table_info(teams)")}
             if "hand" not in team_columns:
                 conn.execute("ALTER TABLE teams ADD COLUMN hand TEXT")
+            prediction_columns = {r["name"] for r in conn.execute("PRAGMA table_info(predictions)")}
+            for column in ("reasoning_lean", "factor_lean", "lean"):
+                if column not in prediction_columns:
+                    conn.execute(f"ALTER TABLE predictions ADD COLUMN {column} TEXT")
             subq_columns = {r["name"] for r in conn.execute("PRAGMA table_info(subq_decisions)")}
             if "model_version" not in subq_columns:
                 conn.execute("ALTER TABLE subq_decisions ADD COLUMN model_version TEXT")

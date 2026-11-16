@@ -1,6 +1,6 @@
 # sportsprd
 
-Calibrated statistical estimates for hockey and tennis, published before the result and scored after it. No odds, no picks, no recommendations.
+Calibrated statistical estimates for hockey, tennis, NCAA women's volleyball and Dota 2, published before the result and scored after it. No odds, no picks, no recommendations.
 
 Live at https://omnilutioncorp.clodhost.com/sportsprd/
 
@@ -23,6 +23,9 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 | `/api/v1/predictions` | published estimates with teams and settlement |
 | `/api/v1/predictions/{id}/brief` | full context bundle: model, features, evidence, calibration, backtest |
 | `/api/v1/events/{id}/insights` | head-to-head, recent form with scores, derived threshold probabilities |
+| `/api/v1/events/{id}/reasoning` | sport-specific pre-match checklist, computed vs unavailable items, source notes |
+| `/api/v1/events/{id}/factors` | directional market, travel, motivation and regression signals |
+| `POST /api/v1/events/{id}/research` | fetch and cache source notes for one event on demand |
 | `/api/v1/models` | active model versions, metrics, artifact hashes |
 | `/api/v1/calibration` | reliability bins |
 | `/api/v1/track-record` | settled accuracy, Brier, log loss, ECE |
@@ -32,6 +35,8 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 | `/api/v1/evidence` | allowlisted headlines linked to fixtures |
 
 ## Operations
+
+Source vetting, run cadence and the Build/Run Pod operating rules are in [`docs/operating-procedure.md`](docs/operating-procedure.md).
 
 ```bash
 # deploy frontend and restart the API

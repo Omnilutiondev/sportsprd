@@ -142,9 +142,26 @@ def fetch_event(conn, event_id: str) -> dict | None:
     event = _event(conn, event_id)
     if not event:
         return None
+    published = conn.execute(
+        "SELECT 1 FROM predictions WHERE event_id = ? AND status = 'published' LIMIT 1", (event_id,)
+    ).fetchone()
+    if not published:
+        return {"linked": 0, "existing": 0, "provider": "not_published"}
     existing = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = ?", (event_id,)).fetchone()["n"]
     if existing:
         return {"linked": 0, "existing": existing, "provider": "cache"}
+    last = conn.execute(
+        "SELECT requested_at FROM research_requests WHERE event_id = ?", (event_id,)
+    ).fetchone()
+    if last:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(last["requested_at"].replace("Z", "+00:00"))).total_seconds()
+        if age < 600:
+            return {"linked": 0, "existing": 0, "provider": "cooldown"}
+    with db.tx(conn):
+        conn.execute(
+            "INSERT OR REPLACE INTO research_requests (event_id, requested_at) VALUES (?, ?)",
+            (event_id, db.utcnow()),
+        )
     linked, provider = _fetch(conn, event, db.utcnow())
     return {"linked": linked, "existing": 0, "provider": provider}
 

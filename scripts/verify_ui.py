@@ -81,21 +81,32 @@ def run() -> int:
         if card.locator('.tab[aria-selected="true"]').count() != 1:
             failures.append("details tab selection did not update")
 
-        card.locator(".details-btn").nth(1).click()
-        page.wait_for_selector("#volleyball-grid .check", timeout=10000)
-        if card.locator(".check").count() < 5:
+        card.locator(".details-btn").nth(2).click()
+        page.wait_for_selector("#volleyball-grid .reasoning-panel:not([hidden]) .check", timeout=10000)
+        if card.locator(".reasoning-panel .check").count() < 5:
             failures.append("reasoning checklist missing")
-        if "not performed" not in card.locator(".reasoning").inner_text().lower():
+        if "not performed" not in card.locator(".reasoning-panel").inner_text().lower():
             failures.append("reasoning note missing")
         page.locator("#volleyball").screenshot(path=str(OUT / "ui-reasoning.png"))
 
         hockey_card = page.locator("#board-grid .game-card").first
+        button_labels = hockey_card.locator(".card-foot .details-btn").all_inner_texts()
+        if button_labels[:3] != ["Details", "Factors", "Reasoning"]:
+            failures.append(f"card buttons out of order: {button_labels}")
+        if page.locator(".team.favoured").count() == 0:
+            failures.append("reasoning lean did not highlight a team")
         hockey_card.locator(".details-btn").nth(1).click()
-        page.wait_for_selector("#board-grid .check", timeout=10000)
+        page.wait_for_selector("#board-grid .factor-summary", timeout=10000)
+        if "Factors favour" not in hockey_card.locator(".factor-summary").inner_text():
+            failures.append("factor lean summary missing")
+        page.locator("#board").screenshot(path=str(OUT / "ui-factors.png"))
+        hockey_card.locator(".details-btn").nth(1).click()
+        hockey_card.locator(".details-btn").nth(2).click()
+        page.wait_for_selector("#board-grid .reasoning-panel:not([hidden]) .check", timeout=10000)
         page.wait_for_timeout(400)
-        if hockey_card.locator(".source-link").count() == 0:
+        if hockey_card.locator(".reasoning-panel .source-link").count() == 0:
             failures.append("reasoning source notes missing")
-        if hockey_card.locator(".source-snippet").count() == 0:
+        if hockey_card.locator(".reasoning-panel .source-snippet").count() == 0:
             failures.append("reasoning source snippets missing")
         page.locator("#board").screenshot(path=str(OUT / "ui-hockey-reasoning.png"))
 

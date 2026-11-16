@@ -10,7 +10,7 @@ import joblib
 
 from .. import db
 from ..adapters import subq
-from . import reasoning
+from . import factors, reasoning
 from ..config import settings
 from ..services import game
 from ..services.features import build_hockey_features, build_team_features, build_tennis_features
@@ -80,7 +80,21 @@ def _totals_eligible(event: dict, sport: str) -> bool:
     return True
 
 
-def subq_context(conn, *, event_id, sport, market, selection, probability, confidence, freshness, model_row, line=None) -> dict:
+def subq_context(
+    conn,
+    *,
+    event_id,
+    sport,
+    market,
+    selection,
+    probability,
+    confidence,
+    freshness,
+    model_row,
+    line=None,
+    checklist=None,
+    factor_summary=None,
+) -> dict:
     try:
         metrics = json.loads(model_row["metrics_json"])
     except (TypeError, ValueError):
@@ -96,6 +110,15 @@ def subq_context(conn, *, event_id, sport, market, selection, probability, confi
     evidence = conn.execute(
         "SELECT COUNT(*) AS n FROM evidence WHERE event_id = ?", (event_id,)
     ).fetchone()["n"]
+    check_selection = selection
+    if market == "totals":
+        row = conn.execute(
+            "SELECT selection FROM predictions WHERE event_id = ? AND market = 'moneyline' "
+            "ORDER BY created_at DESC LIMIT 1",
+            (event_id,),
+        ).fetchone()
+        if row:
+            check_selection = row["selection"]
     selection_team = None
     if event:
         selection_team = event["home_name"] if selection == "home" else event["away_name"]
@@ -126,7 +149,8 @@ def subq_context(conn, *, event_id, sport, market, selection, probability, confi
         "model_test_accuracy": test.get("accuracy"),
         "model_test_n": test.get("n"),
         "base_rate_log_loss": base.get("log_loss"),
-        "review_checklist": reasoning.summary(conn, event_id, selection),
+        "review_checklist": checklist if checklist is not None else reasoning.summary(conn, event_id, check_selection),
+        "review_factors": factor_summary if factor_summary is not None else factors.summary(conn, event_id, check_selection),
     }
 
 
@@ -197,6 +221,17 @@ def generate(conn, horizon_days: int = 10) -> dict:
                         status = "abstain"
                         reason = "low_edge"
 
+                    reasoning_lean = factor_lean = lean = None
+                    checklist_summary = None
+                    factor_summary = None
+                    if status == "published" and market == "moneyline":
+                        checklist_summary = reasoning.summary(conn, record["event_id"], selection)
+                        factor_summary = factors.summary(conn, record["event_id"], selection)
+                        reasoning_lean = checklist_summary.get("lean")
+                        factor_lean = factor_summary.get("lean")
+                        combined = (checklist_summary.get("score") or 0) + (factor_summary.get("score") or 0)
+                        lean = "home" if combined > 0 else "away" if combined < 0 else None
+
                     pred_id = hashlib.sha256(f"{record['event_id']}:{market}".encode()).hexdigest()[:24]
                     snapshot_id = hashlib.sha256(
                         f"{record['event_id']}:{json.dumps(record['features'], sort_keys=True)}".encode()
@@ -211,8 +246,8 @@ def generate(conn, horizon_days: int = 10) -> dict:
                         (snapshot_id, record["event_id"], sport, model_row["version"], json.dumps(record["features"]), now_s),
                     )
                     conn.execute(
-                        "INSERT OR REPLACE INTO predictions (id, event_id, sport, market, selection, line, probability, raw_probability, confidence, model_version, feature_snapshot_id, data_freshness_seconds, status, abstain_reason, evidence_json, created_at, published_at) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT OR REPLACE INTO predictions (id, event_id, sport, market, selection, line, probability, raw_probability, confidence, model_version, feature_snapshot_id, data_freshness_seconds, status, abstain_reason, evidence_json, created_at, published_at, reasoning_lean, factor_lean, lean) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
                             pred_id,
                             record["event_id"],
@@ -231,6 +266,9 @@ def generate(conn, horizon_days: int = 10) -> dict:
                             None,
                             now_s,
                             now_s if status == "published" else None,
+                            reasoning_lean,
+                            factor_lean,
+                            lean,
                         ),
                     )
                     if status == "published":
@@ -258,6 +296,8 @@ def generate(conn, horizon_days: int = 10) -> dict:
                                     freshness=freshness,
                                     model_row=model_row,
                                     line=line,
+                                    checklist=checklist_summary,
+                                    factor_summary=factor_summary,
                                 ),
                             }
                         )

@@ -1,0 +1,121 @@
+from datetime import datetime, timedelta, timezone
+
+from app import db
+from app.services import factors, game
+
+
+def _iso(delta_days: float) -> str:
+    return (datetime.now(timezone.utc) + timedelta(days=delta_days)).isoformat().replace("+00:00", "Z")
+
+
+def _team(conn, tid, name, sport, league, abbrev=None):
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES (?,?,?,?,?,?,?)",
+            (tid, sport, league, name, abbrev, "test", db.utcnow()),
+        )
+
+
+def _event(conn, eid, sport, start, home, away, final=False, home_score=None, away_score=None, venue=None):
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, venue, status, is_final, "
+            "home_score, away_score, source, ingested_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                eid,
+                sport,
+                "Test",
+                start,
+                home,
+                away,
+                venue,
+                "final" if final else "scheduled",
+                1 if final else 0,
+                home_score,
+                away_score,
+                "test",
+                db.utcnow(),
+                db.utcnow(),
+            ),
+        )
+
+
+def _item(data, item_id):
+    for section in data["sections"]:
+        for item in section["items"]:
+            if item["id"] == item_id:
+                return item
+    return None
+
+
+def test_market_drift_favours_moving_side(conn):
+    _team(conn, "h1", "Home Team", "hockey", "NHL", "NJD")
+    _team(conn, "a1", "Away Team", "hockey", "NHL", "NYR")
+    _event(conn, "e1", "hockey", _iso(1), "h1", "a1")
+    with db.tx(conn):
+        for captured, home_price, away_price in (
+            ("2026-01-01T00:00:00Z", 1.50, 2.60),
+            ("2026-01-02T00:00:00Z", 1.90, 1.95),
+        ):
+            for side, price in (("Home Team", home_price), ("Away Team", away_price)):
+                conn.execute(
+                    "INSERT INTO odds_normalized (event_id, provider, market, side, line, decimal_odds, captured_at) "
+                    "VALUES ('e1','test','h2h',?,NULL,?,?)",
+                    (side, price, captured),
+                )
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "market_drift")
+    assert item["status"] == "favours_away"
+    assert "Away Team" in item["detail"]
+
+
+def test_road_trip_flags_long_away_stretch(conn):
+    _team(conn, "h1", "Home Team", "hockey", "NHL", "NJD")
+    _team(conn, "a1", "Away Team", "hockey", "NHL", "NYR")
+    for i in range(4):
+        _event(conn, f"old{i}", "hockey", _iso(-10 + i), "h1", "a1", True, 2, 1)
+    _event(conn, "e1", "hockey", _iso(1), "h1", "a1")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "road_trip")
+    assert item["status"] == "favours_home"
+    assert "road trip" in item["detail"]
+
+
+def test_goalie_quality_uses_moneypuck_fact(conn):
+    _team(conn, "h1", "Home Team", "hockey", "NHL", "NJD")
+    _team(conn, "a1", "Away Team", "hockey", "NHL", "NYR")
+    _event(conn, "e1", "hockey", _iso(1), "h1", "a1")
+    game.set_fact(conn, "moneypuck_goalie_stats", {"goalies": {
+        "NJD": {"name": "Home Goalie", "games_played": 20, "gsae": 8.0},
+        "NYR": {"name": "Away Goalie", "games_played": 18, "gsae": 1.0},
+    }})
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "goalie_quality")
+    assert item["status"] == "favours_home"
+    assert "Home Goalie" in item["detail"]
+
+
+def test_defending_champion_favours_holder(conn):
+    _team(conn, "p1", "Champion", "tennis", "ATP")
+    _team(conn, "p2", "Challenger", "tennis", "ATP")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, venue, status, is_final, "
+            "home_score, away_score, round, source, ingested_at, updated_at) VALUES "
+            "('old','tennis','ATP',?, 'p1','p2','Test Open','final',1,1,0,'F','test',?,?)",
+            (_iso(-365), db.utcnow(), db.utcnow()),
+        )
+    _event(conn, "e1", "tennis", _iso(1), "p1", "p2", venue="Test Open")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "defending_champion")
+    assert item["status"] == "favours_home"
+    assert "defending the title" in item["detail"]
+
+
+def test_volleyball_reports_unavailable_without_lean(conn):
+    _team(conn, "v1", "Home", "volleyball", "NCAA")
+    _team(conn, "v2", "Away", "volleyball", "NCAA")
+    _event(conn, "e1", "volleyball", _iso(1), "v1", "v2")
+    data = factors.build(conn, "e1", None)
+    assert data["lean"] is None
+    assert data["summary"]["unavailable"] == 11

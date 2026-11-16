@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dota, espn_volleyball, evidence, nhl, odds, search, therundown  # noqa: E402
+from app.adapters import dota, espn_volleyball, evidence, moneypuck, nhl, odds, pandascore, search, therundown  # noqa: E402
 from app.services import game, journal, predictions, queue, settlement  # noqa: E402
 
 
@@ -58,6 +58,18 @@ def _tennis_fixtures_job(conn, payload):
     return result
 
 
+def _tennis_odds_job(conn, payload):
+    if not _due(conn, "tennis_odds_fetch", 12):
+        return {"skipped": True}
+    try:
+        result = odds.ingest_tennis(conn, max_tournaments=1)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "tennis_odds_fetch", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "tennis_odds_fetch", result)
+    return result
+
+
 def _rundown_job(conn, payload):
     if not therundown.configured():
         return {"skipped": "no api key"}
@@ -77,6 +89,16 @@ def _nhl_stats_job(conn, payload):
         return {"skipped": True}
     try:
         result = nhl.refresh_team_stats(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    return result
+
+
+def _moneypuck_job(conn, payload):
+    if not _due(conn, "moneypuck_stats", 24):
+        return {"skipped": True}
+    try:
+        result = moneypuck.refresh(conn)
     except Exception as exc:  # noqa: BLE001
         return {"error": str(exc)[:200]}
     return result
@@ -106,6 +128,10 @@ def _esports_job(conn, payload):
         result["results"] = dota.history(conn, pages=2)
     except Exception as exc:  # noqa: BLE001
         result["results"] = {"error": str(exc)[:200]}
+    try:
+        result["pandascore"] = pandascore.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        result["pandascore"] = {"error": str(exc)[:200]}
     game.set_fact(conn, "esports_fetch", result)
     return result
 
@@ -172,9 +198,11 @@ def main() -> int:
                 "tennis_fixtures",
                 "rundown",
                 "nhl_stats",
+                "moneypuck",
                 "volleyball",
                 "esports",
                 "odds",
+                "tennis_odds",
                 "search",
                 "settle",
                 "predict",
@@ -194,9 +222,11 @@ def main() -> int:
                 "tennis_fixtures": handler("tennis_fixtures", _tennis_fixtures_job),
                 "rundown": handler("rundown", _rundown_job),
                 "nhl_stats": handler("nhl_stats", _nhl_stats_job),
+                "moneypuck": handler("moneypuck", _moneypuck_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),
+                "tennis_odds": handler("tennis_odds", _tennis_odds_job),
                 "search": handler("search", _search_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),
                 "predict": handler("predict", lambda c, p: predictions.generate(c)),

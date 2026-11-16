@@ -95,6 +95,8 @@ def _validate(market: str, line: float | None, price: float) -> str | None:
         return "price_out_of_range"
     if market == "totals" and (line is None or not (0.5 <= line <= 15.0)):
         return "line_out_of_range"
+    if market == "spreads" and (line is None or not (-5.0 <= line <= 5.0)):
+        return "line_out_of_range"
     return None
 
 
@@ -124,7 +126,7 @@ def ingest(conn, sport: str = "hockey", client: OddsClient | None = None) -> dic
                 unmatched += 1
             conn.execute(
                 "INSERT INTO odds_raw (event_id, provider, market, payload_json, captured_at) VALUES (?,?,?,?,?)",
-                (event_id, SOURCE, "h2h,totals", json.dumps({"id": event.get("id"), "bookmakers": len(event.get("bookmakers", []))}), now),
+                (event_id, SOURCE, settings.odds_markets, json.dumps({"id": event.get("id"), "bookmakers": len(event.get("bookmakers", []))}), now),
             )
             raw += 1
             if not event_id:
@@ -132,7 +134,7 @@ def ingest(conn, sport: str = "hockey", client: OddsClient | None = None) -> dic
             for bookmaker in event.get("bookmakers", []):
                 for market in bookmaker.get("markets", []):
                     market_key = market.get("key", "")
-                    if market_key not in ("h2h", "totals"):
+                    if market_key not in ("h2h", "spreads", "totals"):
                         continue
                     prices = []
                     for outcome in market.get("outcomes", []):
@@ -200,6 +202,55 @@ def _resolve_player(conn, league: str, name: str):
         if other and (other in target or target in other):
             return candidate
     return None
+
+
+def ingest_tennis(conn, max_tournaments: int = 1, client: OddsClient | None = None) -> dict:
+    """Internal market snapshots for tennis. No prices are displayed publicly."""
+    client = client or OddsClient()
+    sports = client.sports()
+    keys = [
+        s["key"]
+        for s in sports
+        if s.get("active") and str(s.get("key", "")).startswith("tennis_")
+    ][:max_tournaments]
+    now = db.utcnow()
+    stored = matched = 0
+    with db.tx(conn):
+        for key in keys:
+            try:
+                events = client.odds(key)
+            except Exception:
+                continue
+            for event in events:
+                home = event.get("home_team") or ""
+                away = event.get("away_team") or ""
+                commence = event.get("commence_time") or ""
+                event_id = _match_event(conn, "tennis", home, away, commence)
+                if not event_id:
+                    continue
+                matched += 1
+                for bookmaker in event.get("bookmakers", []):
+                    for market in bookmaker.get("markets", []):
+                        market_key = market.get("key", "")
+                        if market_key not in ("h2h", "spreads", "totals"):
+                            continue
+                        for outcome in market.get("outcomes", []):
+                            try:
+                                price = float(outcome.get("price"))
+                            except (TypeError, ValueError):
+                                continue
+                            line = outcome.get("point")
+                            line = float(line) if isinstance(line, (int, float)) else None
+                            if _validate(market_key, line, price):
+                                continue
+                            conn.execute(
+                                "INSERT INTO odds_normalized (event_id, provider, market, side, line, decimal_odds, captured_at) "
+                                "VALUES (?,?,?,?,?,?,?)",
+                                (event_id, SOURCE, market_key, str(outcome.get("name", "")), line, price, now),
+                            )
+                            stored += 1
+    log.info("tennis_odds", extra={"status": "ok", "event_id": str(stored)})
+    return {"tournaments": keys, "events": matched, "stored": stored}
 
 
 def tennis_fixtures(conn, max_tournaments: int = 3, client: OddsClient | None = None) -> dict:

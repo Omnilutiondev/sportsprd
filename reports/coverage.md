@@ -1,6 +1,6 @@
 # Data coverage
 
-Generated: 2026-11-16T00:59:48Z
+Generated: 2026-11-16T02:34:51Z
 
 | Sport | Events | Finals | First | Last | Missing scores |
 |---|---:|---:|---|---|---:|
@@ -12,6 +12,6 @@ Generated: 2026-11-16T00:59:48Z
 ## Upcoming
 
 - esports: 6
-- hockey: 137
+- hockey: 133
 - tennis: 13
-- volleyball: 258
+- volleyball: 257

@@ -44,6 +44,7 @@ TABLES = [
     "odds_validated",
     "odds_quarantine",
     "subq_decisions",
+    "research_requests",
 ]
 
 

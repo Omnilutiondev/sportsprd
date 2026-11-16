@@ -44,6 +44,10 @@ def _hands(root: Path, tour: str) -> dict[int, str | None]:
     return out
 
 
+def _int(value):
+    return None if pd.isna(value) else int(value)
+
+
 def _event_id(tour: str, row) -> str:
     return f"tennis-{tour}-{row.tourney_id}-{int(row.match_num)}-{int(row.tourney_date)}"
 
@@ -99,11 +103,15 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                     surface = None if pd.isna(getattr(row, "surface", None)) else str(row.surface).strip()
                     minutes = getattr(row, "minutes", None)
                     duration = None if pd.isna(minutes) else int(minutes)
+                    round_name = getattr(row, "round", None)
+                    winner_entry = getattr(row, "winner_entry", None)
+                    loser_entry = getattr(row, "loser_entry", None)
+                    event_id = _event_id(tour, row)
                     conn.execute(
-                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, score_detail, surface, duration_minutes, source, source_url, license, ingested_at, updated_at) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, score_detail, surface, duration_minutes, round, home_entry, away_entry, source, source_url, license, ingested_at, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
-                            _event_id(tour, row),
+                            event_id,
                             "tennis",
                             league,
                             str(date.year),
@@ -118,6 +126,9 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                             str(row.score) if hasattr(row, "score") else None,
                             surface,
                             duration,
+                            None if pd.isna(round_name) else str(round_name),
+                            (winner_entry if home == winner else loser_entry) if not pd.isna(winner_entry if home == winner else loser_entry) else None,
+                            (loser_entry if home == winner else winner_entry) if not pd.isna(loser_entry if home == winner else winner_entry) else None,
                             SOURCE,
                             SOURCE_URL,
                             LICENSE,
@@ -125,6 +136,24 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                             now,
                         ),
                     )
+                    for player_id, prefix in ((int(row.winner_id), "w"), (int(row.loser_id), "l")):
+                        conn.execute(
+                            "INSERT OR REPLACE INTO tennis_match_stats (event_id, player_id, aces, double_faults, serve_points, first_in, first_won, second_won, service_games, bp_saved, bp_faced) "
+                            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                            (
+                                event_id,
+                                f"{tour}-{player_id}",
+                                _int(getattr(row, f"{prefix}_ace", None)),
+                                _int(getattr(row, f"{prefix}_df", None)),
+                                _int(getattr(row, f"{prefix}_svpt", None)),
+                                _int(getattr(row, f"{prefix}_1stIn", None)),
+                                _int(getattr(row, f"{prefix}_1stWon", None)),
+                                _int(getattr(row, f"{prefix}_2ndWon", None)),
+                                _int(getattr(row, f"{prefix}_SvGms", None)),
+                                _int(getattr(row, f"{prefix}_bpSaved", None)),
+                                _int(getattr(row, f"{prefix}_bpFaced", None)),
+                            ),
+                        )
                     counts["events"] += 1
     finally:
         if own:
