@@ -113,7 +113,7 @@ UNAVAILABLE = {
     "surface_winrate": "Surface is not known for this fixture.",
     "surface_elo": "Surface is not known for this fixture.",
     "court_speed": "Court speed is not modelled.",
-    "server_returner": "Serve and return statistics are not ingested.",
+    "server_returner": "Serve and return statistics are unavailable for one or both players.",
     "handedness": "Player handedness is not available for one or both players.",
     "unforced_errors": "Rally and error statistics are not ingested.",
     "defending_points": "Tournament points defended are not modelled.",

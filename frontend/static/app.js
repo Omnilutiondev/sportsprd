@@ -560,7 +560,7 @@ function renderBoard(sport) {
     return;
   }
 
-  $(ids.note).textContent = `${ids.label} · moneyline · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)}`;
+  $(ids.note).textContent = `${ids.label} · moneyline · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean, no colour = tie`;
   for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
     const fresh = m.data_freshness_seconds;
     const card = gameCard(event, m, t);
