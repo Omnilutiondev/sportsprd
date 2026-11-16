@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app import db
+from app.services import outlier_shield, prediction_diagnostics, sport_profile
+
+
+def test_sport_profiles_validate_and_share_48h_cooldown():
+    for sport in ("hockey", "tennis", "volleyball", "esports", "basketball"):
+        profile = sport_profile.get(sport)
+        assert profile is not None
+        sport_profile.validate(profile)
+        assert profile["retraining"]["cooldown_hours"] == 48
+        vector = sport_profile.mechanism_vector(profile)
+        assert len(vector) == 3
+        assert all(0.0 <= value <= 1.0 for value in vector)
+    assert sport_profile.get("volleyball")["market_available"] is False
+    assert sport_profile.get("esports")["market_available"] is False
+    assert sport_profile.get("basketball")["baseline_family"] == "elo"
+
+
+def test_skellam_probability_is_bounded_and_directional():
+    assert 0.0 <= outlier_shield.skellam_home_win(2.8, 2.8) <= 1.0
+    assert outlier_shield.skellam_home_win(3.2, 2.0) > 0.5
+    assert outlier_shield.skellam_home_win(2.0, 3.2) < 0.5
+
+
+def test_given_hockey_features_when_outlier_shield_runs_then_skellam_baseline_is_used(conn):
+    features = {
+        "home_gf_avg": 3.4,
+        "home_ga_avg": 2.1,
+        "away_gf_avg": 2.7,
+        "away_ga_avg": 2.9,
+    }
+    result = outlier_shield.evaluate(conn, "hockey", "moneyline", 0.72, features)
+    assert result["baseline_family"] == "skellam"
+    assert 0.0 <= result["baseline_probability"] <= 1.0
+    assert result["disagreement"] == pytest.approx(abs(0.72 - result["baseline_probability"]))
+    assert result["flag"] in {"normal", "watch", "volatile", "abstain"}
+
+
+def test_given_tennis_elo_when_outlier_shield_runs_then_elo_baseline_is_used(conn):
+    result = outlier_shield.evaluate(conn, "tennis", "moneyline", 0.7, {"elo_diff": 120.0})
+    assert result["baseline_family"] == "elo"
+    assert result["baseline_probability"] > 0.5
+    assert result["conformal_lower"] <= 0.7 <= result["conformal_upper"]
+
+
+def test_given_large_disagreement_when_outlier_shield_runs_then_flag_escalates(conn):
+    result = outlier_shield.evaluate(conn, "tennis", "moneyline", 0.95, {"elo_diff": -400.0})
+    assert result["disagreement"] > 0.25
+    assert result["flag"] == "abstain"
+
+
+def test_given_checklist_and_factors_when_diagnostics_record_then_confidence_and_lean_are_stored(conn):
+    checklist = {
+        "sections": [
+            {
+                "title": "Form",
+                "items": [
+                    {"id": "form", "label": "Recent form", "status": "clear", "lean": "home", "weight": 1},
+                    {"id": "missing", "label": "Missing", "status": "unavailable", "lean": None, "weight": 1},
+                ],
+            }
+        ]
+    }
+    factors = {
+        "sections": [
+            {
+                "title": "Market",
+                "items": [
+                    {"id": "drift", "label": "Drift", "status": "favours_away", "lean": "away", "weight": 2}
+                ],
+            }
+        ]
+    }
+    features = {
+        "home_gf_avg": 3.0,
+        "home_ga_avg": 2.5,
+        "away_gf_avg": 2.4,
+        "away_ga_avg": 2.8,
+    }
+    with db.tx(conn):
+        payload = prediction_diagnostics.record(
+            conn,
+            "p1",
+            "e1",
+            "hockey",
+            "moneyline",
+            0.65,
+            "v1",
+            features,
+            checklist,
+            factors,
+        )
+    row = conn.execute("SELECT * FROM prediction_diagnostics WHERE prediction_id = 'p1'").fetchone()
+    assert row is not None
+    assert 0.0 <= row["confidence_score"] <= 1.0
+    assert 0.0 <= row["data_quality"] <= 1.0
+    assert row["lean"] == "away"
+    assert row["lean_score"] == pytest.approx(-1 / 3, abs=1e-3)
+    assert row["lean_coverage"] == pytest.approx(0.75)
+    assert row["flag"] in {"normal", "watch", "volatile", "abstain"}
+    assert json.loads(row["lean_contributions_json"]) == payload["lean_contributions"]

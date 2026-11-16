@@ -9,7 +9,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def utcnow() -> str:
@@ -65,6 +65,11 @@ def init_db(path: Path | None = None) -> None:
             for column in ("reasoning_lean", "factor_lean", "lean"):
                 if column not in prediction_columns:
                     conn.execute(f"ALTER TABLE predictions ADD COLUMN {column} TEXT")
+            diagnostic_columns = {
+                r["name"] for r in conn.execute("PRAGMA table_info(prediction_diagnostics)")
+            }
+            if "lean" not in diagnostic_columns:
+                conn.execute("ALTER TABLE prediction_diagnostics ADD COLUMN lean TEXT")
             subq_columns = {r["name"] for r in conn.execute("PRAGMA table_info(subq_decisions)")}
             if "model_version" not in subq_columns:
                 conn.execute("ALTER TABLE subq_decisions ADD COLUMN model_version TEXT")
@@ -74,9 +79,9 @@ def init_db(path: Path | None = None) -> None:
                     "UPDATE subq_decisions SET noul = CAST(substr(reason, 6) AS REAL) WHERE reason LIKE 'noul=%'"
                 )
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
-            if not row or row["v"] is None:
+            if not row or row["v"] is None or int(row["v"]) < SCHEMA_VERSION:
                 conn.execute(
-                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                     (SCHEMA_VERSION, utcnow()),
                 )
     finally:

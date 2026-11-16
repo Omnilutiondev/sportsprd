@@ -105,9 +105,31 @@ Blocked or unusable at time of writing:
   the checklist and factor summaries; unavailable items are explicitly unknown.
   In `enforce` mode, a verdict of abstain withholds the prediction and clears its
   publication timestamp; `flag` mode records the verdict without withholding.
+- Context extraction has a separate SubQ budget: 1,000,000 tokens/day, 300 events/day,
+  and 4,000 tokens per request. It is cached by content hash and never blocks the
+  prediction cycle.
+- Retraining cooldown is 48 hours per sport/market. Promotion requires the existing
+  walk-forward gates plus human approval until the challenger has a clean record.
 - Search notes never change a probability. They are citations for a human reader.
 
-## 7. Review bench
+## 7. Diagnostics and challenger signals
+
+- `prediction_diagnostics` stores the independent baseline probability, disagreement,
+  conformal interval, flag level, confidence components, and lean contributions for
+  each moneyline estimate. It is internal and never returned by a public endpoint.
+- Baseline families are selected by the Sport Profile: Skellam for hockey and Elo for
+  tennis, volleyball, esports, and basketball. Market probabilities are never inputs.
+- Flag levels are `normal`, `watch`, `volatile`, and `abstain`. Flags may lower
+  confidence or trigger review, but flagged estimates stay in the public track record.
+- Confidence is a component score: probability margin, entropy, checklist/factor
+  coverage, ensemble agreement, conformal width, and sample support. It is diagnostic
+  until calibrated on settled outcomes.
+- Lean is a coverage-weighted, reliability-aware combination of reasoning and factor
+  items. It is directional only; it does not replace the model probability.
+- Closing snapshots, context signals, monitor windows, and retraining runs have their
+  own tables and are internal-only.
+
+## 8. Review bench
 
 Every release that touches ingestion, models, or the public board goes through:
 
@@ -120,7 +142,7 @@ Every release that touches ingestion, models, or the public board goes through:
 Reports must list files changed, tests run, and blockers. No agent deploys without
 the lead and MLOps reviewer.
 
-## 8. Known gaps
+## 9. Known gaps
 
 - Starting goalies and line combinations come from DailyFaceoff projections.
   Today's games use the starting-goalies page; later games use the latest team

@@ -1087,8 +1087,7 @@ def build(conn, event_id: str, selection: str | None = None) -> dict | None:
     }
 
 
-def summary(conn, event_id: str, selection: str | None = None) -> dict:
-    data = build(conn, event_id, selection)
+def summarize(data: dict | None) -> dict:
     if not data:
         return {"available": False}
     flags = [
@@ -1112,3 +1111,7 @@ def summary(conn, event_id: str, selection: str | None = None) -> dict:
         "score": data["score"],
         "note": "Unavailable checks were not performed and must not be assumed satisfied.",
     }
+
+
+def summary(conn, event_id: str, selection: str | None = None) -> dict:
+    return summarize(build(conn, event_id, selection))

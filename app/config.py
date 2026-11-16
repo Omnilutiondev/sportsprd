@@ -56,6 +56,24 @@ class Settings:
     subq_max_per_cycle: int = int(os.environ.get("SUBQ_MAX_PER_CYCLE", "5"))
     subq_publish_threshold: float = float(os.environ.get("SUBQ_PUBLISH_THRESHOLD", "0.9"))
     subq_abstain_threshold: float = float(os.environ.get("SUBQ_ABSTAIN_THRESHOLD", "0.45"))
+    subq_context_daily_token_budget: int = int(
+        os.environ.get("SUBQ_CONTEXT_DAILY_TOKEN_BUDGET", "1000000")
+    )
+    subq_context_max_events_per_day: int = int(
+        os.environ.get("SUBQ_CONTEXT_MAX_EVENTS_PER_DAY", "300")
+    )
+    subq_context_max_tokens_per_request: int = int(
+        os.environ.get("SUBQ_CONTEXT_MAX_TOKENS_PER_REQUEST", "4000")
+    )
+    agnos_mode: str = os.environ.get("AGNOS_MODE", "shadow")
+    context_signals_mode: str = os.environ.get("CONTEXT_SIGNALS_MODE", "off")
+    market_consensus_mode: str = os.environ.get("MARKET_CONSENSUS_MODE", "off")
+    auto_retrain_mode: str = os.environ.get("AUTO_RETRAIN_MODE", "shadow")
+    retrain_cooldown_hours: int = int(os.environ.get("RETRAIN_COOLDOWN_HOURS", "48"))
+    retrain_min_settled: int = int(os.environ.get("RETRAIN_MIN_SETTLED", "50"))
+    outlier_watch_percentile: float = float(os.environ.get("OUTLIER_WATCH_PERCENTILE", "0.90"))
+    outlier_volatile_percentile: float = float(os.environ.get("OUTLIER_VOLATILE_PERCENTILE", "0.95"))
+    outlier_abstain_percentile: float = float(os.environ.get("OUTLIER_ABSTAIN_PERCENTILE", "0.99"))
 
 
 settings = Settings()

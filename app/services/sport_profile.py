@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+from copy import deepcopy
+
+PROFILE_VERSION = "2026.11.16"
+
+PROFILES: dict[str, dict] = {
+    "hockey": {
+        "version": PROFILE_VERSION,
+        "game_form": "invasion",
+        "scoring_dependency": "time",
+        "state_dynamics": {"reset": 0.35, "snowball": 0.45, "attrition": 0.85},
+        "baseline_family": "skellam",
+        "market_available": True,
+        "context_sources": ["dailyfaceoff", "nhl", "espn"],
+        "retraining": {
+            "min_settled": 50,
+            "cooldown_hours": 48,
+            "hard_slope": [0.8, 1.2],
+            "soft_log_loss_delta": 0.01,
+        },
+        "settlement": "final_score",
+        "calibration_slices": ["league", "season_phase"],
+    },
+    "tennis": {
+        "version": PROFILE_VERSION,
+        "game_form": "net_wall",
+        "scoring_dependency": "score",
+        "state_dynamics": {"reset": 0.85, "snowball": 0.15, "attrition": 0.35},
+        "baseline_family": "elo",
+        "market_available": True,
+        "context_sources": ["tennisabstract", "ultimatetennisstatistics", "flashscore", "espn"],
+        "retraining": {
+            "min_settled": 50,
+            "cooldown_hours": 48,
+            "hard_slope": [0.8, 1.2],
+            "soft_log_loss_delta": 0.01,
+        },
+        "settlement": "final_score",
+        "calibration_slices": ["tour", "surface", "round"],
+    },
+    "volleyball": {
+        "version": PROFILE_VERSION,
+        "game_form": "net_wall",
+        "scoring_dependency": "score",
+        "state_dynamics": {"reset": 0.80, "snowball": 0.20, "attrition": 0.50},
+        "baseline_family": "elo",
+        "market_available": False,
+        "context_sources": ["ncaa", "cev", "fivb", "espn"],
+        "retraining": {
+            "min_settled": 50,
+            "cooldown_hours": 48,
+            "hard_slope": [0.8, 1.2],
+            "soft_log_loss_delta": 0.01,
+        },
+        "settlement": "final_score",
+        "calibration_slices": ["conference", "neutral_site"],
+    },
+    "esports": {
+        "version": PROFILE_VERSION,
+        "game_form": "moba",
+        "scoring_dependency": "objective",
+        "state_dynamics": {"reset": 0.20, "snowball": 0.85, "attrition": 0.30},
+        "baseline_family": "elo",
+        "market_available": False,
+        "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
+        "retraining": {
+            "min_settled": 50,
+            "cooldown_hours": 48,
+            "hard_slope": [0.8, 1.2],
+            "soft_log_loss_delta": 0.01,
+        },
+        "settlement": "final_score",
+        "calibration_slices": ["patch", "best_of"],
+    },
+    "basketball": {
+        "version": PROFILE_VERSION,
+        "game_form": "invasion",
+        "scoring_dependency": "time",
+        "state_dynamics": {"reset": 0.25, "snowball": 0.50, "attrition": 0.80},
+        "baseline_family": "elo",
+        "market_available": True,
+        "context_sources": ["nba", "espn", "ncaa"],
+        "retraining": {
+            "min_settled": 50,
+            "cooldown_hours": 48,
+            "hard_slope": [0.8, 1.2],
+            "soft_log_loss_delta": 0.01,
+        },
+        "settlement": "final_score",
+        "calibration_slices": ["league", "rest_days"],
+    },
+}
+
+REQUIRED_KEYS = {
+    "version",
+    "game_form",
+    "scoring_dependency",
+    "state_dynamics",
+    "baseline_family",
+    "market_available",
+    "context_sources",
+    "retraining",
+    "settlement",
+    "calibration_slices",
+}
+BASELINE_FAMILIES = {"skellam", "elo", "run_distribution", "pace_efficiency", "scorecard"}
+
+
+def get(sport: str) -> dict | None:
+    profile = PROFILES.get(sport)
+    return deepcopy(profile) if profile else None
+
+
+def all_profiles() -> dict[str, dict]:
+    return deepcopy(PROFILES)
+
+
+def validate(profile: dict) -> dict:
+    missing = REQUIRED_KEYS - set(profile)
+    if missing:
+        raise ValueError(f"sport profile missing keys: {sorted(missing)}")
+    dynamics = profile["state_dynamics"]
+    for key in ("reset", "snowball", "attrition"):
+        value = dynamics.get(key)
+        if not isinstance(value, (int, float)) or not 0.0 <= float(value) <= 1.0:
+            raise ValueError(f"state_dynamics.{key} must be between 0 and 1")
+    if profile["baseline_family"] not in BASELINE_FAMILIES:
+        raise ValueError(f"unsupported baseline family: {profile['baseline_family']}")
+    retraining = profile["retraining"]
+    if int(retraining.get("cooldown_hours", 0)) != 48:
+        raise ValueError("retraining cooldown must be 48 hours")
+    if int(retraining.get("min_settled", 0)) < 1:
+        raise ValueError("retraining min_settled must be positive")
+    if not isinstance(profile["market_available"], bool):
+        raise ValueError("market_available must be boolean")
+    return profile
+
+
+def mechanism_vector(profile: dict) -> list[float]:
+    dynamics = profile["state_dynamics"]
+    return [float(dynamics["reset"]), float(dynamics["snowball"]), float(dynamics["attrition"])]
+
+
+def baseline_family(sport: str) -> str | None:
+    profile = PROFILES.get(sport)
+    return profile["baseline_family"] if profile else None
+
+
+def cooldown_hours(sport: str) -> int:
+    profile = PROFILES.get(sport)
+    return int(profile["retraining"]["cooldown_hours"]) if profile else 48
+
+
+for _name, _profile in PROFILES.items():
+    validate(_profile)

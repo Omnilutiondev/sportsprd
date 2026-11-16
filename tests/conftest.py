@@ -46,6 +46,11 @@ TABLES = [
     "subq_decisions",
     "research_requests",
     "tennis_match_stats",
+    "prediction_diagnostics",
+    "closing_snapshots",
+    "context_signals",
+    "model_monitor_windows",
+    "retraining_runs",
 ]
 
 

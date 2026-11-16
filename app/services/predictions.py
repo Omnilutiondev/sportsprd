@@ -10,7 +10,7 @@ import joblib
 
 from .. import db
 from ..adapters import subq
-from . import factors, reasoning
+from . import factors, prediction_diagnostics, reasoning
 from .common import parse_iso as _parse
 from ..config import settings
 from ..services import game
@@ -229,9 +229,13 @@ def generate(conn, horizon_days: int = 10) -> dict:
                     reasoning_lean = factor_lean = lean = None
                     checklist_summary = None
                     factor_summary = None
+                    checklist_data = None
+                    factor_data = None
                     if status == "published" and market == "moneyline":
-                        checklist_summary = reasoning.summary(conn, record["event_id"], selection)
-                        factor_summary = factors.summary(conn, record["event_id"], selection)
+                        checklist_data = reasoning.build(conn, record["event_id"], selection)
+                        factor_data = factors.build(conn, record["event_id"], selection)
+                        checklist_summary = reasoning.summarize(checklist_data)
+                        factor_summary = factors.summarize(factor_data)
                         reasoning_lean = checklist_summary.get("lean")
                         factor_lean = factor_summary.get("lean")
                         combined = (checklist_summary.get("score") or 0) + (factor_summary.get("score") or 0)
@@ -276,6 +280,19 @@ def generate(conn, horizon_days: int = 10) -> dict:
                             lean,
                         ),
                     )
+                    if market == "moneyline":
+                        prediction_diagnostics.record(
+                            conn,
+                            pred_id,
+                            record["event_id"],
+                            sport,
+                            market,
+                            probability,
+                            model_row["version"],
+                            record["features"],
+                            checklist_data,
+                            factor_data,
+                        )
                     if status == "published":
                         game.open_clock(
                             conn,

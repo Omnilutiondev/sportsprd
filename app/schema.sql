@@ -358,6 +358,96 @@ CREATE TABLE IF NOT EXISTS subq_decisions (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS prediction_diagnostics (
+    prediction_id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    model_version TEXT,
+    baseline_family TEXT,
+    baseline_probability REAL,
+    champion_probability REAL,
+    disagreement REAL,
+    conformal_lower REAL,
+    conformal_upper REAL,
+    flag TEXT NOT NULL,
+    lean TEXT,
+    confidence_score REAL,
+    data_quality REAL,
+    uncertainty REAL,
+    lean_score REAL,
+    lean_confidence REAL,
+    lean_coverage REAL,
+    lean_contributions_json TEXT,
+    components_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_diagnostics_sport ON prediction_diagnostics (sport, market, created_at);
+
+CREATE TABLE IF NOT EXISTS closing_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    lock_time TEXT,
+    consensus_probability REAL NOT NULL,
+    raw_json TEXT,
+    UNIQUE(event_id, market, provider, captured_at)
+);
+CREATE INDEX IF NOT EXISTS idx_closing_event ON closing_snapshots (event_id, market, captured_at);
+
+CREATE TABLE IF NOT EXISTS context_signals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    source TEXT NOT NULL,
+    signal TEXT NOT NULL,
+    value REAL NOT NULL,
+    confidence REAL NOT NULL,
+    evidence_json TEXT,
+    content_hash TEXT,
+    fetched_at TEXT NOT NULL,
+    UNIQUE(event_id, source, signal, content_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_context_event ON context_signals (event_id, fetched_at);
+
+CREATE TABLE IF NOT EXISTS model_monitor_windows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    model_version TEXT,
+    window_end TEXT NOT NULL,
+    n INTEGER NOT NULL,
+    log_loss REAL,
+    brier REAL,
+    calibration_slope REAL,
+    calibration_intercept REAL,
+    ece REAL,
+    flag_rate REAL,
+    status TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_monitor_sport ON model_monitor_windows (sport, market, window_end);
+
+CREATE TABLE IF NOT EXISTS retraining_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    trigger TEXT NOT NULL,
+    status TEXT NOT NULL,
+    detail TEXT,
+    champion_version TEXT,
+    challenger_version TEXT,
+    metrics_json TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    UNIQUE(sport, market, started_at)
+);
+CREATE INDEX IF NOT EXISTS idx_retraining_sport ON retraining_runs (sport, market, started_at);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL
