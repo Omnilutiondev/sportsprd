@@ -345,7 +345,17 @@ function wireResearch(container, data, eventId) {
     btn.disabled = true;
     btn.textContent = "Searching…";
     try {
-      await postJSON(`${API}/events/${eventId}/research`);
+      const result = await postJSON(`${API}/events/${eventId}/research`);
+      if (result.provider === "cooldown") {
+        btn.disabled = false;
+        btn.textContent = "Try again in a few minutes";
+        return;
+      }
+      if (result.provider === "not_published") {
+        btn.disabled = false;
+        btn.textContent = "No published estimate for this event";
+        return;
+      }
       const refreshed = await getJSON(`${API}/events/${eventId}/reasoning`);
       container.replaceChildren(...reasoningRows(refreshed));
       wireResearch(container, refreshed, eventId);

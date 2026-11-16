@@ -36,6 +36,7 @@ that file still apply.
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | ESPN public scoreboard | NCAA women's volleyball fixtures/results | free, no key | 6 h | fixtures, scores |
+| NCAA API (henrygd mirror) | NCAA volleyball team aces/set, blocks/set, hitting %, W-L | free, no key, 3 req/s | 24 h | serve and block checks |
 | OpenDota | Dota 2 pro series history | free, no key | 6 h | series history |
 | Liquipedia | Dota 2 upcoming fixtures | free, CC-BY-SA 3.0, rate-limited | 6 h | fixtures |
 | PandaScore | Dota 2 fixtures/results | key, free tier | 6 h | fixtures, results |
@@ -47,6 +48,7 @@ Blocked or unusable at time of writing:
 - PuckPedia: Cloudflare 403. No line-combination or injury data.
 - TheSportsDB, Sofascore: 403.
 - ESPN volleyball roster/stat endpoints: empty or 404.
+- FIVB VIS (working, no key) and CEV Umbraco (working, no key) cover international and European volleyball with rosters and heights; not yet wired because the volleyball model is trained on NCAA only. API-Sports volleyball has a free tier but requires signup.
 - Odds feeds for volleyball and esports: none on the current free tiers.
 
 ## 4. How a checklist item is populated
@@ -102,7 +104,7 @@ the lead and MLOps reviewer.
 
 - Starting goalie confirmation, line combinations and injuries are not in a free
   structured feed. Primary-goalie quality is shown; confirmation is not claimed.
-- Volleyball roster, height, reception and serve-error data remain unavailable.
+- Volleyball roster heights, setter/libero availability, reception and transition data remain unavailable. Aces/set and blocks/set are populated from the NCAA API; service errors are not in that feed.
 - Court speed and unforced-error data are not available.
 - Dota 2 map-pool and side-selection items are marked not applicable.
 - Public-sentiment, scrim-rumour, ping and LAN/online signals have no reliable feed.

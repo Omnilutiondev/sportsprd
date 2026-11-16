@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 CHECKLISTS = {
@@ -402,6 +403,22 @@ def _mp_goalie(conn, event, side: str) -> dict | None:
     return goalies.get(row["abbreviation"])
 
 
+def _ncaa_team(conn, event, side: str) -> dict | None:
+    teams = _fact(conn, "ncaa_volleyball_stats").get("teams") or {}
+    name = event[f"{side}_name"] or ""
+    key = re.sub(r"[^a-z0-9]", "", name.lower())
+    if key in teams:
+        return teams[key]
+    matches = [
+        (candidate, row)
+        for candidate, row in teams.items()
+        if len(candidate) > 3 and (candidate in key or key in candidate)
+    ]
+    if matches:
+        return max(matches, key=lambda pair: len(pair[0]))[1]
+    return None
+
+
 def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, str | None] | None:
     sport = event["sport"]
     favourite = selection if selection in ("home", "away") else "home"
@@ -666,6 +683,37 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 return "flag", detail + f" {leader} leads despite being the model underdog.", leader_side
         lean = leader_side if max(home_wins, away_wins) >= 3 else None
         return "clear", detail, lean
+
+    if item_id in ("serve_error", "height_block"):
+        home = _ncaa_team(conn, event, "home")
+        away = _ncaa_team(conn, event, "away")
+        if not home or not away:
+            return None
+        if item_id == "serve_error":
+            home_rate = home.get("aces_per_set")
+            away_rate = away.get("aces_per_set")
+            if home_rate is None or away_rate is None:
+                return None
+            detail = (
+                f"Aces per set: {event['home_name']} {home_rate:.2f}, "
+                f"{event['away_name']} {away_rate:.2f}. Service errors are not in this feed."
+            )
+            if abs(home_rate - away_rate) >= 0.4:
+                lean = "home" if home_rate > away_rate else "away"
+                return "flag", detail + " One side serves at a clearly higher ace rate.", lean
+            return "clear", detail, None
+        home_rate = home.get("blocks_per_set")
+        away_rate = away.get("blocks_per_set")
+        if home_rate is None or away_rate is None:
+            return None
+        detail = (
+            f"Blocks per set: {event['home_name']} {home_rate:.2f}, "
+            f"{event['away_name']} {away_rate:.2f}. Roster heights are not in this feed."
+        )
+        if abs(home_rate - away_rate) >= 0.5:
+            lean = "home" if home_rate > away_rate else "away"
+            return "flag", detail + " Clear block disparity at the net.", lean
+        return "clear", detail, None
 
     if item_id == "home_away":
         splits = _home_away_splits(conn, event)

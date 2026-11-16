@@ -137,3 +137,21 @@ def test_tennis_surface_alias_and_handedness(conn):
     assert "Hard" in surface["detail"]
     assert hand["status"] == "clear"
     assert "Lefty is left-handed" in hand["detail"]
+
+
+def test_volleyball_serve_and_block_use_ncaa_stats(conn):
+    _team(conn, "v1", "Nebraska Cornhuskers", "volleyball", "NCAA")
+    _team(conn, "v2", "Iowa Hawkeyes", "volleyball", "NCAA")
+    _event(conn, "next", "volleyball", _iso(1), "v1", "v2")
+    game.set_fact(conn, "ncaa_volleyball_stats", {"teams": {
+        "nebraska": {"name": "Nebraska", "aces_per_set": 2.1, "blocks_per_set": 3.4},
+        "iowa": {"name": "Iowa", "aces_per_set": 1.0, "blocks_per_set": 1.8},
+    }})
+    data = reasoning.build(conn, "next", selection="home")
+    serve = _item(data, "serve_error")
+    block = _item(data, "height_block")
+    assert serve["status"] == "flag"
+    assert serve["lean"] == "home"
+    assert "Aces per set" in serve["detail"]
+    assert block["status"] == "flag"
+    assert block["lean"] == "home"

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dota, espn_volleyball, evidence, moneypuck, nhl, odds, pandascore, search, therundown  # noqa: E402
+from app.adapters import dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, pandascore, search, therundown  # noqa: E402
 from app.services import game, journal, predictions, queue, settlement  # noqa: E402
 
 
@@ -89,6 +89,16 @@ def _nhl_stats_job(conn, payload):
         return {"skipped": True}
     try:
         result = nhl.refresh_team_stats(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    return result
+
+
+def _ncaa_volleyball_job(conn, payload):
+    if not _due(conn, "ncaa_volleyball_stats", 24):
+        return {"skipped": True}
+    try:
+        result = ncaa_volleyball.refresh(conn)
     except Exception as exc:  # noqa: BLE001
         return {"error": str(exc)[:200]}
     return result
@@ -199,6 +209,7 @@ def main() -> int:
                 "rundown",
                 "nhl_stats",
                 "moneypuck",
+                "ncaa_volleyball",
                 "volleyball",
                 "esports",
                 "odds",
@@ -223,6 +234,7 @@ def main() -> int:
                 "rundown": handler("rundown", _rundown_job),
                 "nhl_stats": handler("nhl_stats", _nhl_stats_job),
                 "moneypuck": handler("moneypuck", _moneypuck_job),
+                "ncaa_volleyball": handler("ncaa_volleyball", _ncaa_volleyball_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),
