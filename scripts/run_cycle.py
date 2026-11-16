@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, tennis_surface, therundown  # noqa: E402
-from app.services import game, journal, model_monitor, predictions, queue, settlement  # noqa: E402
+from app.services import game, journal, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -112,6 +112,19 @@ def _opendota_job(conn, payload):
     except Exception as exc:  # noqa: BLE001
         return {"error": str(exc)[:200]}
     return result
+
+
+def _closing_snapshot_job(conn, payload):
+    if not _due(conn, "closing_snapshots", 5 / 60):
+        return {"skipped": True}
+    results = {}
+    for sport in ("hockey", "tennis"):
+        try:
+            results[sport] = market_consensus.capture(conn, sport)
+        except Exception as exc:  # noqa: BLE001
+            results[sport] = {"error": str(exc)[:200]}
+    game.set_fact(conn, "closing_snapshots", results)
+    return results
 
 
 def _monitor_job(conn, payload):
@@ -264,6 +277,7 @@ def main() -> int:
                 "tennis_surface",
                 "dailyfaceoff",
                 "monitor",
+                "closing_snapshot",
                 "volleyball",
                 "esports",
                 "odds",
@@ -293,6 +307,7 @@ def main() -> int:
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),
                 "dailyfaceoff": handler("dailyfaceoff", _dailyfaceoff_job),
                 "monitor": handler("monitor", _monitor_job),
+                "closing_snapshot": handler("closing_snapshot", _closing_snapshot_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),

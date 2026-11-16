@@ -90,6 +90,7 @@ Blocked or unusable at time of writing:
 | NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
 | DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
 | Challenger diagnostics and model monitor windows | 1 h | MLOps |
+| Internal closing snapshots (hockey/tennis, mode-gated) | 5 min | MLOps |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
 | Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app import db
-from app.services import model_monitor, outlier_shield, prediction_diagnostics, sport_profile
+from app.services import market_consensus, model_monitor, outlier_shield, prediction_diagnostics, sport_profile
 
 
 def test_sport_profiles_validate_and_share_48h_cooldown():
@@ -154,3 +155,31 @@ def test_given_recent_retraining_run_when_cooldown_checked_then_48h_window_is_ac
             (now,),
         )
     assert model_monitor._cooldown_active(conn, "hockey", "moneyline") is True
+
+
+def test_given_odds_snapshot_when_consensus_runs_then_probability_is_de_vigged(conn):
+    now = db.utcnow()
+    start = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat().replace("+00:00", "Z")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('h1','hockey','NHL','Bruins','BOS','test',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) VALUES ('a1','hockey','NHL','Rangers','NYR','test',?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','hockey','NHL',?,'h1','a1','scheduled',0,'test',?,?)",
+            (start, now, now),
+        )
+        for side, price in (("Bruins", 1.80), ("Rangers", 2.20)):
+            conn.execute(
+                "INSERT INTO odds_normalized (event_id, provider, market, side, line, decimal_odds, captured_at) "
+                "VALUES ('e1','test','h2h',?,NULL,?,?)",
+                (side, price, now),
+            )
+    probability = market_consensus.consensus_probability(conn, "e1", "Bruins")
+    assert probability == pytest.approx((1 / 1.8) / ((1 / 1.8) + (1 / 2.2)), abs=1e-4)
+    assert market_consensus.capture(conn, "hockey") == {"skipped": "market consensus disabled"}
