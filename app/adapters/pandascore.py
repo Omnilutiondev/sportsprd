@@ -52,9 +52,13 @@ def _resolve(lookup: dict[str, str], name: str) -> str | None:
         return None
     if key in lookup:
         return lookup[key]
-    for candidate, team_id in lookup.items():
-        if len(candidate) > 3 and (candidate in key or key in candidate):
-            return team_id
+    matches = [
+        (candidate, team_id)
+        for candidate, team_id in lookup.items()
+        if len(candidate) > 3 and (candidate in key or key in candidate)
+    ]
+    if matches:
+        return max(matches, key=lambda pair: len(pair[0]))[1]
     return None
 
 
@@ -86,20 +90,24 @@ def _start(match: dict) -> datetime | None:
         return None
 
 
-def _find_event(conn, home_id: str, away_id: str, start: datetime):
-    rows = conn.execute(
-        "SELECT id, start_time_utc, home_team_id, away_team_id FROM events WHERE sport = 'esports' "
-        "AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))",
-        (home_id, away_id, away_id, home_id),
-    ).fetchall()
+def _find_event(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
+    query = (
+        "SELECT id, start_time_utc, home_team_id, away_team_id, is_final FROM events WHERE sport = 'esports' "
+        "AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))"
+    )
+    if open_only:
+        query += " AND is_final = 0"
+    rows = conn.execute(query, (home_id, away_id, away_id, home_id)).fetchall()
+    best = None
+    best_gap = None
     for row in rows:
         try:
             gap = abs((datetime.fromisoformat(row["start_time_utc"].replace("Z", "+00:00")) - start).total_seconds())
         except ValueError:
             continue
-        if gap <= 48 * 3600:
-            return row
-    return None
+        if gap <= 48 * 3600 and (best_gap is None or gap < best_gap):
+            best, best_gap = row, gap
+    return best
 
 
 def refresh(conn) -> dict:
@@ -174,7 +182,7 @@ def refresh(conn) -> dict:
             away_id = _resolve(lookup, away.get("name") or "")
             if not home_id or not away_id:
                 continue
-            event = _find_event(conn, home_id, away_id, start)
+            event = _find_event(conn, home_id, away_id, start, open_only=True)
             if not event:
                 continue
             results = match.get("results") or []

@@ -83,3 +83,24 @@ def test_fetch_event_caches_search_results(conn, monkeypatch):
     assert first["linked"] == 1
     assert second["provider"] == "cache"
     assert len(calls) == 1
+
+
+def test_fetch_event_rejects_non_http_urls(conn, monkeypatch):
+    _seed(conn)
+    monkeypatch.setattr(
+        search,
+        "search",
+        lambda *a, **k: ([{"title": "Bad", "url": "javascript:alert(1)", "snippet": "x", "published": None}], "tavily"),
+    )
+    result = search.fetch_event(conn, "e2")
+    assert result["linked"] == 0
+    assert conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = 'e2'").fetchone()["n"] == 0
+
+
+def test_fetch_event_requires_published_prediction(conn, monkeypatch):
+    _seed(conn)
+    called = []
+    monkeypatch.setattr(search, "search", lambda *a, **k: (called.append(1), ([], "none"))[1])
+    result = search.fetch_event(conn, "e3")
+    assert result["provider"] == "not_published"
+    assert called == []

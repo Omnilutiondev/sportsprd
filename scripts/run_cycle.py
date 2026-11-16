@@ -110,6 +110,7 @@ def _moneypuck_job(conn, payload):
     try:
         result = moneypuck.refresh(conn)
     except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "moneypuck_stats", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
     return result
 

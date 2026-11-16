@@ -77,6 +77,28 @@ function errorState(label, retry) {
 
 /* ---------- age gate ---------- */
 
+function wireNav() {
+  const toggle = $("#nav-toggle");
+  const nav = $("#head-nav");
+  if (!toggle || !nav) return;
+  const close = () => {
+    nav.classList.remove("open");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Open menu");
+  };
+  toggle.addEventListener("click", () => {
+    const open = !nav.classList.contains("open");
+    nav.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  });
+  nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", close));
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") close(); });
+  document.addEventListener("click", (ev) => {
+    if (!nav.contains(ev.target) && !toggle.contains(ev.target)) close();
+  });
+}
+
 function initGate() {
   const gate = $("#gate");
   const enter = $("#gate-enter");
@@ -243,11 +265,12 @@ function reasoningRows(data) {
   const wrap = el("div", { class: "reasoning" });
   const home = data.event.home || "Home";
   const away = data.event.away || "Away";
+  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Dota 2" })[data.event.sport] || "Sport";
   const leanText = data.lean === "home"
-    ? `Reasoning favours ${home}`
+    ? `${sport} reasoning leans ${home}`
     : data.lean === "away"
-      ? `Reasoning favours ${away}`
-      : "Reasoning: no clear lean";
+      ? `${sport} reasoning leans ${away}`
+      : `${sport} reasoning: no clear lean`;
   wrap.append(el("p", { class: `factor-summary${data.lean ? " favoured" : ""}`, text: leanText }));
   wrap.append(el("p", { class: "insight-note", text: data.note }));
   data.sections.forEach((section, index) => {
@@ -297,12 +320,14 @@ function factorRows(data) {
   const wrap = el("div", { class: "reasoning" });
   const home = data.event.home || "Home";
   const away = data.event.away || "Away";
+  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Dota 2" })[data.event.sport] || "Sport";
   const leanText = data.lean === "home"
-    ? `Factors favour ${home}`
+    ? `${sport} factors lean ${home}`
     : data.lean === "away"
-      ? `Factors favour ${away}`
-      : "No clear factor lean";
+      ? `${sport} factors lean ${away}`
+      : `No clear ${sport.toLowerCase()} factor lean`;
   wrap.append(el("p", { class: `factor-summary${data.lean ? " favoured" : ""}`, text: leanText }));
+  wrap.append(el("p", { class: "insight-note", text: "Statistical lean, not a recommendation. The card highlight refreshes every 30 minutes; this panel is live." }));
   data.sections.forEach((section, index) => {
     const checked = section.items.filter((item) => item.status !== "unavailable").length;
     const details = el("details", { class: "acc" },
@@ -475,13 +500,15 @@ function gameCard(event, ml, totals) {
           )
         : null,
     el("div", { class: "card-foot" },
-      el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
-      el("span", { class: `chip${lean ? " lean" : ""}`, text: lean ? `lean ${lean === "home" ? home : away}` : "lean tie" }),
-      el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
-      el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
-      detailsBtn,
-      factorsBtn,
-      reasoningBtn,
+      el("div", { class: "card-meta" },
+        el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
+        el("span", { class: `chip${lean ? " lean" : ""}`, text: lean ? `lean ${lean === "home" ? home : away}` : "lean tie" }),
+        el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
+        el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
+      ),
+      el("div", { class: "card-actions", role: "group", "aria-label": "Event views" },
+        detailsBtn, factorsBtn, reasoningBtn,
+      ),
     ),
     details,
     factorsPanel,
@@ -975,6 +1002,7 @@ async function loadOps() {
   }
 }
 
+wireNav();
 initGate();
 loadStatus();
 loadBoard();

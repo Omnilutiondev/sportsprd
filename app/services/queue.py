@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from .. import db
+from . import redact
 
 log = logging.getLogger("sportsprd.queue")
 
@@ -74,13 +75,13 @@ def fail(conn, job_id: str, error: str) -> str:
         if attempts >= MAX_ATTEMPTS:
             conn.execute(
                 "UPDATE jobs SET status = 'dead', lease_until = NULL, last_error = ?, updated_at = ? WHERE id = ?",
-                (error[:500], db.utcnow(), job_id),
+                (redact.text(error)[:500], db.utcnow(), job_id),
             )
             return "dead"
         backoff = timedelta(seconds=60 * attempts)
         conn.execute(
             "UPDATE jobs SET status = 'pending', lease_until = NULL, last_error = ?, run_after = ?, updated_at = ? WHERE id = ?",
-            (error[:500], _iso(now + backoff), db.utcnow(), job_id),
+            (redact.text(error)[:500], _iso(now + backoff), db.utcnow(), job_id),
         )
         return "retry"
 

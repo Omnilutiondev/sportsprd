@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import time
@@ -9,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from .. import db
-from ..services import journal
+from ..services import game, journal
 from .evidence import clean
 
 log = logging.getLogger("sportsprd.search")
@@ -159,11 +160,21 @@ def fetch_event(conn, event_id: str) -> dict | None:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(last["requested_at"].replace("Z", "+00:00"))).total_seconds()
         if age < 600:
             return {"linked": 0, "existing": 0, "provider": "cooldown"}
+    budget_row = conn.execute("SELECT value_json FROM board_facts WHERE key = 'research_budget'").fetchone()
+    today = datetime.now(timezone.utc).date().isoformat()
+    try:
+        budget = json.loads(budget_row["value_json"]) if budget_row else {}
+    except (TypeError, ValueError):
+        budget = {}
+    used = int(budget.get("count") or 0) if budget.get("date") == today else 0
+    if used >= 40:
+        return {"linked": 0, "existing": 0, "provider": "budget"}
     with db.tx(conn):
         conn.execute(
             "INSERT OR REPLACE INTO research_requests (event_id, requested_at) VALUES (?, ?)",
             (event_id, db.utcnow()),
         )
+    game.set_fact(conn, "research_budget", {"date": today, "count": used + 1})
     linked, provider = _fetch(conn, event, db.utcnow())
     return {"linked": linked, "existing": 0, "provider": provider}
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
 from ..adapters import search as search_adapter
-from ..services import analytics, brief, factors, game, insights, journal, queue, reasoning
+from ..services import analytics, brief, factors, game, insights, journal, queue, reasoning, redact
 
 router = APIRouter(prefix="/api/v1")
 
@@ -143,7 +143,7 @@ def event_research(event_id: str):
 
 def _selection(conn, event_id: str) -> str | None:
     row = conn.execute(
-        "SELECT selection FROM predictions WHERE event_id = ? AND market = 'moneyline' "
+        "SELECT selection FROM predictions WHERE event_id = ? AND market = 'moneyline' AND status = 'published' "
         "ORDER BY created_at DESC LIMIT 1",
         (event_id,),
     ).fetchone()
@@ -315,7 +315,13 @@ def evidence(event_id: str | None = None, limit: int = Query(20, ge=1, le=100)):
         ).fetchall()
     finally:
         conn.close()
-    return {"count": len(rows), "evidence": [dict(r) for r in rows]}
+    return {
+        "count": len(rows),
+        "evidence": [
+            {**dict(r), "snippet": redact.snippet(r["snippet"])}
+            for r in rows
+        ],
+    }
 
 
 @router.get("/status")

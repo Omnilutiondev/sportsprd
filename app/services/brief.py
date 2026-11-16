@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from . import analytics
+from . import analytics, redact
 
 
 def prediction_brief(conn, prediction_id: str) -> dict | None:
@@ -37,7 +37,7 @@ def prediction_brief(conn, prediction_id: str) -> dict | None:
             snapshot = {"features": json.loads(snap["features_json"]), "created_at": snap["created_at"]}
 
     evidence = [
-        dict(r)
+        {**dict(r), "snippet": redact.snippet(r["snippet"])}
         for r in conn.execute(
             "SELECT source, url, title, snippet, published_at, retrieved_at, reliability "
             "FROM evidence WHERE event_id = ? ORDER BY retrieved_at DESC LIMIT 5",

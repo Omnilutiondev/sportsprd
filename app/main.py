@@ -52,7 +52,8 @@ _hits_lock = threading.Lock()
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        # Apache appends the real peer address at the end; the first value is client-controlled.
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
@@ -72,8 +73,12 @@ async def rate_limit(request: Request, call_next):
             )
         bucket.append(now)
         if len(_hits) > 5000:
-            for key in [k for k, v in _hits.items() if not v][:1000]:
+            cutoff = now - RATE_WINDOW_SECONDS
+            stale = [k for k, v in _hits.items() if not v or v[-1] < cutoff]
+            for key in stale[:2000]:
                 _hits.pop(key, None)
+            if len(_hits) > 20000:
+                _hits.clear()
     return await call_next(request)
 
 

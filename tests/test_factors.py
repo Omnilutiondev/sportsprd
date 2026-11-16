@@ -118,4 +118,20 @@ def test_volleyball_reports_unavailable_without_lean(conn):
     _event(conn, "e1", "volleyball", _iso(1), "v1", "v2")
     data = factors.build(conn, "e1", None)
     assert data["lean"] is None
-    assert data["summary"]["unavailable"] == 11
+    assert data["summary"]["unavailable"] == 7
+
+
+def test_defending_champion_tolerates_missing_away_score(conn):
+    _team(conn, "p1", "Champion", "tennis", "ATP")
+    _team(conn, "p2", "Challenger", "tennis", "ATP")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, venue, status, is_final, "
+            "home_score, away_score, round, source, ingested_at, updated_at) VALUES "
+            "('old','tennis','ATP',?, 'p1','p2','Test Open','final',1,1,NULL,'F','test',?,?)",
+            (_iso(-365), db.utcnow(), db.utcnow()),
+        )
+    _event(conn, "e1", "tennis", _iso(1), "p1", "p2", venue="Test Open")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "defending_champion")
+    assert item["status"] == "neutral"

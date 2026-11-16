@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Iterator
 
 from .. import db
+from . import redact
 
 log = logging.getLogger("sportsprd.journal")
 
@@ -88,7 +89,7 @@ def record_provider_attempt(conn, provider: str, operation: str, status: str, la
     with db.tx(conn):
         conn.execute(
             "INSERT INTO provider_attempts (provider, operation, status, latency_ms, detail, attempted_at) VALUES (?,?,?,?,?,?)",
-            (provider, operation, status, latency_ms, detail, time_now()),
+            (provider, operation, status, latency_ms, redact.text(detail) if detail else None, time_now()),
         )
 
 

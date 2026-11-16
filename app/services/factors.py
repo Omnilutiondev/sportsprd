@@ -132,28 +132,42 @@ def _market_drift(conn, event, selection):
     return "neutral", "No material market move since the first snapshot.", None
 
 
+def _implied_by_line(rows: list[dict]) -> dict[str, float]:
+    lines = [abs(float(row["line"])) for row in rows if row.get("line") is not None]
+    if not lines:
+        return {}
+    counts: dict[float, int] = {}
+    for line in lines:
+        counts[line] = counts.get(line, 0) + 1
+    target = max(counts, key=lambda value: counts[value])
+    selected = [row for row in rows if row.get("line") is not None and abs(float(row["line"])) == target]
+    return _implied(selected)
+
+
 def _puck_line(conn, event, selection):
     captures = _odds_captures(conn, event["id"], "spreads")
     if not captures:
         return None
     rows = captures[-1][1]
-    implied = _implied(rows)
+    implied = _implied_by_line(rows)
     if not implied:
         return None
     favourite = selection if selection in ("home", "away") else None
     if not favourite:
-        return "neutral", "No model favourite to compare against the puck line.", None
+        return "neutral", "No model favourite to compare against the spread.", None
     fav_name = event["home_name"] if favourite == "home" else event["away_name"]
     dog_name = event["away_name"] if favourite == "home" else event["home_name"]
     fav_prob = next((prob for name, prob in implied.items() if _same(name, fav_name)), None)
     dog_prob = next((prob for name, prob in implied.items() if _same(name, dog_name)), None)
     if fav_prob is None or dog_prob is None:
         return None
-    if fav_prob >= 0.55:
-        return "favours_home" if favourite == "home" else "favours_away", "Puck-line pricing supports the favourite covering the spread.", favourite
-    if dog_prob >= 0.55:
-        return "favours_away" if favourite == "home" else "favours_home", "Puck-line pricing implies a tight, low-margin game.", "away" if favourite == "home" else "home"
-    return "neutral", "Puck-line pricing is close to a coin flip.", None
+    fav_line = next((row["line"] for row in rows if _same(row["side"], fav_name) and row.get("line") is not None), None)
+    dog_line = next((row["line"] for row in rows if _same(row["side"], dog_name) and row.get("line") is not None), None)
+    if fav_prob >= 0.55 and fav_line is not None and fav_line < 0:
+        return "favours_home" if favourite == "home" else "favours_away", "Spread pricing supports the favourite giving the handicap.", favourite
+    if dog_prob >= 0.55 and dog_line is not None and dog_line > 0:
+        return "favours_away" if favourite == "home" else "favours_home", "Spread pricing implies a tight, low-margin game.", "away" if favourite == "home" else "home"
+    return "neutral", "Spread pricing is close to a coin flip.", None
 
 
 def _tz(abbrev: str | None) -> int | None:
@@ -191,9 +205,12 @@ def _jet_lag(conn, event):
         if previous_tz is None or current_tz is None:
             continue
         local_hour = (start.hour + current_tz) % 24
-        if previous_tz - current_tz >= 2 and local_hour <= 16:
+        if current_tz - previous_tz >= 2 and local_hour <= 16:
             flags.append((side, event["home_name"] if side == "home" else event["away_name"], previous_tz, current_tz))
     if not flags:
+        previous = [_previous_game(conn, event, event["home_team_id"]), _previous_game(conn, event, event["away_team_id"])]
+        if not any(previous):
+            return None
         return "clear", "No west-to-east early-start travel pattern detected.", None
     parts = [
         f"{name} travelled {abs(prev - curr)} time zones east for a {(start.hour + curr) % 24:02d}:00 local start"
@@ -212,6 +229,8 @@ def _road_trip(conn, event):
         "AND start_time_utc < ? AND (home_team_id = ? OR away_team_id = ?) ORDER BY start_time_utc DESC LIMIT 12",
         (event["start_time_utc"], event["away_team_id"], event["away_team_id"]),
     ).fetchall()
+    if not rows:
+        return None
     streak = 1  # the current game is a road game
     for row in rows:
         if row["away_team_id"] == event["away_team_id"]:
@@ -250,7 +269,7 @@ def _defending_champion(conn, event):
             "AND (home_team_id = ? OR away_team_id = ?)",
             (venue, since, until, team_id, team_id),
         ).fetchone()
-        if not row or row["home_score"] is None:
+        if not row or row["home_score"] is None or row["away_score"] is None:
             continue
         won = (row["home_score"] > row["away_score"]) == (row["home_team_id"] == team_id)
         if won:
@@ -297,7 +316,7 @@ def _clinch(conn, event):
         return None
     stats = _fact(conn, "nhl_team_stats").get("teams") or {}
     day = _parse(event["start_time_utc"]).date()
-    if day.month < 3:
+    if day.month < 3 or day.month > 5:
         return "clear", "Not in the late-season clinch window.", None
     risks = []
     for side, team_id, label in (("home", event["home_team_id"], event["home_name"]), ("away", event["away_team_id"], event["away_name"])):
@@ -335,7 +354,7 @@ def _goalie_quality(conn, event):
     return "neutral", detail, None
 
 
-def _item(conn, event, selection, item_id: str, label: str, weight: int) -> dict:
+def _item(conn, event, selection, item_id: str, label: str, weight: int, reason: str) -> dict:
     checks = {
         "market_drift": lambda: _market_drift(conn, event, selection),
         "puck_line": lambda: _puck_line(conn, event, selection),
@@ -348,50 +367,87 @@ def _item(conn, event, selection, item_id: str, label: str, weight: int) -> dict
         "clinch": lambda: _clinch(conn, event),
         "goalie_quality": lambda: _goalie_quality(conn, event),
     }
-    if item_id == "sentiment":
-        return {"id": item_id, "label": label, "status": "unavailable", "detail": UNAVAILABLE[item_id], "lean": None, "weight": weight}
+    if item_id not in checks:
+        return {"id": item_id, "label": label, "status": "unavailable", "detail": reason, "lean": None, "weight": weight}
     result = checks[item_id]()
     if result is None:
-        return {"id": item_id, "label": label, "status": "unavailable", "detail": UNAVAILABLE.get(item_id, "No data source."), "lean": None, "weight": weight}
+        return {"id": item_id, "label": label, "status": "unavailable", "detail": reason, "lean": None, "weight": weight}
     status, detail, lean = result
     if status not in ("favours_home", "favours_away", "neutral"):
         status = "favours_home" if lean == "home" else "favours_away" if lean == "away" else "neutral"
     return {"id": item_id, "label": label, "status": status, "detail": detail, "lean": lean, "weight": weight}
 
 
-CHECKLIST = [
-    (
-        "Market mechanics",
-        [
-            ("market_drift", "Market drift since the first snapshot", 2),
-            ("puck_line", "Puck-line asymmetry", 2),
-        ],
-    ),
-    (
-        "Travel and environment",
-        [
-            ("jet_lag", "Time-zone jet lag", 1),
-            ("road_trip", "Extended road trip", 1),
-            ("altitude", "Altitude and ball flight", 1),
-        ],
-    ),
-    (
-        "Motivation and incentive",
-        [
-            ("defending_champion", "Defending champion motivation", 1),
-            ("qualifier_fatigue", "Recent match load", 1),
-            ("trade_deadline", "Trade-deadline distraction", 1),
-            ("clinch", "Late-season clinch risk", 1),
-        ],
-    ),
-    (
-        "Hype and regression",
-        [
-            ("goalie_quality", "Goalie quality vs public sentiment", 1),
-            ("sentiment", "Public sentiment inflation", 1),
-        ],
-    ),
-]
+CHECKLISTS = {
+    "hockey": [
+        ("Market mechanics", [
+            ("market_drift", "Line drift before puck drop", 2, "No market snapshots yet."),
+            ("puck_line", "Puck-line asymmetry", 2, "No puck-line feed."),
+        ]),
+        ("Travel and environment", [
+            ("jet_lag", "Time-zone jet lag", 1, "Travel data is unavailable."),
+            ("road_trip", "Extended road trip", 1, "Schedule data is unavailable."),
+        ]),
+        ("Motivation and incentive", [
+            ("clinch", "Playoff clinch trap", 1, "Standings are unavailable."),
+            ("trade_deadline", "Trade-deadline distraction", 1, "Roster data is unavailable."),
+        ]),
+        ("Hype and regression", [
+            ("goalie_quality", "Hot goalie over-correction", 1, "Goalie data is unavailable."),
+        ]),
+    ],
+    "tennis": [
+        ("Market mechanics", [
+            ("market_drift", "Inverted favourite drift", 2, "No market snapshots yet."),
+            ("puck_line", "Handicap divergence", 2, "No handicap feed."),
+        ]),
+        ("Travel and environment", [
+            ("altitude", "Altitude and ball physics", 1, "Venue altitude is unknown."),
+            ("conditions", "Conditions shift (indoor/outdoor)", 1, "Court and weather conditions are not ingested."),
+        ]),
+        ("Motivation and incentive", [
+            ("defending_champion", "Defending champion motivation", 1, "Tournament history is unavailable."),
+            ("qualifier_fatigue", "Qualifier fatigue", 1, "Recent match load is unavailable."),
+        ]),
+        ("Hype and regression", [
+            ("sentiment", "Young prodigy sentiment", 1, "No sentiment feed is ingested."),
+        ]),
+    ],
+    "volleyball": [
+        ("Market mechanics", [
+            ("market_drift", "Total-points line compression", 2, "No volleyball odds feed."),
+            ("puck_line", "Set-handicap drift", 2, "No volleyball handicap feed."),
+        ]),
+        ("Travel and environment", [
+            ("conditions", "Ceiling height and depth perception", 1, "Arena geometry is not ingested."),
+            ("bus_travel", "Regional bus travel", 1, "Travel data is unavailable."),
+        ]),
+        ("Motivation and incentive", [
+            ("pool_tanking", "Pool-stage strategic tanking", 1, "NCAA fixtures are not pool-stage tournaments."),
+            ("relegation", "Relegation desperation", 1, "NCAA volleyball has no relegation."),
+        ]),
+        ("Hype and regression", [
+            ("sentiment", "National-team halo", 1, "No sentiment feed is ingested."),
+        ]),
+    ],
+    "esports": [
+        ("Market mechanics", [
+            ("market_drift", "Scrim-rumour odds collapse", 2, "No esports odds feed."),
+            ("puck_line", "Map/hero handicap discrepancy", 2, "No map or handicap feed."),
+        ]),
+        ("Travel and environment", [
+            ("conditions", "Server location and ping tax", 1, "Server and latency data are not ingested."),
+            ("jet_lag", "LAN stage acclimation", 1, "Travel and LAN data are not ingested."),
+        ]),
+        ("Motivation and incentive", [
+            ("hangover", "Post-championship hangover", 1, "Trophy history and motivation are not modelled."),
+            ("saving", "Saving strategies before a major", 1, "Strategic intent is not observable."),
+        ]),
+        ("Hype and regression", [
+            ("sentiment", "Clutch legacy inflation", 1, "No sentiment feed is ingested."),
+        ]),
+    ],
+}
 
 
 def build(conn, event_id: str, selection: str | None = None) -> dict | None:
@@ -401,12 +457,10 @@ def build(conn, event_id: str, selection: str | None = None) -> dict | None:
     sections = []
     counts = {"favours_home": 0, "favours_away": 0, "neutral": 0, "unavailable": 0}
     score = 0
-    for title, items in CHECKLIST:
+    for title, items in CHECKLISTS.get(event["sport"], []):
         rendered = []
-        for item_id, label, weight in items:
-            if item_id == "puck_line" and event["sport"] != "hockey":
-                label = "Spread asymmetry"
-            item = _item(conn, event, selection, item_id, label, weight)
+        for item_id, label, weight, reason in items:
+            item = _item(conn, event, selection, item_id, label, weight, reason)
             counts[item["status"]] = counts.get(item["status"], 0) + 1
             if item["status"] == "favours_home":
                 score += weight
@@ -440,7 +494,7 @@ def summary(conn, event_id: str, selection: str | None = None) -> dict:
         f"{item['label']}: {item['detail']}"
         for section in data["sections"]
         for item in section["items"]
-        if item["status"] in ("flag", "favours_home", "favours_away") and item["status"] != "neutral"
+        if item["status"] in ("favours_home", "favours_away")
     ]
     return {
         "available": True,

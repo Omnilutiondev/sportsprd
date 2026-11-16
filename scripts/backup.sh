@@ -20,9 +20,11 @@ mkdir -p "$TMP/sportsprd"
 mv "$TMP/sports.sqlite" "$TMP/sportsprd/sports.sqlite"
 cp -a /opt/sports-prediction/models/artifacts "$TMP/sportsprd/models" 2>/dev/null || true
 cp -a /opt/sports-prediction/reports "$TMP/sportsprd/reports" 2>/dev/null || true
-install -m 600 /etc/sports-prediction/env "$TMP/sportsprd/env"
 
 tar -czf "$DEST/sportsprd-$STAMP.tar.gz" -C "$TMP" sportsprd
+chmod 600 "$DEST/sportsprd-$STAMP.tar.gz"
+chmod 750 "$DEST"
 rm -f "$DEST"/sports-*.sqlite.gz
 ls -1t "$DEST"/sportsprd-*.tar.gz | tail -n +8 | xargs -r rm -f
+chmod 640 "$DB" 2>/dev/null || true
 echo "backup written: $DEST/sportsprd-$STAMP.tar.gz"

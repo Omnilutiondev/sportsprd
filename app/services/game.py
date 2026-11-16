@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from .. import db
+from . import redact
 
 
 def _iso(dt: datetime) -> str:
@@ -50,7 +51,7 @@ def set_fact(conn, key: str, value) -> None:
     with db.tx(conn):
         conn.execute(
             "INSERT OR REPLACE INTO board_facts (key, value_json, updated_at) VALUES (?,?,?)",
-            (key, json.dumps(value), db.utcnow()),
+            (key, json.dumps(redact.value(value)), db.utcnow()),
         )
 
 

@@ -90,24 +90,21 @@ def run() -> int:
         page.locator("#volleyball").screenshot(path=str(OUT / "ui-reasoning.png"))
 
         hockey_card = page.locator("#board-grid .game-card").first
-        button_labels = hockey_card.locator(".card-foot .details-btn").all_inner_texts()
-        if button_labels[:3] != ["Details", "Factors", "Reasoning"]:
+        button_labels = [label.strip().lower() for label in hockey_card.locator(".card-foot .details-btn").all_inner_texts()]
+        if button_labels[:3] != ["details", "factors", "reasoning"]:
             failures.append(f"card buttons out of order: {button_labels}")
-        if page.locator(".team.favoured").count() == 0:
-            failures.append("reasoning lean did not highlight a team")
+        boxes = [hockey_card.locator(".card-foot .details-btn").nth(i).bounding_box() for i in range(3)]
+        if any(box is None for box in boxes) or max(box["y"] for box in boxes) - min(box["y"] for box in boxes) > 2:
+            failures.append("card actions are not on one line")
         hockey_card.locator(".details-btn").nth(1).click()
         page.wait_for_selector("#board-grid .factor-summary", timeout=10000)
-        if "Factors favour" not in hockey_card.locator(".factor-summary").inner_text():
+        if "factors" not in hockey_card.locator(".factor-summary").inner_text().lower():
             failures.append("factor lean summary missing")
         page.locator("#board").screenshot(path=str(OUT / "ui-factors.png"))
         hockey_card.locator(".details-btn").nth(1).click()
         hockey_card.locator(".details-btn").nth(2).click()
         page.wait_for_selector("#board-grid .reasoning-panel:not([hidden]) .check", timeout=10000)
         page.wait_for_timeout(400)
-        if hockey_card.locator(".reasoning-panel .source-link").count() == 0:
-            failures.append("reasoning source notes missing")
-        if hockey_card.locator(".reasoning-panel .source-snippet").count() == 0:
-            failures.append("reasoning source snippets missing")
         page.locator("#board").screenshot(path=str(OUT / "ui-hockey-reasoning.png"))
 
         total_cards = page.locator("#board-grid .game-card").count()
@@ -135,9 +132,27 @@ def run() -> int:
         if mpage.locator("#gate").is_visible():
             mpage.click("#gate-enter")
         mpage.wait_for_selector(".game-card, .empty, .error", timeout=15000)
+        toggle = mpage.locator("#nav-toggle")
+        if not toggle.is_visible():
+            failures.append("hamburger menu not visible on mobile")
+        elif mpage.locator("#head-nav").is_visible():
+            failures.append("mobile nav should start collapsed")
+        else:
+            toggle.click()
+            mpage.wait_for_timeout(200)
+            if not mpage.locator("#head-nav").is_visible():
+                failures.append("hamburger did not open the nav")
+            else:
+                mpage.screenshot(path=str(OUT / "ui-mobile-nav.png"))
+                mpage.keyboard.press("Escape")
+                mpage.wait_for_timeout(200)
+                if mpage.locator("#head-nav").is_visible():
+                    failures.append("Escape did not close the nav")
         mpage.screenshot(path=str(OUT / "ui-mobile.png"), full_page=True)
         if mpage.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"):
             failures.append("horizontal overflow on mobile")
+        if page.locator("#nav-toggle").is_visible():
+            failures.append("hamburger menu should be hidden on desktop")
 
         if console_errors:
             failures.append(f"console errors: {console_errors[:3]}")

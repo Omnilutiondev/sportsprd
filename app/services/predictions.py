@@ -205,9 +205,14 @@ def generate(conn, horizon_days: int = 10) -> dict:
                     raw = float(payload["model"].predict_proba(x)[0, 1])
                     prob = float(min(0.98, max(0.02, payload["calibrator"].predict([raw])[0])))
 
-                    selection = "home" if prob >= 0.5 else "away"
-                    probability = prob if selection == "home" else 1 - prob
-                    raw_probability = raw if selection == "home" else 1 - raw
+                    if market == "totals":
+                        selection = "over" if prob >= 0.5 else "under"
+                        probability = prob if selection == "over" else 1 - prob
+                        raw_probability = raw if selection == "over" else 1 - raw
+                    else:
+                        selection = "home" if prob >= 0.5 else "away"
+                        probability = prob if selection == "home" else 1 - prob
+                        raw_probability = raw if selection == "home" else 1 - raw
                     line = TOTAL_LINES.get(sport) if market == "totals" else None
 
                     confidence = _confidence(probability)

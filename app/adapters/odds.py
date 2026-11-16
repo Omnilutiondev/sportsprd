@@ -37,7 +37,7 @@ class OddsClient:
         try:
             resp = self.session.get(f"{self.base}{path}", params=query, timeout=25)
         except Exception as exc:
-            raise RuntimeError(f"odds request failed: {exc}") from exc
+            raise RuntimeError(f"odds request failed: {str(exc)[:200]}".replace(self.key or "\0", "[redacted]")) from exc
         latency = int((time.perf_counter() - started) * 1000)
         if resp.status_code != 200:
             raise RuntimeError(f"odds API HTTP {resp.status_code}")
@@ -82,12 +82,21 @@ def _match_event(conn, sport: str, home: str, away: str, commence: str) -> str |
         "WHERE e.sport = ? AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?",
         (sport, window_start, window_end),
     ).fetchall()
+    best = None
+    best_gap = None
     for row in rows:
-        if _same_team(row["home_name"] or "", home) and _same_team(row["away_name"] or "", away):
-            return row["id"]
-        if _same_team(row["home_name"] or "", away) and _same_team(row["away_name"] or "", home):
-            return row["id"]
-    return None
+        if not (
+            (_same_team(row["home_name"] or "", home) and _same_team(row["away_name"] or "", away))
+            or (_same_team(row["home_name"] or "", away) and _same_team(row["away_name"] or "", home))
+        ):
+            continue
+        try:
+            gap = abs((datetime.fromisoformat(row["start_time_utc"].replace("Z", "+00:00")) - start).total_seconds())
+        except ValueError:
+            continue
+        if best_gap is None or gap < best_gap:
+            best, best_gap = row["id"], gap
+    return best
 
 
 def _validate(market: str, line: float | None, price: float) -> str | None:
@@ -124,13 +133,12 @@ def ingest(conn, sport: str = "hockey", client: OddsClient | None = None) -> dic
             )
             if not event_id:
                 unmatched += 1
+                continue
             conn.execute(
                 "INSERT INTO odds_raw (event_id, provider, market, payload_json, captured_at) VALUES (?,?,?,?,?)",
                 (event_id, SOURCE, settings.odds_markets, json.dumps({"id": event.get("id"), "bookmakers": len(event.get("bookmakers", []))}), now),
             )
             raw += 1
-            if not event_id:
-                continue
             for bookmaker in event.get("bookmakers", []):
                 for market in bookmaker.get("markets", []):
                     market_key = market.get("key", "")
@@ -253,6 +261,23 @@ def ingest_tennis(conn, max_tournaments: int = 1, client: OddsClient | None = No
     return {"tournaments": keys, "events": matched, "stored": stored}
 
 
+def _tennis_duplicate(conn, home_id: str, away_id: str, commence: str) -> bool:
+    start = datetime.fromisoformat(commence.replace("Z", "+00:00"))
+    rows = conn.execute(
+        "SELECT start_time_utc FROM events WHERE sport = 'tennis' "
+        "AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))",
+        (home_id, away_id, away_id, home_id),
+    ).fetchall()
+    for row in rows:
+        try:
+            gap = abs((datetime.fromisoformat(row["start_time_utc"].replace("Z", "+00:00")) - start).total_seconds())
+        except ValueError:
+            continue
+        if gap <= 36 * 3600:
+            return True
+    return False
+
+
 def tennis_fixtures(conn, max_tournaments: int = 3, client: OddsClient | None = None) -> dict:
     client = client or OddsClient()
     sports = client.sports()
@@ -282,6 +307,9 @@ def tennis_fixtures(conn, max_tournaments: int = 3, client: OddsClient | None = 
                 home = _resolve_player(conn, league, home_name)
                 away = _resolve_player(conn, league, away_name)
                 if not home or not away:
+                    skipped += 1
+                    continue
+                if _tennis_duplicate(conn, home["id"], away["id"], commence):
                     skipped += 1
                     continue
                 event_id = f"odds-{event.get('id')}"

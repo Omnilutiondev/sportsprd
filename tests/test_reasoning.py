@@ -155,3 +155,13 @@ def test_volleyball_serve_and_block_use_ncaa_stats(conn):
     assert "Aces per set" in serve["detail"]
     assert block["status"] == "flag"
     assert block["lean"] == "home"
+
+
+def test_missing_prior_game_is_unavailable(conn):
+    _team(conn, "h1", "Home", "hockey", "NHL")
+    _team(conn, "a1", "Away", "hockey", "NHL")
+    _event(conn, "next", "hockey", _iso(1), "h1", "a1")
+    data = reasoning.build(conn, "next")
+    item = _item(data, "b2b")
+    assert item["status"] == "unavailable"
+    assert "No prior game" in item["detail"]

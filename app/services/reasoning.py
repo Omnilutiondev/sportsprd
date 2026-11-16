@@ -4,6 +4,8 @@ import json
 import re
 from datetime import datetime, timedelta
 
+from . import redact
+
 CHECKLISTS = {
     "hockey": [
         {
@@ -109,7 +111,7 @@ UNAVAILABLE = {
     "look_ahead": "Future schedule stakes are not modelled.",
     "pp_pk": "Special-teams percentages are not ingested.",
     "pace_sog": "Corsi and shot-volume statistics are not ingested.",
-    "xg": "Expected-goals data is not ingested.",
+    "xg": "Expected-goals data is unavailable for this event.",
     "surface_winrate": "Surface is not known for this fixture.",
     "surface_elo": "Surface is not known for this fixture.",
     "court_speed": "Court speed is not modelled.",
@@ -201,12 +203,14 @@ def _home_away_splits(conn, event) -> dict[str, dict]:
             (event["sport"], event["start_time_utc"], team_id),
         ).fetchall()
         wins = 0
+        scored = 0
         for row in rows:
             if row["home_score"] is None or row["away_score"] is None:
                 continue
+            scored += 1
             won = row["home_score"] > row["away_score"]
             wins += 1 if (won == (venue == "home")) else 0
-        out[side] = {"games": len(rows), "wins": wins, "rate": round(wins / len(rows), 3) if rows else None}
+        out[side] = {"games": scored, "wins": wins, "rate": round(wins / scored, 3) if scored else None}
     return out
 
 
@@ -248,12 +252,14 @@ def _surface_record(conn, team_id: str, surface: str, before: str) -> dict:
         (surface, before, since, team_id, team_id),
     ).fetchall()
     wins = 0
+    scored = 0
     for row in rows:
         if row["home_score"] is None or row["away_score"] is None:
             continue
+        scored += 1
         home_won = row["home_score"] > row["away_score"]
         wins += 1 if (home_won == (row["home_team_id"] == team_id)) else 0
-    return {"games": len(rows), "wins": wins, "rate": round(wins / len(rows), 3) if rows else None}
+    return {"games": scored, "wins": wins, "rate": round(wins / scored, 3) if scored else None}
 
 
 def _surface_elo(conn, surface: str, before: str) -> dict[str, float]:
@@ -438,7 +444,7 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 lean = "away" if home_b2b and not away_b2b else "home" if away_b2b and not home_b2b else None
                 return "flag", "; ".join(flags), lean
             if home_days is None or away_days is None:
-                return "clear", "No prior game in the dataset for at least one side.", None
+                return "unavailable", "No prior game in the dataset for at least one side.", None
             return "clear", f"Rest: {event['home_name']} {home_days}d, {event['away_name']} {away_days}d.", None
         start = _parse(event["start_time_utc"]).date()
         away_rows = conn.execute(
@@ -500,8 +506,8 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         return (
             "unavailable",
             "No confirmed starter. Primary goalies: "
-            f"{event['home_name']} {home['name']} (GSAE {home['gsae']:+.1f}, {home['games_played']:.0f} starts); "
-            f"{event['away_name']} {away['name']} (GSAE {away['gsae']:+.1f}, {away['games_played']:.0f} starts).",
+            f"{event['home_name']} {home['name']} (GSAE {home['gsae']:+.1f}, {home['games_played']:.0f} appearances); "
+            f"{event['away_name']} {away['name']} (GSAE {away['gsae']:+.1f}, {away['games_played']:.0f} appearances).",
             None,
         )
 
@@ -532,6 +538,8 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 parts.append(f"{label} plays a top-five team in {days}d")
             else:
                 parts.append(f"{label} next plays in {days}d")
+        if len(parts) < 2:
+            return "unavailable", "The next game is missing for one or both teams.", None
         detail = "; ".join(parts) + "."
         lean = "away" if flagged_home and not flagged_away else "home" if flagged_away and not flagged_home else None
         if flagged_home or flagged_away:
@@ -556,7 +564,11 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                     tired_home = True
                 else:
                     tired_away = True
-        detail = "Last match: " + (", ".join(parts) or "no prior match in the dataset") + "."
+        if not parts:
+            return "unavailable", "No prior match in the dataset for either side.", None
+        if len(parts) < 2:
+            return "unavailable", "A prior match is missing for one side.", None
+        detail = "Last match: " + ", ".join(parts) + "."
         lean = "away" if tired_home and not tired_away else "home" if tired_away and not tired_home else None
         if tired_home or tired_away:
             return "flag", detail + " Short turnaround or a long previous match.", lean
@@ -586,8 +598,12 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 return "flag", detail + " The favourite has a losing record on this surface.", lean
             return "clear", detail, lean
         ratings = _surface_elo(conn, surface, event["start_time_utc"])
-        fav_elo = ratings.get(event["home_team_id"] if favourite == "home" else event["away_team_id"], 1500.0)
-        dog_elo = ratings.get(event["away_team_id"] if favourite == "home" else event["home_team_id"], 1500.0)
+        fav_id = event["home_team_id"] if favourite == "home" else event["away_team_id"]
+        dog_id = event["away_team_id"] if favourite == "home" else event["home_team_id"]
+        if fav_id not in ratings and dog_id not in ratings:
+            return "unavailable", f"No {surface} Elo history for either player.", None
+        fav_elo = ratings.get(fav_id, 1500.0)
+        dog_elo = ratings.get(dog_id, 1500.0)
         detail = f"{surface} Elo: {fav_name} {fav_elo:.0f}, {dog_name} {dog_elo:.0f}."
         if dog_elo > fav_elo + 50:
             return "flag", detail + " The underdog rates higher on this surface.", "away" if favourite == "home" else "home"
@@ -723,6 +739,8 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
             f"{event['home_name']} home {splits['home']['wins']}-{splits['home']['games'] - splits['home']['wins']}; "
             f"{event['away_name']} away {splits['away']['wins']}-{splits['away']['games'] - splits['away']['wins']}."
         )
+        if splits["home"]["games"] == 0 or splits["away"]["games"] == 0:
+            return "unavailable", "Home or away split history is missing for one side.", None
         if away_rate is not None and splits["away"]["games"] >= 5 and away_rate < 0.35:
             return "flag", detail + " The away side has a poor road record.", "home"
         if home_rate is not None and splits["home"]["games"] >= 5 and home_rate < 0.35:
@@ -741,8 +759,7 @@ def _sources(conn, event_id: str, limit: int = 6) -> list[dict]:
     out = []
     for row in rows:
         item = dict(row)
-        snippet = (item.get("snippet") or "").strip()
-        item["snippet"] = snippet[:240] + ("…" if len(snippet) > 240 else "")
+        item["snippet"] = redact.snippet(item.get("snippet"))
         out.append(item)
     return out
 

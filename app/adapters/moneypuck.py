@@ -7,6 +7,7 @@ from datetime import date
 
 import requests
 
+from .. import db
 from ..services import game
 
 log = logging.getLogger("sportsprd.moneypuck")
@@ -86,7 +87,9 @@ def refresh(conn) -> dict:
     season = season_year()
     teams = team_stats(season)
     goalies = goalie_stats(season)
-    game.set_fact(conn, "moneypuck_team_stats", {"season": season, "teams": teams})
-    game.set_fact(conn, "moneypuck_goalie_stats", {"season": season, "goalies": goalies})
+    if not teams or not goalies:
+        return {"season": season, "teams": len(teams), "goalies": len(goalies), "error": "empty payload"}
+    game.set_fact(conn, "moneypuck_team_stats", {"season": season, "as_of": db.utcnow(), "teams": teams})
+    game.set_fact(conn, "moneypuck_goalie_stats", {"season": season, "as_of": db.utcnow(), "goalies": goalies})
     log.info("moneypuck_refresh", extra={"status": "ok", "event_id": str(len(teams))})
     return {"season": season, "teams": len(teams), "goalies": len(goalies)}
