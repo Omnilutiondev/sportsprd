@@ -1,23 +1,44 @@
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
 import math
 import sys
 from pathlib import Path
 
-import joblib
 import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, log_loss
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "analysis"))
 
 from app import db  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.services.features import HOCKEY_FEATURES, build_hockey_features  # noqa: E402
+from app.services.features import (  # noqa: E402
+    HOCKEY_FEATURES,
+    TEAM_FEATURES,
+    TENNIS_FEATURES,
+    build_hockey_features,
+    build_team_features,
+    build_tennis_features,
+)
 
-HOCKEY_TEST_START = "2026-01-01"
-TENNIS_TEST_START = "2025-01-01"
+SPORTS = ("hockey", "tennis", "volleyball", "esports")
+FIXED_SPLITS = {
+    "hockey": {"train_end": "2024-06-30", "val_end": "2025-12-31"},
+    "tennis": {"train_end": "2024-12-31", "val_end": "2025-12-31"},
+}
+SPLIT_LABEL = {
+    "hockey": "2026 holdout",
+    "tennis": "2026 holdout",
+    "volleyball": "walk-forward holdout",
+    "esports": "walk-forward holdout",
+}
 
 
 def _row(sport, market, key, version, start, prob, outcome, split, now):
@@ -26,7 +47,7 @@ def _row(sport, market, key, version, start, prob, outcome, split, now):
     correct = 1 if selected == bool(outcome) else 0
     p_selected = prob if selected else 1 - prob
     brier = (p_selected - correct) ** 2
-    log_loss = -math.log(p_selected if correct else max(1e-12, 1 - p_selected))
+    log_loss_value = -math.log(p_selected if correct else max(1e-12, 1 - p_selected))
     return (
         hashlib.sha256(f"{sport}:{market}:{key}".encode()).hexdigest()[:24],
         sport,
@@ -37,88 +58,196 @@ def _row(sport, market, key, version, start, prob, outcome, split, now):
         int(outcome),
         correct,
         round(brier, 6),
-        round(log_loss, 6),
+        round(log_loss_value, 6),
         split,
         now,
     )
 
 
-def hockey_rows(conn, now: str) -> list[tuple]:
-    model_row = conn.execute(
-        "SELECT * FROM model_versions WHERE sport = 'hockey' AND market = 'moneyline' AND status = 'active'"
-    ).fetchone()
-    if not model_row:
-        return []
-    payload = joblib.load(model_row["artifact_path"])
-    events = [
-        dict(r)
-        for r in conn.execute(
-            "SELECT * FROM events WHERE sport = 'hockey' ORDER BY start_time_utc"
-        ).fetchall()
-    ]
-    records = [
-        r
-        for r in build_hockey_features(events)
-        if r["is_final"] and r["home_win"] is not None and r["start_time_utc"] >= HOCKEY_TEST_START
-    ]
-    if not records:
-        return []
-    x = np.array([[r["features"][f] for f in HOCKEY_FEATURES] for r in records], dtype=float)
-    raw = payload["model"].predict_proba(x)[:, 1]
-    probs = np.clip(payload["calibrator"].predict(raw), 0.02, 0.98)
-    return [
-        _row("hockey", "moneyline", r["event_id"], model_row["version"], r["start_time_utc"], float(p), r["home_win"], "2026 holdout", now)
-        for r, p in zip(records, probs)
-    ]
+def _candidates(sport: str) -> dict:
+    gbm = {
+        "max_iter": 400 if sport == "hockey" else 300,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "random_state": 42,
+    }
+    if sport == "hockey":
+        gbm["l2_regularization"] = 1.0
+    return {
+        "gbm": HistGradientBoostingClassifier(**gbm),
+        "logistic": Pipeline(
+            [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
+        ),
+    }
 
 
-def tennis_rows(now: str) -> list[tuple]:
-    import run_analysis  # noqa: PLC0415
+def _records(conn, sport: str) -> tuple[list[dict], list[str]]:
+    if sport == "tennis":
+        events = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, sport, league, start_time_utc, home_team_id, away_team_id, home_score, away_score, is_final "
+                "FROM events WHERE sport = 'tennis' AND source != 'the-odds-api' ORDER BY start_time_utc"
+            ).fetchall()
+        ]
+        records = build_tennis_features(events)
+        features = TENNIS_FEATURES
+    elif sport == "hockey":
+        events = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, sport, season, start_time_utc, home_team_id, away_team_id, home_score, away_score, is_final "
+                "FROM events WHERE sport = 'hockey' ORDER BY start_time_utc"
+            ).fetchall()
+        ]
+        records = build_hockey_features(events)
+        features = HOCKEY_FEATURES
+    else:
+        events = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+            ).fetchall()
+        ]
+        records = build_team_features(events, sport)
+        features = TEAM_FEATURES
 
-    artifact = settings.model_dir / "tennis_baseline.joblib"
-    if not artifact.exists():
-        return []
-    payload = joblib.load(artifact)
-    frame = run_analysis.build_tennis_frame()
-    test = frame[frame["date"] >= TENNIS_TEST_START].copy()
-    if test.empty:
-        return []
-    probs = payload["model"].predict_proba(test[payload["features"]])[:, 1]
-    return [
+    usable = [r for r in records if r["home_win"] is not None]
+    if sport != "hockey":
+        usable = [
+            r
+            for r in usable
+            if r["features"].get("home_cold") == 0 and r["features"].get("away_cold") == 0
+        ]
+    return usable, features
+
+
+def _split(records: list[dict], sport: str) -> tuple[list[dict], list[dict], list[dict]]:
+    if sport in FIXED_SPLITS:
+        train_end = FIXED_SPLITS[sport]["train_end"]
+        val_end = FIXED_SPLITS[sport]["val_end"]
+        train = [r for r in records if r["start_time_utc"][:10] <= train_end]
+        val = [r for r in records if train_end < r["start_time_utc"][:10] <= val_end]
+        test = [r for r in records if r["start_time_utc"][:10] > val_end]
+        return train, val, test
+
+    days = sorted({r["start_time_utc"][:10] for r in records})
+    train_end = days[max(0, int(len(days) * 0.65) - 1)]
+    val_end = days[max(1, int(len(days) * 0.82) - 1)]
+    train = [r for r in records if r["start_time_utc"][:10] <= train_end]
+    val = [r for r in records if train_end < r["start_time_utc"][:10] <= val_end]
+    test = [r for r in records if r["start_time_utc"][:10] > val_end]
+    return train, val, test
+
+
+def _fit(train, val, test, features, sport):
+    def xy(rows):
+        return (
+            np.array([[r["features"][f] for f in features] for r in rows], dtype=float),
+            np.array([r["home_win"] for r in rows], dtype=int),
+        )
+
+    x_train, y_train = xy(train)
+    x_val, y_val = xy(val)
+    x_test, _ = xy(test)
+
+    best_name, best_model, best_loss = None, None, float("inf")
+    for name, candidate in _candidates(sport).items():
+        candidate.fit(x_train, y_train)
+        loss = float(log_loss(y_val, candidate.predict_proba(x_val)[:, 1], labels=[0, 1]))
+        if loss < best_loss:
+            best_name, best_model, best_loss = name, candidate, loss
+
+    calibrator = IsotonicRegression(out_of_bounds="clip")
+    calibrator.fit(best_model.predict_proba(x_val)[:, 1], y_val)
+    probs = np.clip(calibrator.predict(best_model.predict_proba(x_test)[:, 1]), 0.02, 0.98)
+    return probs, best_name, best_loss
+
+
+def rows_for_sport(conn, sport: str, now: str) -> tuple[list[tuple], dict]:
+    records, features = _records(conn, sport)
+    if len(records) < 400:
+        raise RuntimeError(f"{sport}: only {len(records)} usable completed rows")
+
+    train, val, test = _split(records, sport)
+    if min(len(train), len(val), len(test)) < 100:
+        raise RuntimeError(
+            f"{sport}: splits too small (train={len(train)}, val={len(val)}, test={len(test)})"
+        )
+
+    probs, selected, validation_loss = _fit(train, val, test, features, sport)
+    test_start = min(r["start_time_utc"] for r in test)
+    version = f"{sport}-moneyline-holdout"
+    split = SPLIT_LABEL[sport]
+    rows = [
         _row(
-            "tennis",
+            sport,
             "moneyline",
-            f"{row.date.date()}-{row.tour}-{idx}",
-            "tennis-moneyline-2026-11-15",
-            f"{row.date.date()}T12:00:00Z",
+            r["event_id"],
+            version,
+            r["start_time_utc"],
             float(p),
-            int(row.a_wins),
-            "2025-2026 holdout",
+            r["home_win"],
+            split,
             now,
         )
-        for idx, (row, p) in enumerate(zip(test.itertuples(index=False), probs))
+        for r, p in zip(test, probs)
     ]
+    p = np.array([row[5] for row in rows], dtype=float)
+    correct = np.array([row[7] for row in rows], dtype=int)
+    summary = {
+        "sport": sport,
+        "rows": len(rows),
+        "selected": selected,
+        "validation_log_loss": round(validation_loss, 5),
+        "test_log_loss": round(float(log_loss(correct, p, labels=[0, 1])), 5),
+        "test_accuracy": round(float(accuracy_score(correct, (p >= 0.5).astype(int))), 4),
+        "test_start": test_start[:10],
+        "split": split,
+    }
+    return rows, summary
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sport", choices=SPORTS, help="backtest one sport (default: all)")
+    args = parser.parse_args()
+    targets = (args.sport,) if args.sport else SPORTS
+
     db.init_db()
     conn = db.connect()
     now = db.utcnow()
+    all_rows: list[tuple] = []
+    summaries: list[dict] = []
+    failures: list[str] = []
     try:
-        rows = hockey_rows(conn, now) + tennis_rows(now)
-        with db.tx(conn):
-            conn.execute("DELETE FROM backtest_predictions")
-            conn.executemany(
-                "INSERT OR REPLACE INTO backtest_predictions (id, sport, market, model_version, start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                rows,
-            )
-        for sport in ("hockey", "tennis"):
-            n = sum(1 for r in rows if r[1] == sport)
-            print(sport, n)
+        for sport in targets:
+            try:
+                rows, summary = rows_for_sport(conn, sport, now)
+            except Exception as exc:  # noqa: BLE001
+                failures.append(f"{sport}: {str(exc)[:200]}")
+                continue
+            all_rows.extend(rows)
+            summaries.append(summary)
+
+        if all_rows:
+            rebuilt = [s["sport"] for s in summaries]
+            placeholders = ",".join("?" for _ in rebuilt)
+            with db.tx(conn):
+                conn.execute(
+                    f"DELETE FROM backtest_predictions WHERE sport IN ({placeholders})", rebuilt
+                )
+                conn.executemany(
+                    "INSERT OR REPLACE INTO backtest_predictions (id, sport, market, model_version, start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    all_rows,
+                )
     finally:
         conn.close()
-    return 0
+
+    print(json.dumps({"sports": summaries, "failures": failures}))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

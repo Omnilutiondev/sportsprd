@@ -876,13 +876,17 @@ function backtestPanel(title, data, note) {
 async function loadBacktest() {
   const target = $("#backtest-panels");
   try {
-    const [hockey, tennis] = await Promise.all([
+    const [hockey, tennis, volleyball, esports] = await Promise.all([
       getJSON(`${API}/backtest?sport=hockey&market=moneyline`),
       getJSON(`${API}/backtest?sport=tennis&market=moneyline`),
+      getJSON(`${API}/backtest?sport=volleyball&market=moneyline`),
+      getJSON(`${API}/backtest?sport=esports&market=moneyline`),
     ]);
     target.replaceChildren(
       backtestPanel("Hockey moneyline", hockey, "2026 holdout · home-win probability"),
-      backtestPanel("Tennis moneyline", tennis, "2025–2026 holdout · player-A win probability"),
+      backtestPanel("Tennis moneyline", tennis, "2026 holdout · player-A win probability"),
+      backtestPanel("Volleyball moneyline", volleyball, "walk-forward holdout · home-win probability"),
+      backtestPanel("Esports moneyline", esports, "walk-forward holdout · home-win probability"),
     );
   } catch {
     target.replaceChildren(errorState("The backtest", loadBacktest));

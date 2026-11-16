@@ -29,7 +29,7 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 | `/api/v1/models` | active model versions, metrics, artifact hashes |
 | `/api/v1/calibration` | reliability bins |
 | `/api/v1/track-record` | settled accuracy, Brier, log loss, ECE |
-| `/api/v1/backtest` | held-out walk-forward metrics and reliability bins |
+| `/api/v1/backtest` | out-of-time metrics and reliability bins for every sport and market |
 | `/api/v1/data-quality` | freshness, scores, artifact hashes, drift checks |
 | `/api/v1/coverage` | events and completed games per sport |
 | `/api/v1/evidence` | allowlisted headlines linked to fixtures |
@@ -49,8 +49,10 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 # retrain hockey models (gate: validation log loss must beat base rate by 0.005)
 .venv/bin/python scripts/train_hockey.py
 
-# rebuild the held-out backtest ledger after a model change
+# rebuild the out-of-time backtest ledger for all four sports
 .venv/bin/python scripts/backtest.py
+# or one sport only
+.venv/bin/python scripts/backtest.py --sport volleyball
 
 # roll back to the previous active model version and regenerate predictions
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
@@ -74,14 +76,18 @@ sudo bash scripts/restore.sh /var/backups/sportsprd/sportsprd-YYYYMMDDTHHMMSSZ.t
 - A model is published only if its calibrated validation log loss beats the base rate by at least 0.005. Otherwise it is registered as `shadow` and no estimates are published.
 - Hockey moneyline: active (validation 0.6699 vs 0.6886 base; held-out 0.6765 vs 0.6915).
 - Hockey totals: shadow (validation edge 0.0017 — below the gate).
-- Tennis moneyline (live): active (validation 0.6193 vs 0.6921 base; held-out 0.6222, accuracy 65.0%, AUC 0.710). Cold-start players are forced to abstain.
-- Tennis Sackmann baseline: shadow (kept as a backtest reference).
+- Tennis moneyline: active (validation 0.6193 vs 0.6921 base; held-out 0.6222, accuracy 65.0%, AUC 0.710). Cold-start players are forced to abstain.
+- Volleyball moneyline: active (held-out 0.5093 vs 0.6882 base, accuracy 74.6%, AUC 0.829). Cold-start teams are forced to abstain.
+- Esports moneyline: active (held-out 0.6487 vs 0.6923 base, accuracy 61.2%, AUC 0.680). Cold-start teams are forced to abstain.
+- Totals models for every sport stay `shadow` until explicitly promoted.
+
+The backtest ledger is rebuilt from a model trained only through each sport's split boundary. The deployed artifact is then refit on all available data, so the ledger stays out-of-time while the live model uses the full history.
 
 ## Data
 
 - Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
 - Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from the odds provider's event list.
-- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.65 publish / 0.45 abstain, flag-only by default, max 5 reviews per cycle, cached per prediction, falls back to publish on any error.
+- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `flag` (advisory); set `SUBQ_MODE=enforce` to withhold predictions that fall below the publish threshold.
 - Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
 - Evidence: ESPN public NHL news API plus Tavily search (Firecrawl fallback), allowlisted, headlines and snippets only, sanitized.
 
