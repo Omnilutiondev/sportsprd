@@ -2,22 +2,21 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Iterable
+from datetime import datetime, timedelta
 
 import requests
 
 from .. import db
 from ..config import settings
 from ..services import journal
+from ..services.common import same_team as _same_team
+from ..services.common import slug as _norm
 
 log = logging.getLogger("sportsprd.odds")
 
 SOURCE = "the-odds-api"
 LICENSE = "The Odds API terms"
-WS_RE = re.compile(r"[^a-z0-9]+")
 
 SPORT_KEYS = {"hockey": "icehockey_nhl"}
 
@@ -33,12 +32,10 @@ class OddsClient:
         if not self.key:
             raise RuntimeError("ODDS_API_KEY is not configured")
         query = {"apiKey": self.key, **(params or {})}
-        started = time.perf_counter()
         try:
             resp = self.session.get(f"{self.base}{path}", params=query, timeout=25)
         except Exception as exc:
             raise RuntimeError(f"odds request failed: {str(exc)[:200]}".replace(self.key or "\0", "[redacted]")) from exc
-        latency = int((time.perf_counter() - started) * 1000)
         if resp.status_code != 200:
             raise RuntimeError(f"odds API HTTP {resp.status_code}")
         return resp.json()
@@ -59,17 +56,6 @@ class OddsClient:
                 "dateFormat": "iso",
             },
         )
-
-
-def _norm(value: str) -> str:
-    return WS_RE.sub("", (value or "").lower())
-
-
-def _same_team(a: str, b: str) -> bool:
-    left, right = _norm(a), _norm(b)
-    if not left or not right:
-        return False
-    return left == right or left in right or right in left
 
 
 def _match_event(conn, sport: str, home: str, away: str, commence: str) -> str | None:

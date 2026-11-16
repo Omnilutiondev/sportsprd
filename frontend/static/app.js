@@ -578,7 +578,7 @@ function renderBoard(sport) {
 
   if (!board.cards.length) {
     board.grid.append(el("div", { class: "empty" },
-      `No published ${ids.label} estimates right now. Fixtures appear after the next ingest.`));
+      `No ${ids.label} estimates currently pass the publish gate. Fixtures are re-checked every 30 minutes.`));
     return;
   }
   if (!cards.length) {

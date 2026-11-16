@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from app import db
 from app.adapters import subq
 
 
@@ -101,3 +102,45 @@ def test_insufficient_credits_falls_back(conn, monkeypatch):
     result = subq.review(conn, "p1", {})
     assert result["decision"] == "publish"
     assert "credits" in result["fallback"]
+
+
+def _prediction(conn, prediction_id: str = "p1", model_version: str = "v1"):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, "
+            "model_version, status, created_at, published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (prediction_id, "e1", "hockey", "moneyline", "home", 0.6, 0.2, model_version, "published", now, now),
+        )
+
+
+def test_withhold_abstains_unpublishes_current_verdict(conn):
+    _prediction(conn)
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO subq_decisions (prediction_id, decision, model_version, created_at) VALUES (?,?,?,?)",
+            ("p1", "abstain", "v1", now),
+        )
+        conn.execute(
+            "INSERT INTO clocks (id, kind, subject, due_at, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+            ("settle:e1:moneyline", "settle", "e1:moneyline", now, "pending", now, now),
+        )
+    assert subq.withhold_abstains(conn) == 1
+    row = conn.execute("SELECT status, abstain_reason, published_at FROM predictions WHERE id = 'p1'").fetchone()
+    assert row["status"] == "abstain"
+    assert row["abstain_reason"] == "subq_abstain"
+    assert row["published_at"] is None
+    clock = conn.execute("SELECT status FROM clocks WHERE id = 'settle:e1:moneyline'").fetchone()
+    assert clock["status"] == "met"
+
+
+def test_withhold_abstains_ignores_stale_model_versions(conn):
+    _prediction(conn, model_version="v2")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO subq_decisions (prediction_id, decision, model_version, created_at) VALUES (?,?,?,?)",
+            ("p1", "abstain", "v1", db.utcnow()),
+        )
+    assert subq.withhold_abstains(conn) == 0
+    assert conn.execute("SELECT status FROM predictions WHERE id = 'p1'").fetchone()["status"] == "published"

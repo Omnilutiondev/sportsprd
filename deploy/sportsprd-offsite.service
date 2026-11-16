@@ -1,0 +1,11 @@
+[Unit]
+Description=sportsprd offsite backup copy
+After=sportsprd-backup.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+EnvironmentFile=/etc/sports-prediction/env
+ExecStart=/bin/bash /opt/sports-prediction/scripts/offsite_backup.sh
+Nice=15

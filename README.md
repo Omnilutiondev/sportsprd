@@ -9,9 +9,20 @@ Live at https://omnilutioncorp.clodhost.com/sportsprd/
 - Apache serves the static frontend from `/var/www/omnilutioncorp.clodhost.com/public/sportsprd/` and proxies `/sportsprd/api/` and `/sportsprd/healthz` to uvicorn on `127.0.0.1:8090`.
 - `sportsprd.service` runs the FastAPI app as `www-data` (1 worker, 700 MB cap).
 - `sportsprd-cycle.timer` runs ingest → settle → predict → evidence every 30 minutes.
-- `sportsprd-backup.timer` runs a daily archive at 03:20 UTC into `/var/backups/sportsprd/` (7 kept): database, model artifacts, reports and service env, integrity-checked before writing. The archive lives on the same disk as the database — copy it off-server periodically with `scp` or `rclone`; that copy is not automated.
+- `sportsprd-backup.timer` runs a daily archive at 03:20 UTC into `/var/backups/sportsprd/` (7 kept): database, model artifacts and reports, integrity-checked before writing. The service env is deliberately not copied. The archive lives on the same disk as the database — use `scripts/offsite_backup.sh` after configuring a destination, or copy it with `scp`/`rclone`; the off-server copy is not automatic until a destination is configured.
 - `sportsprd-retrain.timer` retrains weekly (Monday 04:30 UTC), rebuilds the backtest, and runs a cycle. A retrain that passes the gate but does not beat the active model by 0.002 validation log loss is registered as `challenger` and does not publish.
 - SQLite lives at `/var/lib/sports-prediction/sports.sqlite` (WAL).
+
+## Install
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env   # fill keys, chmod 600
+.venv/bin/python -m pytest -q
+```
+
+Runtime dependencies are pinned in `requirements.txt`; test, lint and UI tools are in `requirements-dev.txt`. Apache, SQLite and the systemd units live in `deploy/`.
 
 ## API
 
@@ -61,7 +72,7 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 # roll forward to a specific version
 ... scripts/rollback_model.py --version hockey-moneyline-2026-11-15T1717
 
-# backup now (DB + model artifacts + reports + env, integrity-checked)
+# backup now (DB + model artifacts + reports, integrity-checked; env excluded)
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) bash scripts/backup.sh
 
 # restore from an archive (stops services, verifies integrity, restarts)
@@ -87,7 +98,7 @@ The backtest ledger is rebuilt from a model trained only through each sport's sp
 
 - Hockey: NHL public API (schedules, scores, venues), backfilled from 2017-09.
 - Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from the odds provider's event list.
-- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `flag` (advisory); set `SUBQ_MODE=enforce` to withhold predictions that fall below the publish threshold.
+- SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `enforce`: predictions whose current verdict is abstain are withheld. Set `SUBQ_MODE=flag` for advisory-only mode.
 - Odds: ingested from The Odds API for internal validation only (raw → normalized → validated/quarantine). No prices reach the API or UI, and odds are never model inputs.
 - Evidence: ESPN public NHL news API plus Tavily search (Firecrawl fallback), allowlisted, headlines and snippets only, sanitized.
 

@@ -1,4 +1,18 @@
+from starlette.requests import Request
+
 from app import db
+from app.main import _client_ip
+
+
+def test_client_ip_uses_resolved_peer_not_forwarded_header():
+    request = Request(
+        {
+            "type": "http",
+            "client": ("203.0.113.9", 1234),
+            "headers": [(b"x-forwarded-for", b"198.51.100.7")],
+        }
+    )
+    assert _client_ip(request) == "203.0.113.9"
 
 
 def _seed(conn):

@@ -11,6 +11,7 @@ import requests
 
 from .. import db
 from ..services import game, journal
+from ..services.common import event as _load_event
 from .evidence import clean
 
 log = logging.getLogger("sportsprd.search")
@@ -80,12 +81,7 @@ def search(query: str, limit: int = 5) -> tuple[list[dict], str]:
 
 
 def _event(conn, event_id: str) -> dict | None:
-    row = conn.execute(
-        "SELECT e.id, e.sport, e.start_time_utc, th.name AS home_name, ta.name AS away_name "
-        "FROM events e LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
-        "WHERE e.id = ?",
-        (event_id,),
-    ).fetchone()
+    row = _load_event(conn, event_id)
     return dict(row) if row else None
 
 

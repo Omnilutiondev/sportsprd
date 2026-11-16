@@ -23,10 +23,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt fastapi "uvicorn[standard]" pytest httpx
+          python -m pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: python -m ruff check app scripts tests
 
       - name: Unit and API tests
-        run: python -m pytest -q
+        run: python -m pytest -q --cov=app --cov-report=term-missing
 
       - name: Secret scan
         run: |
@@ -39,4 +42,23 @@ jobs:
           echo "no obvious secrets"
 
       - name: Import check
-        run: python -c "import app.main, app.api.routes, app.services.features, app.services.settlement, app.services.predictions, app.adapters.nhl, app.adapters.evidence"
+        run: |
+          python - <<'PY'
+          import app.main
+          import app.api.routes
+          import app.services.features
+          import app.services.settlement
+          import app.services.predictions
+          import app.adapters.dota
+          import app.adapters.espn_volleyball
+          import app.adapters.evidence
+          import app.adapters.moneypuck
+          import app.adapters.ncaa_volleyball
+          import app.adapters.nhl
+          import app.adapters.odds
+          import app.adapters.pandascore
+          import app.adapters.search
+          import app.adapters.subq
+          import app.adapters.tennis
+          import app.adapters.therundown
+          PY

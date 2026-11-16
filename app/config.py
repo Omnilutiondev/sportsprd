@@ -34,19 +34,13 @@ def _path(name: str, default: Path) -> Path:
 @dataclass(frozen=True)
 class Settings:
     app_env: str = os.environ.get("APP_ENV", "development")
-    base_url: str = os.environ.get("APP_BASE_URL", "https://omnilutioncorp.clodhost.com/sportsprd")
-    timezone: str = os.environ.get("TIMEZONE", "UTC")
     database_path: Path = _path("DATABASE_PATH", Path("/var/lib/sports-prediction/sports.sqlite"))
     data_dir: Path = _path("DATA_DIR", ROOT / "data")
     model_dir: Path = _path("MODEL_DIR", ROOT / "models" / "artifacts")
     frontend_dir: Path = _path("FRONTEND_DIR", ROOT / "frontend")
     reports_dir: Path = _path("REPORTS_DIR", ROOT / "reports")
     log_level: str = os.environ.get("LOG_LEVEL", "INFO")
-    max_search_workers: int = int(os.environ.get("MAX_SEARCH_WORKERS", "2"))
-    max_ingest_workers: int = int(os.environ.get("MAX_INGEST_WORKERS", "2"))
     nhl_api_base: str = os.environ.get("NHL_API_BASE", "https://api-web.nhle.com")
-    search_provider: str = os.environ.get("SEARCH_PROVIDER", "rss")
-    search_cache_ttl_minutes: int = int(os.environ.get("SEARCH_CACHE_TTL_MINUTES", "360"))
     odds_api_key: str = os.environ.get("ODDS_API_KEY", "")
     odds_api_base: str = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4")
     odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us")
@@ -60,10 +54,6 @@ class Settings:
     subq_max_per_cycle: int = int(os.environ.get("SUBQ_MAX_PER_CYCLE", "5"))
     subq_publish_threshold: float = float(os.environ.get("SUBQ_PUBLISH_THRESHOLD", "0.9"))
     subq_abstain_threshold: float = float(os.environ.get("SUBQ_ABSTAIN_THRESHOLD", "0.45"))
-
-    @property
-    def database_url(self) -> str:
-        return f"sqlite:///{self.database_path}"
 
 
 settings = Settings()

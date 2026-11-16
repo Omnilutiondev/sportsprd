@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS teams (
     license TEXT,
     updated_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_teams_lookup ON teams (sport, league, lower(name));
 
 CREATE TABLE IF NOT EXISTS players (
     id TEXT PRIMARY KEY,
@@ -52,6 +53,8 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_start ON events (sport, start_time_utc);
 CREATE INDEX IF NOT EXISTS idx_events_final ON events (sport, is_final, start_time_utc);
+CREATE INDEX IF NOT EXISTS idx_events_teams ON events (sport, home_team_id, away_team_id);
+CREATE INDEX IF NOT EXISTS idx_events_teams_rev ON events (sport, away_team_id, home_team_id);
 
 CREATE TABLE IF NOT EXISTS research_requests (
     event_id TEXT PRIMARY KEY,

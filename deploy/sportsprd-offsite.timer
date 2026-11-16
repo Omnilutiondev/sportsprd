@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily sportsprd offsite backup copy
+
+[Timer]
+OnCalendar=*-*-* 04:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

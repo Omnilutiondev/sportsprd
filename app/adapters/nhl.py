@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, timedelta, timezone
-from typing import Iterable
+from datetime import date, timedelta
 
 import requests
 

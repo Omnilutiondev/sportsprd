@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-import json
-import re
-from datetime import datetime, timedelta
+from datetime import timedelta
+
+from .common import event as _event
+from .common import fact as _fact
+from .common import parse_iso as _parse
+from .common import same_team as _same
 
 TEAM_TZ = {
     "BOS": -5, "NYR": -5, "NYI": -5, "NJD": -5, "PHI": -5, "PIT": -5, "WSH": -5,
@@ -30,41 +33,6 @@ UNAVAILABLE = {
     "goalie_quality": "Goalie quality data is not available for this sport.",
     "sentiment": "No sentiment feed is ingested; search notes may mention it.",
 }
-
-
-def _parse(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
-def _slug(value: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
-
-
-def _fact(conn, key: str) -> dict:
-    row = conn.execute("SELECT value_json FROM board_facts WHERE key = ?", (key,)).fetchone()
-    if not row:
-        return {}
-    try:
-        return json.loads(row["value_json"]) or {}
-    except (TypeError, ValueError):
-        return {}
-
-
-def _event(conn, event_id: str):
-    return conn.execute(
-        "SELECT e.*, th.name AS home_name, th.abbreviation AS home_abbrev, "
-        "ta.name AS away_name, ta.abbreviation AS away_abbrev FROM events e "
-        "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
-        "WHERE e.id = ?",
-        (event_id,),
-    ).fetchone()
-
-
-def _same(a: str, b: str) -> bool:
-    left, right = _slug(a), _slug(b)
-    if not left or not right:
-        return False
-    return left == right or left in right or right in left
 
 
 def _odds_captures(conn, event_id: str, market: str) -> list[tuple[str, list[dict]]]:

@@ -85,6 +85,8 @@ Blocked or unusable at time of writing:
 - Totals models stay `shadow` until explicitly promoted with `--promote`.
 - SubQ re-vets every prediction when its model version changes. Its context includes
   the checklist and factor summaries; unavailable items are explicitly unknown.
+  In `enforce` mode, a verdict of abstain withholds the prediction and clears its
+  publication timestamp; `flag` mode records the verdict without withholding.
 - Search notes never change a probability. They are citations for a human reader.
 
 ## 7. Review bench

@@ -32,11 +32,12 @@ async def lifespan(app: FastAPI):
     log.info("app_stop")
 
 
+_docs = settings.app_env != "production"
 app = FastAPI(
     title="sportsprd",
     version=APP_VERSION,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if _docs else None,
+    openapi_url="/api/openapi.json" if _docs else None,
     lifespan=lifespan,
 )
 
@@ -50,10 +51,8 @@ _hits_lock = threading.Lock()
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        # Apache appends the real peer address at the end; the first value is client-controlled.
-        return forwarded.split(",")[-1].strip()
+    # Apache's mod_remoteip resolves Cloudflare's CF-Connecting-IP before proxying,
+    # and uvicorn's proxy-header handling carries that address into request.client.
     return request.client.host if request.client else "unknown"
 
 
@@ -227,7 +226,7 @@ def index():
     target = settings.frontend_dir / "index.html"
     if target.exists():
         return FileResponse(target)
-    return JSONResponse({"service": "sportsprd", "docs": "/api/docs"})
+    return JSONResponse({"service": "sportsprd"})
 
 
 @app.get("/reports/{name}")

@@ -89,12 +89,6 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
         def form(state: TennisState) -> float:
             return sum(state.wins) / len(state.wins) if state.wins else 0.5
 
-        rest_home = (day - home.last_date).days if home.last_date else None
-        rest_away = (day - away.last_date).days if away.last_date else None
-        rest_diff = 0.0
-        if rest_home is not None and rest_away is not None:
-            rest_diff = float(min(rest_home, 60) - min(rest_away, 60))
-
         def games_avg(state: TennisState) -> float:
             return sum(state.totals) / len(state.totals) if state.totals else 22.0
 

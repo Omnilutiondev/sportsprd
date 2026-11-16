@@ -24,7 +24,6 @@ from app import db  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.services import model_registry  # noqa: E402
 from app.services.features import (  # noqa: E402
-    TEAM_SETTINGS,
     TENNIS_TOTAL_FEATURES,
     TOTAL_FEATURES,
     build_team_features,

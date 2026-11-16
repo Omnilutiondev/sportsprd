@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import time
 
@@ -75,6 +74,37 @@ def reclassify(conn) -> int:
             )
             changed += cur.rowcount
     return changed
+
+
+def withhold_abstains(conn) -> int:
+    """Unpublish published estimates whose current verdict is abstain."""
+    with db.tx(conn):
+        rows = conn.execute(
+            "SELECT p.event_id, p.market FROM predictions p WHERE p.status = 'published' AND EXISTS ("
+            "  SELECT 1 FROM subq_decisions s "
+            "  WHERE s.prediction_id = p.id "
+            "    AND s.model_version IS p.model_version "
+            "    AND s.decision = 'abstain'"
+            ")"
+        ).fetchall()
+        if not rows:
+            return 0
+        conn.execute(
+            "UPDATE predictions SET status = 'abstain', abstain_reason = 'subq_abstain', published_at = NULL "
+            "WHERE status = 'published' AND EXISTS ("
+            "  SELECT 1 FROM subq_decisions s "
+            "  WHERE s.prediction_id = predictions.id "
+            "    AND s.model_version IS predictions.model_version "
+            "    AND s.decision = 'abstain'"
+            ")"
+        )
+        now = db.utcnow()
+        for row in rows:
+            conn.execute(
+                "UPDATE clocks SET status = 'met', updated_at = ? WHERE id = ? AND status IN ('pending', 'breached')",
+                (now, f"settle:{row['event_id']}:{row['market']}"),
+            )
+    return len(rows)
 
 
 def review(conn, prediction_id: str, context: dict) -> dict | None:

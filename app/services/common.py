@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime
+
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def parse_iso(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def slug(value: str) -> str:
+    return _SLUG_RE.sub("", (value or "").lower())
+
+
+def same_team(a: str, b: str) -> bool:
+    left, right = slug(a), slug(b)
+    if not left or not right:
+        return False
+    return left == right or left in right or right in left
+
+
+def fact(conn, key: str) -> dict:
+    row = conn.execute("SELECT value_json FROM board_facts WHERE key = ?", (key,)).fetchone()
+    if not row:
+        return {}
+    try:
+        return json.loads(row["value_json"]) or {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def event(conn, event_id: str):
+    return conn.execute(
+        "SELECT e.*, th.name AS home_name, th.abbreviation AS home_abbrev, "
+        "ta.name AS away_name, ta.abbreviation AS away_abbrev FROM events e "
+        "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+        "WHERE e.id = ?",
+        (event_id,),
+    ).fetchone()

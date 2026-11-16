@@ -11,6 +11,7 @@ import joblib
 from .. import db
 from ..adapters import subq
 from . import factors, reasoning
+from .common import parse_iso as _parse
 from ..config import settings
 from ..services import game
 from ..services.features import build_hockey_features, build_team_features, build_tennis_features
@@ -47,10 +48,6 @@ def _load_artifact(path: str) -> dict:
     payload = joblib.load(p)
     _CACHE[path] = (mtime, payload)
     return payload
-
-
-def _parse(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def _confidence(p: float) -> float:
@@ -173,6 +170,8 @@ def generate(conn, horizon_days: int = 10) -> dict:
     per_sport: dict[str, int] = {}
     if subq.configured():
         subq.reclassify(conn)
+        if settings.subq_mode == "enforce":
+            subq.withhold_abstains(conn)
     review_budget = settings.subq_max_per_cycle if subq.configured() and settings.subq_mode != "off" else 0
     for sport, models in by_sport.items():
         builder = BUILDERS.get(sport)
@@ -335,6 +334,9 @@ def generate(conn, horizon_days: int = 10) -> dict:
                     game.enqueue_vetting(conn, candidate["prediction_id"], f"subq_{verdict['decision']}")
 
         per_sport[sport] = sport_created
+
+    if subq.configured() and settings.subq_mode == "enforce":
+        subq.withhold_abstains(conn)
 
     log.info("predictions_generated", extra={"status": "ok", "event_id": str(created)})
     return {"created": created, "by_sport": per_sport}

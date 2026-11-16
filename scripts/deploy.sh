@@ -6,8 +6,7 @@ TARGET="/var/www/omnilutioncorp.clodhost.com/public/sportsprd"
 
 mkdir -p "$TARGET/static"
 install -m 644 "$ROOT/frontend/index.html" "$TARGET/index.html"
-install -m 644 "$ROOT/frontend/static/styles.css" "$TARGET/static/styles.css"
-install -m 644 "$ROOT/frontend/static/app.js" "$TARGET/static/app.js"
+install -m 644 "$ROOT"/frontend/static/* "$TARGET/static/"
 chown -R www-data:www-data "$TARGET/index.html" "$TARGET/static"
 
 systemctl restart sportsprd.service

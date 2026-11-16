@@ -257,19 +257,24 @@ def main() -> int:
                 facts = _facts(conn)
 
             with run.step("retention"):
-                conn.execute(
-                    "DELETE FROM jobs WHERE status IN ('done','dead') AND updated_at < ?",
-                    ((datetime.now(timezone.utc) - timedelta(days=30)).isoformat().replace("+00:00", "Z"),),
-                )
-                conn.execute(
-                    "DELETE FROM run_journal WHERE status = 'completed' AND started_at < ?",
-                    ((datetime.now(timezone.utc) - timedelta(days=90)).isoformat().replace("+00:00", "Z"),),
-                )
+                old_30 = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat().replace("+00:00", "Z")
+                old_90 = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat().replace("+00:00", "Z")
+                old_180 = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat().replace("+00:00", "Z")
+                old_365 = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat().replace("+00:00", "Z")
+                conn.execute("DELETE FROM jobs WHERE status IN ('done','dead') AND updated_at < ?", (old_30,))
+                conn.execute("DELETE FROM run_journal WHERE status = 'completed' AND started_at < ?", (old_90,))
                 conn.execute("DELETE FROM run_steps WHERE run_id NOT IN (SELECT id FROM run_journal)")
                 conn.execute("DELETE FROM run_checkpoints WHERE run_id NOT IN (SELECT id FROM run_journal)")
+                conn.execute("DELETE FROM evidence WHERE retrieved_at < ?", (old_180,))
+                conn.execute("DELETE FROM provider_attempts WHERE attempted_at < ?", (old_180,))
+                conn.execute("DELETE FROM odds_raw WHERE captured_at < ?", (old_180,))
+                conn.execute("DELETE FROM odds_normalized WHERE captured_at < ?", (old_180,))
+                conn.execute("DELETE FROM odds_validated WHERE captured_at < ?", (old_180,))
+                conn.execute("DELETE FROM odds_quarantine WHERE captured_at < ?", (old_180,))
                 conn.execute(
-                    "DELETE FROM evidence WHERE retrieved_at < ?",
-                    ((datetime.now(timezone.utc) - timedelta(days=180)).isoformat().replace("+00:00", "Z"),),
+                    "DELETE FROM feature_snapshots WHERE created_at < ? "
+                    "AND id NOT IN (SELECT feature_snapshot_id FROM predictions WHERE feature_snapshot_id IS NOT NULL)",
+                    (old_365,),
                 )
 
             if drained["failed"]:

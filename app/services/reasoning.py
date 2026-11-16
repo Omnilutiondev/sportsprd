@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from . import redact
+from .common import event as _event
+from .common import fact as _fact
+from .common import parse_iso as _parse
 
 CHECKLISTS = {
     "hockey": [
@@ -133,19 +136,6 @@ UNAVAILABLE = {
     "ping": "Server location and player latency are not ingested.",
     "lan_online": "LAN and online results are not distinguished.",
 }
-
-
-def _parse(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
-def _event(conn, event_id: str):
-    return conn.execute(
-        "SELECT e.*, th.name AS home_name, ta.name AS away_name FROM events e "
-        "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
-        "WHERE e.id = ?",
-        (event_id,),
-    ).fetchone()
 
 
 def _last_played(conn, event) -> dict[str, int | None]:
@@ -377,16 +367,6 @@ def _nhl_stats(conn) -> dict:
         return {}
     try:
         return (json.loads(row["value_json"]) or {}).get("teams") or {}
-    except (TypeError, ValueError):
-        return {}
-
-
-def _fact(conn, key: str) -> dict:
-    row = conn.execute("SELECT value_json FROM board_facts WHERE key = ?", (key,)).fetchone()
-    if not row:
-        return {}
-    try:
-        return json.loads(row["value_json"]) or {}
     except (TypeError, ValueError):
         return {}
 

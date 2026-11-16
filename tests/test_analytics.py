@@ -22,7 +22,7 @@ def test_backtest_bins_use_selected_side_probability(conn):
             (f"a{i}", "hockey", "moneyline", "v1", now, 0.9, 1, 1, 0.01, 0.105, "test", now)
             for i in range(9)
         ],
-        (f"a9", "hockey", "moneyline", "v1", now, 0.9, 0, 0, 0.81, 2.303, "test", now),
+        ("a9", "hockey", "moneyline", "v1", now, 0.9, 0, 0, 0.81, 2.303, "test", now),
         # low-confidence picks near 0.55
         *[
             (f"b{i}", "hockey", "moneyline", "v1", now, 0.55, 1 if i % 2 == 0 else 0, 1 if i % 2 == 0 else 0, 0.2, 0.6, "test", now)
