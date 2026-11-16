@@ -14,6 +14,25 @@ def _poisson_at_least(k: int, lam: float) -> float:
     return max(0.0, min(1.0, 1 - cdf))
 
 
+def _display_detail(value):
+    """Keep human-readable score strings, drop the JSON blobs used for provenance."""
+    if not value:
+        return None
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return value
+    return None if isinstance(parsed, dict) else value
+
+
+def _best_of(value):
+    try:
+        parsed = json.loads(value or "{}")
+    except (TypeError, ValueError):
+        return None
+    return (parsed or {}).get("best_of")
+
+
 def _result(team_score: int | None, opp_score: int | None) -> str | None:
     if team_score is None or opp_score is None:
         return None
@@ -59,7 +78,7 @@ def _h2h(conn, event, limit: int = 6) -> list[dict]:
                 "away": row["away_name"],
                 "home_score": row["home_score"],
                 "away_score": row["away_score"],
-                "score_detail": row["score_detail"],
+                "score_detail": _display_detail(row["score_detail"]),
                 "result_for_home": _result(team_score, opp_score),
             }
         )
@@ -94,7 +113,7 @@ def _form(conn, team_id: str, sport: str, before: str, limit: int = 5) -> list[d
                 "venue": "home" if is_home else "away",
                 "team_score": team_score,
                 "opponent_score": opp_score,
-                "score_detail": row["score_detail"],
+                "score_detail": _display_detail(row["score_detail"]),
                 "result": _result(team_score, opp_score),
             }
         )
@@ -168,6 +187,86 @@ def _tennis_sets(conn, event) -> dict | None:
     }
 
 
+def _solve(target: float, fn) -> float:
+    low, high = 0.0, 1.0
+    for _ in range(60):
+        mid = (low + high) / 2
+        if fn(mid) < target:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
+def _volleyball_sets(conn, event) -> dict | None:
+    row = conn.execute(
+        "SELECT probability, selection FROM predictions WHERE event_id = ? AND market = 'moneyline' "
+        "ORDER BY created_at DESC LIMIT 1",
+        (event["id"],),
+    ).fetchone()
+    if not row:
+        return None
+    match_prob = float(row["probability"]) if row["selection"] == "home" else 1 - float(row["probability"])
+    target = min(0.98, max(0.02, match_prob))
+    # Best of five: first to three sets, independent sets.
+    s = _solve(target, lambda m: m**3 * (1 + 3 * (1 - m) + 6 * (1 - m) ** 2))
+    home = event["home_name"] or "Home"
+    away = event["away_name"] or "Away"
+    return {
+        "kind": "sets",
+        "note": "Derived from the match probability assuming independent sets, best of five.",
+        "items": [
+            {"label": f"{home} wins 3-0", "probability": round(s**3, 4)},
+            {"label": f"{home} wins 3-1", "probability": round(3 * s**3 * (1 - s), 4)},
+            {"label": f"{home} wins 3-2", "probability": round(6 * s**3 * (1 - s) ** 2, 4)},
+            {"label": f"{away} wins at least 1 set", "probability": round(1 - s**3, 4)},
+            {"label": "Match goes to 5 sets", "probability": round(6 * s**2 * (1 - s) ** 2, 4)},
+        ],
+        "set_probability": {"home": round(s, 4), "away": round(1 - s, 4)},
+    }
+
+
+def _esports_maps(conn, event) -> dict | None:
+    row = conn.execute(
+        "SELECT probability, selection FROM predictions WHERE event_id = ? AND market = 'moneyline' "
+        "ORDER BY created_at DESC LIMIT 1",
+        (event["id"],),
+    ).fetchone()
+    if not row:
+        return None
+    detail = conn.execute("SELECT score_detail FROM events WHERE id = ?", (event["id"],)).fetchone()
+    best_of = (_best_of(detail["score_detail"] if detail else None) or "Bo3").lower()
+    if best_of not in ("bo3", "bo5"):
+        return None
+    match_prob = float(row["probability"]) if row["selection"] == "home" else 1 - float(row["probability"])
+    target = min(0.98, max(0.02, match_prob))
+    home = event["home_name"] or "Home"
+    away = event["away_name"] or "Away"
+    if best_of == "bo3":
+        m = _solve(target, lambda x: x**2 * (3 - 2 * x))
+        items = [
+            {"label": f"{home} wins 2-0", "probability": round(m**2, 4)},
+            {"label": f"{home} wins 2-1", "probability": round(2 * m**2 * (1 - m), 4)},
+            {"label": f"{away} wins at least 1 map", "probability": round(1 - m**2, 4)},
+            {"label": "Series goes to 3 maps", "probability": round(2 * m * (1 - m), 4)},
+        ]
+    else:
+        m = _solve(target, lambda x: x**3 * (1 + 3 * (1 - x) + 6 * (1 - x) ** 2))
+        items = [
+            {"label": f"{home} wins 3-0", "probability": round(m**3, 4)},
+            {"label": f"{home} wins 3-1", "probability": round(3 * m**3 * (1 - m), 4)},
+            {"label": f"{home} wins 3-2", "probability": round(6 * m**3 * (1 - m) ** 2, 4)},
+            {"label": f"{away} wins at least 1 map", "probability": round(1 - m**3, 4)},
+            {"label": "Series goes to 5 maps", "probability": round(6 * m**2 * (1 - m) ** 2, 4)},
+        ]
+    return {
+        "kind": "maps",
+        "note": f"Derived from the series probability assuming independent maps, best of {best_of[-1]}.",
+        "items": items,
+        "map_probability": {"home": round(m, 4), "away": round(1 - m, 4)},
+    }
+
+
 def event_insights(conn, event_id: str) -> dict | None:
     event = conn.execute(
         "SELECT e.*, th.name AS home_name, ta.name AS away_name FROM events e "
@@ -182,6 +281,10 @@ def event_insights(conn, event_id: str) -> dict | None:
         derived = _hockey_thresholds(conn, event)
     elif event["sport"] == "tennis":
         derived = _tennis_sets(conn, event)
+    elif event["sport"] == "volleyball":
+        derived = _volleyball_sets(conn, event)
+    elif event["sport"] == "esports":
+        derived = _esports_maps(conn, event)
     else:
         derived = None
     return {
