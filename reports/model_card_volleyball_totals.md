@@ -1,8 +1,8 @@
 # Model card — NCAA women's volleyball sets totals (over 3.5)
 
 Selected estimator: logistic
-Training window: through 2026-11-15 (walk-forward evaluation from 2025-12-04)
-Validation window: 2025-12-04 to 2026-09-26
+Training window: through 2026-11-16 (walk-forward evaluation from 2025-12-05)
+Validation window: 2025-12-05 to 2026-09-27
 Features: causal Elo, form, rest, matches played and rolling total length.
 Cold-start teams are excluded. Tennis uses best-of-three matches only;
 Dota 2 uses best-of-three series only.
@@ -10,8 +10,8 @@ Dota 2 uses best-of-three series only.
 ## Gate
 ```json
 {
-  "model_val_log_loss": 0.67265,
-  "base_val_log_loss": 0.69113,
+  "model_val_log_loss": 0.67212,
+  "base_val_log_loss": 0.69082,
   "pass": true
 }
 ```
@@ -20,36 +20,36 @@ Dota 2 uses best-of-three series only.
 ```json
 {
   "train": {
-    "n": 5375,
-    "log_loss": 0.6828425649769024,
-    "brier": 0.24485323939252518,
-    "accuracy": 0.559813953488372,
-    "ece": 0.015648911508431857,
-    "auc": 0.5687426985473223
+    "n": 5394,
+    "log_loss": 0.6825882389978897,
+    "brier": 0.24473281078399073,
+    "accuracy": 0.5615498702261772,
+    "ece": 0.015923069730521197,
+    "auc": 0.569842888129379
   },
   "validation_calibrated": {
-    "n": 2252,
-    "log_loss": 0.6726540182087578,
-    "brier": 0.24049441042985178,
-    "accuracy": 0.5763765541740675,
-    "ece": 1.77619893428177e-05,
-    "auc": 0.5860546356514494
+    "n": 2288,
+    "log_loss": 0.6721249967956479,
+    "brier": 0.24000294567179115,
+    "accuracy": 0.5834790209790209,
+    "ece": 8.741258741339396e-06,
+    "auc": 0.5855742746335936
   },
   "test_calibrated": {
-    "n": 2444,
-    "log_loss": 0.6883901864794685,
-    "brier": 0.24657811345949798,
-    "accuracy": 0.5613747954173486,
-    "ece": 0.05737027557749415,
-    "auc": 0.5392241049461515
+    "n": 2392,
+    "log_loss": 0.6840732990927706,
+    "brier": 0.2454477450569869,
+    "accuracy": 0.5765050167224081,
+    "ece": 0.05350669218117697,
+    "auc": 0.5395673283191651
   },
   "baselines": {
     "base_rate": {
-      "n": 2444,
-      "log_loss": 0.6881320927342031,
-      "brier": 0.24749567266775777,
-      "accuracy": 0.5527823240589198,
-      "ece": 0.016782324058919884,
+      "n": 2392,
+      "log_loss": 0.688259703757255,
+      "brier": 0.24755928103438032,
+      "accuracy": 0.552257525083612,
+      "ece": 0.017033201761402217,
       "auc": 0.5
     }
   },

@@ -1,6 +1,6 @@
 # Model card — hockey moneyline
 
-Version date: 2026-11-16T0441
+Version date: 2026-11-16T2330
 Target: home win
 Selected estimator: logistic
 Training window: through 2026-11-16 (walk-forward evaluation from 2024-06-30)
@@ -47,29 +47,29 @@ Calibration: isotonic, fitted on validation only
     "auc": 0.598313989564747
   },
   "test_calibrated": {
-    "n": 1191,
-    "log_loss": 0.6764230859209481,
-    "brier": 0.24179235616191339,
-    "accuracy": 0.5768261964735516,
-    "ece": 0.01662234942052236,
-    "auc": 0.5990579923461877
+    "n": 1193,
+    "log_loss": 0.6770503534030308,
+    "brier": 0.2420787867282993,
+    "accuracy": 0.575859178541492,
+    "ece": 0.015534611705767767,
+    "auc": 0.5973834913112165
   },
   "baselines": {
     "base_rate": {
-      "n": 1191,
-      "log_loss": 0.6914186107579012,
-      "brier": 0.24913590203267638,
-      "accuracy": 0.5306465155331654,
-      "ece": 0.008666657198766914,
+      "n": 1193,
+      "log_loss": 0.691426706675858,
+      "brier": 0.24913994163622638,
+      "accuracy": 0.5305951383067896,
+      "ece": 0.00871803442514274,
       "auc": 0.5
     },
     "elo_favorite": {
-      "n": 1191,
-      "log_loss": 0.6819654238984679,
-      "brier": 0.24447600827022128,
-      "accuracy": 0.5507976490344249,
-      "ece": 0.05294558310892061,
-      "auc": 0.6001307714952107
+      "n": 1193,
+      "log_loss": 0.6824911482010376,
+      "brier": 0.24471379669702212,
+      "accuracy": 0.5507124895222129,
+      "ece": 0.053081602944888125,
+      "auc": 0.5985245994132249
     }
   }
 }

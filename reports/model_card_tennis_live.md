@@ -1,7 +1,7 @@
 # Model card — tennis moneyline (live)
 
 Selected estimator: gbm
-Training window: through 2026-05-25 (walk-forward evaluation from 2024-12-31)
+Training window: through 2026-11-16 (walk-forward evaluation from 2024-12-31)
 Validation window: 2024-12-31 to 2025-12-31
 Features: causal Elo, form, matches, rest, tour. No odds inputs.
 
@@ -34,20 +34,20 @@ Features: causal Elo, form, matches, rest, tour. No odds inputs.
     "auc": 0.7062755940791402
   },
   "test_calibrated": {
-    "n": 2537,
-    "log_loss": 0.6221793340470315,
-    "brier": 0.21651252429025222,
-    "accuracy": 0.6495861253448956,
-    "ece": 0.018438372026816537,
-    "auc": 0.7104389154522289
+    "n": 2541,
+    "log_loss": 0.6219035525288714,
+    "brier": 0.21638402386654637,
+    "accuracy": 0.650137741046832,
+    "ece": 0.01856764503936328,
+    "auc": 0.7107934878791301
   },
   "baselines": {
     "base_rate": {
-      "n": 2537,
-      "log_loss": 0.6923913032947139,
-      "brier": 0.24962215319233383,
-      "accuracy": 0.5195112337406386,
-      "ece": 0.001685655485461568,
+      "n": 2541,
+      "log_loss": 0.692327133438655,
+      "brier": 0.24959008749488307,
+      "accuracy": 0.5202676111767021,
+      "ece": 0.0009292780493980191,
       "auc": 0.5
     }
   }
