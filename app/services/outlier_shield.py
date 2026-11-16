@@ -6,6 +6,7 @@ from . import sport_profile
 from .features import TEAM_SETTINGS
 
 DEFAULT_QUANTILES = {"q90": 0.15, "q95": 0.20, "q99": 0.25}
+DEFAULT_DISAGREEMENT = {"watch": 0.10, "volatile": 0.15, "abstain": 0.20}
 
 
 def _poisson(k: int, lam: float) -> float:
@@ -85,22 +86,36 @@ def _residual_quantiles(conn, sport: str, market: str) -> dict:
     return out
 
 
-def _flag(disagreement: float | None, lower: float | None, upper: float | None, quantiles: dict) -> str:
+def _disagreement_thresholds(conn, sport: str) -> dict:
+    rows = conn.execute(
+        "SELECT disagreement FROM prediction_diagnostics WHERE sport = ? AND disagreement IS NOT NULL ORDER BY disagreement",
+        (sport,),
+    ).fetchall()
+    if len(rows) < 50:
+        return dict(DEFAULT_DISAGREEMENT)
+    values = [float(row["disagreement"]) for row in rows]
+    return {
+        "watch": values[int(round(0.90 * (len(values) - 1)))],
+        "volatile": values[int(round(0.95 * (len(values) - 1)))],
+        "abstain": values[int(round(0.99 * (len(values) - 1)))],
+    }
+
+
+def _flag(disagreement: float | None, lower: float | None, upper: float | None, thresholds: dict) -> str:
     if disagreement is None:
         return "normal"
-    if disagreement >= quantiles["q99"]:
+    if disagreement >= thresholds["abstain"]:
         return "abstain"
-    if lower is not None and upper is not None and lower < 0.5 < upper and (upper - lower) >= 2 * quantiles["q99"]:
-        return "abstain"
-    if disagreement >= quantiles["q95"]:
+    if disagreement >= thresholds["volatile"]:
         return "volatile"
-    if disagreement >= quantiles["q90"]:
+    if disagreement >= thresholds["watch"]:
         return "watch"
     return "normal"
 
 
 def evaluate(conn, sport: str, market: str, probability: float, features: dict) -> dict:
     quantiles = _residual_quantiles(conn, sport, market)
+    thresholds = _disagreement_thresholds(conn, sport)
     baseline = baseline_probability(sport, features)
     if baseline is None:
         return {
@@ -110,7 +125,7 @@ def evaluate(conn, sport: str, market: str, probability: float, features: dict) 
             "conformal_lower": None,
             "conformal_upper": None,
             "flag": "normal",
-            "components": {"quantiles": quantiles},
+            "components": {"quantiles": quantiles, "disagreement_thresholds": thresholds},
         }
     family, base = baseline
     disagreement = abs(float(probability) - base)
@@ -122,6 +137,6 @@ def evaluate(conn, sport: str, market: str, probability: float, features: dict) 
         "disagreement": round(disagreement, 4),
         "conformal_lower": round(lower, 4),
         "conformal_upper": round(upper, 4),
-        "flag": _flag(disagreement, lower, upper, quantiles),
-        "components": {"quantiles": quantiles},
+        "flag": _flag(disagreement, lower, upper, thresholds),
+        "components": {"quantiles": quantiles, "disagreement_thresholds": thresholds},
     }

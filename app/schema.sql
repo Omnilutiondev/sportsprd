@@ -363,6 +363,7 @@ CREATE TABLE IF NOT EXISTS prediction_diagnostics (
     event_id TEXT NOT NULL,
     sport TEXT NOT NULL,
     market TEXT NOT NULL,
+    selection TEXT,
     model_version TEXT,
     baseline_family TEXT,
     baseline_probability REAL,

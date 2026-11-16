@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, tennis_surface, therundown  # noqa: E402
-from app.services import game, journal, predictions, queue, settlement  # noqa: E402
+from app.services import game, journal, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -112,6 +112,25 @@ def _opendota_job(conn, payload):
     except Exception as exc:  # noqa: BLE001
         return {"error": str(exc)[:200]}
     return result
+
+
+def _monitor_job(conn, payload):
+    if not _due(conn, "model_monitor", 1):
+        return {"skipped": True}
+    try:
+        result = model_monitor.evaluate(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    game.set_fact(
+        conn,
+        "model_monitor",
+        {
+            "windows": len(result["windows"]),
+            "triggers": len(result["triggers"]),
+            "triggered": result["triggers"],
+        },
+    )
+    return {"windows": len(result["windows"]), "triggers": len(result["triggers"])}
 
 
 def _dailyfaceoff_job(conn, payload):
@@ -244,6 +263,7 @@ def main() -> int:
                 "opendota",
                 "tennis_surface",
                 "dailyfaceoff",
+                "monitor",
                 "volleyball",
                 "esports",
                 "odds",
@@ -272,6 +292,7 @@ def main() -> int:
                 "opendota": handler("opendota", _opendota_job),
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),
                 "dailyfaceoff": handler("dailyfaceoff", _dailyfaceoff_job),
+                "monitor": handler("monitor", _monitor_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),

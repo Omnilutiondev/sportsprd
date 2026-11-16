@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app import db
-from app.services import outlier_shield, prediction_diagnostics, sport_profile
+from app.services import model_monitor, outlier_shield, prediction_diagnostics, sport_profile
 
 
 def test_sport_profiles_validate_and_share_48h_cooldown():
@@ -55,6 +55,26 @@ def test_given_large_disagreement_when_outlier_shield_runs_then_flag_escalates(c
     assert result["flag"] == "abstain"
 
 
+def test_given_away_selection_when_diagnostics_record_then_home_probability_is_compared(conn):
+    with db.tx(conn):
+        prediction_diagnostics.record(
+            conn,
+            "p2",
+            "e2",
+            "tennis",
+            "moneyline",
+            0.70,
+            "v1",
+            {"elo_diff": 120.0},
+            selection="away",
+        )
+    row = conn.execute("SELECT * FROM prediction_diagnostics WHERE prediction_id = 'p2'").fetchone()
+    assert row["selection"] == "away"
+    assert row["champion_probability"] == pytest.approx(0.30)
+    assert row["baseline_probability"] > 0.5
+    assert row["disagreement"] == pytest.approx(row["baseline_probability"] - 0.30)
+
+
 def test_given_checklist_and_factors_when_diagnostics_record_then_confidence_and_lean_are_stored(conn):
     checklist = {
         "sections": [
@@ -100,8 +120,37 @@ def test_given_checklist_and_factors_when_diagnostics_record_then_confidence_and
     assert row is not None
     assert 0.0 <= row["confidence_score"] <= 1.0
     assert 0.0 <= row["data_quality"] <= 1.0
+    assert row["selection"] == "home"
+    assert row["champion_probability"] == pytest.approx(0.65)
     assert row["lean"] == "away"
     assert row["lean_score"] == pytest.approx(-1 / 3, abs=1e-3)
     assert row["lean_coverage"] == pytest.approx(0.75)
     assert row["flag"] in {"normal", "watch", "volatile", "abstain"}
     assert json.loads(row["lean_contributions_json"]) == payload["lean_contributions"]
+
+
+def test_given_insufficient_settlements_when_monitor_runs_then_window_is_stored_without_trigger(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, metrics_json, status) "
+            "VALUES ('v1','hockey','moneyline','x',?,?,'{}','active')",
+            ("0" * 64, now),
+        )
+    result = model_monitor.evaluate(conn)
+    assert result["triggers"] == []
+    window = result["windows"][0]
+    assert window["status"] == "insufficient_sample"
+    stored = conn.execute("SELECT COUNT(*) AS n FROM model_monitor_windows").fetchone()
+    assert stored["n"] == 1
+
+
+def test_given_recent_retraining_run_when_cooldown_checked_then_48h_window_is_active(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO retraining_runs (sport, market, trigger, status, started_at) "
+            "VALUES ('hockey','moneyline','test','shadow',?)",
+            (now,),
+        )
+    assert model_monitor._cooldown_active(conn, "hockey", "moneyline") is True

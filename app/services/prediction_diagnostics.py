@@ -144,15 +144,18 @@ def record(
     features: dict,
     checklist: dict | None = None,
     factors: dict | None = None,
+    selection: str = "home",
 ) -> dict:
-    outlier = outlier_shield.evaluate(conn, sport, market, probability, features)
+    home_probability = float(probability) if selection == "home" else 1 - float(probability)
+    outlier = outlier_shield.evaluate(conn, sport, market, home_probability, features)
     confidence = _confidence(probability, features, checklist, factors, outlier)
     lean = _lean(checklist, factors)
     now = db.utcnow()
     payload = {
+        "selection": selection,
         "baseline_family": outlier.get("baseline_family"),
         "baseline_probability": outlier.get("baseline_probability"),
-        "champion_probability": round(float(probability), 4),
+        "champion_probability": round(home_probability, 4),
         "disagreement": outlier.get("disagreement"),
         "conformal_lower": outlier.get("conformal_lower"),
         "conformal_upper": outlier.get("conformal_upper"),
@@ -169,16 +172,17 @@ def record(
     }
     conn.execute(
         "INSERT OR REPLACE INTO prediction_diagnostics "
-        "(prediction_id, event_id, sport, market, model_version, baseline_family, baseline_probability, "
+        "(prediction_id, event_id, sport, market, selection, model_version, baseline_family, baseline_probability, "
         "champion_probability, disagreement, conformal_lower, conformal_upper, flag, lean, confidence_score, "
         "data_quality, uncertainty, lean_score, lean_confidence, lean_coverage, lean_contributions_json, "
         "components_json, created_at, updated_at) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             prediction_id,
             event_id,
             sport,
             market,
+            payload["selection"],
             model_version,
             payload["baseline_family"],
             payload["baseline_probability"],

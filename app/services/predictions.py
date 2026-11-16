@@ -280,7 +280,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
                             lean,
                         ),
                     )
-                    if market == "moneyline":
+                    if settings.agnos_mode != "off" and market == "moneyline":
                         prediction_diagnostics.record(
                             conn,
                             pred_id,
@@ -292,6 +292,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
                             record["features"],
                             checklist_data,
                             factor_data,
+                            selection=selection,
                         )
                     if status == "published":
                         game.open_clock(

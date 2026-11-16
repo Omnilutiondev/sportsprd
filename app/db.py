@@ -70,6 +70,8 @@ def init_db(path: Path | None = None) -> None:
             }
             if "lean" not in diagnostic_columns:
                 conn.execute("ALTER TABLE prediction_diagnostics ADD COLUMN lean TEXT")
+            if "selection" not in diagnostic_columns:
+                conn.execute("ALTER TABLE prediction_diagnostics ADD COLUMN selection TEXT")
             subq_columns = {r["name"] for r in conn.execute("PRAGMA table_info(subq_decisions)")}
             if "model_version" not in subq_columns:
                 conn.execute("ALTER TABLE subq_decisions ADD COLUMN model_version TEXT")

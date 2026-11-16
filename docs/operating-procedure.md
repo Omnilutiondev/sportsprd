@@ -89,6 +89,7 @@ Blocked or unusable at time of writing:
 | Volleyball, esports, TheRundown refresh | 6 h | Data Engineer |
 | NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
 | DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
+| Challenger diagnostics and model monitor windows | 1 h | MLOps |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
 | Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |
@@ -127,7 +128,8 @@ Blocked or unusable at time of writing:
 - Lean is a coverage-weighted, reliability-aware combination of reasoning and factor
   items. It is directional only; it does not replace the model probability.
 - Closing snapshots, context signals, monitor windows, and retraining runs have their
-  own tables and are internal-only.
+  own tables and are internal-only. `scripts/diagnostics_report.py` prints the
+  per-sport flag distribution, average confidence, disagreement, and lean coverage.
 
 ## 8. Review bench
 
