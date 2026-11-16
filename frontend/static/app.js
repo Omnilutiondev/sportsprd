@@ -893,6 +893,12 @@ async function loadBacktest() {
   }
 }
 
+function marketLabel(row) {
+  if (row.market === "moneyline") return "Moneyline";
+  if (row.market === "totals") return "Totals";
+  return row.market ? row.market.charAt(0).toUpperCase() + row.market.slice(1) : "Market";
+}
+
 async function loadSettled() {
   const target = $("#settled-table");
   if (!target) return;
@@ -928,17 +934,28 @@ async function loadSettled() {
         el("td", { text: when(row.settled_at || row.start_time_utc) }),
         el("td", { text: row.sport }),
         el("td", { text: `${row.away_name} at ${row.home_name}` }),
-        el("td", {}, el("div", { class: "likelihoods" },
-          ...row.likelihoods.map((item) => el("span", {
-            class: `likelihood${item.actual ? " actual" : ""}${item.selected ? " selected" : ""}`,
-          },
-            el("span", { text: item.label }),
-            " ",
-            el("b", { text: pct(item.probability) }),
-            item.selected ? el("span", { class: "pick", text: "pick" }) : null,
-            item.actual ? el("span", { class: "actual-mark", text: "actual" }) : null,
-          )),
-        )),
+        el("td", {},
+          el("div", { class: "prediction-detail" },
+            el("span", { class: "prediction-tag", text: "Predicted" }),
+            el("b", { text: `${row.selection_label} ${pct(row.probability)}` }),
+            el("span", { class: "prediction-meta", text: [
+              marketLabel(row),
+              `confidence ${pct(row.confidence)}`,
+              row.model_version ? `model ${row.model_version}` : null,
+            ].filter(Boolean).join(" · ") }),
+          ),
+          el("div", { class: "likelihoods" },
+            ...row.likelihoods.map((item) => el("span", {
+              class: `likelihood${item.actual ? " actual" : ""}${item.selected ? " selected" : ""}`,
+            },
+              el("span", { text: item.label }),
+              " ",
+              el("b", { text: pct(item.probability) }),
+              item.selected ? el("span", { class: "pick", text: "pick" }) : null,
+              item.actual ? el("span", { class: "actual-mark", text: "actual" }) : null,
+            )),
+          ),
+        ),
         el("td", { class: "num", text: pct(row.actual_probability) }),
         el("td", { class: "num", text: row.score }),
         el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),

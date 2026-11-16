@@ -94,6 +94,7 @@ def test_settled_events_include_selection_actual_and_score(conn):
     assert row["correct"] == 1
     assert row["brier_component"] == 0.1444
     assert row["actual_probability"] == pytest.approx(0.62)
+    assert row["model_version"] == "v1"
     assert [l["label"] for l in row["likelihoods"]] == ["Bruins", "Rangers"]
     assert [l["probability"] for l in row["likelihoods"]] == pytest.approx([0.62, 0.38])
     assert row["likelihoods"][0]["actual"] is True
