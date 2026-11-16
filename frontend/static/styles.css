@@ -436,17 +436,6 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--fon
 table.data tr:last-child td { border-bottom: none; }
 .settled-summary { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .settled-summary b { color: var(--frost); font-weight: 600; }
-.prediction-detail {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px;
-  margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line);
-  font-size: 12.5px;
-}
-.prediction-detail b { color: var(--frost); font-weight: 600; }
-.prediction-tag {
-  padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 999px;
-  color: var(--ice); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase;
-}
-.prediction-meta { flex-basis: 100%; color: var(--dim); font-size: 11.5px; }
 .likelihoods { display: flex; flex-direction: column; gap: 3px; }
 .likelihood { color: var(--muted); white-space: nowrap; }
 .likelihood.actual { color: var(--frost); }

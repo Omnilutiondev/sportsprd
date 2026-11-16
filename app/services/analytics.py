@@ -79,7 +79,7 @@ def calibration(conn, sport: str, market: str) -> dict:
 
 def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict]:
     query = (
-        "SELECT p.id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.model_version, p.published_at, "
+        "SELECT p.id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
         "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
         "e.start_time_utc, e.league, e.home_score, e.away_score, th.name AS home_name, ta.name AS away_name "
         "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
