@@ -48,6 +48,13 @@ def init_db(path: Path | None = None) -> None:
             event_columns = {r["name"] for r in conn.execute("PRAGMA table_info(events)")}
             if "score_detail" not in event_columns:
                 conn.execute("ALTER TABLE events ADD COLUMN score_detail TEXT")
+            if "surface" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN surface TEXT")
+            if "duration_minutes" not in event_columns:
+                conn.execute("ALTER TABLE events ADD COLUMN duration_minutes INTEGER")
+            team_columns = {r["name"] for r in conn.execute("PRAGMA table_info(teams)")}
+            if "hand" not in team_columns:
+                conn.execute("ALTER TABLE teams ADD COLUMN hand TEXT")
             subq_columns = {r["name"] for r in conn.execute("PRAGMA table_info(subq_decisions)")}
             if "model_version" not in subq_columns:
                 conn.execute("ALTER TABLE subq_decisions ADD COLUMN model_version TEXT")

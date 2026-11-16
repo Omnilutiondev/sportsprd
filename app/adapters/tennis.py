@@ -14,14 +14,34 @@ SOURCE = "tennis-sackmann-archive"
 SOURCE_URL = "https://github.com/Aneeshers/tennis-sackmann-archive"
 LICENSE = "CC BY-NC-SA 4.0"
 LEAGUES = {"atp": "ATP", "wta": "WTA"}
+MIN_YEAR = 2020
 
 
 def _match_files(root: Path) -> list[tuple[str, Path]]:
     files: list[tuple[str, Path]] = []
     for tour in LEAGUES:
         for path in sorted((root / tour).glob(f"{tour}_matches_*.csv")):
-            files.append((tour, path))
+            if any(token in path.name.lower() for token in ("doubles", "futures", "qual_chall", "qual_itf")):
+                continue
+            try:
+                year = int(path.stem.rsplit("_", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            if year >= MIN_YEAR:
+                files.append((tour, path))
     return files
+
+
+def _hands(root: Path, tour: str) -> dict[int, str | None]:
+    path = root / tour / f"{tour}_players.csv"
+    if not path.exists():
+        return {}
+    frame = pd.read_csv(path, low_memory=False)
+    out: dict[int, str | None] = {}
+    for row in frame.itertuples(index=False):
+        hand = getattr(row, "hand", None)
+        out[int(row.player_id)] = hand if hand in ("R", "L") else None
+    return out
 
 
 def _event_id(tour: str, row) -> str:
@@ -38,10 +58,12 @@ def ingest(root: Path | None = None, conn=None) -> dict:
     conn = conn or db.connect()
     now = db.utcnow()
     counts = {"events": 0, "players": 0, "files": len(files)}
+    hands = {tour: _hands(base, tour) for tour in LEAGUES}
     try:
         with db.tx(conn):
             for tour, path in files:
                 league = LEAGUES[tour]
+                tour_hands = hands[tour]
                 frame = pd.read_csv(path, low_memory=False)
                 for row in frame.itertuples(index=False):
                     if pd.isna(row.winner_id) or pd.isna(row.loser_id):
@@ -49,10 +71,24 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                     winner = f"{tour}-{int(row.winner_id)}"
                     loser = f"{tour}-{int(row.loser_id)}"
                     home, away = (winner, loser) if winner < loser else (loser, winner)
-                    for pid, name in ((winner, row.winner_name), (loser, row.loser_name)):
+                    for pid, name, player_id in (
+                        (winner, row.winner_name, int(row.winner_id)),
+                        (loser, row.loser_name, int(row.loser_id)),
+                    ):
                         conn.execute(
-                            "INSERT OR REPLACE INTO teams (id, sport, league, name, abbreviation, source, source_url, license, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                            (pid, "tennis", league, str(name), None, SOURCE, SOURCE_URL, LICENSE, now),
+                            "INSERT OR REPLACE INTO teams (id, sport, league, name, abbreviation, hand, source, source_url, license, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                            (
+                                pid,
+                                "tennis",
+                                league,
+                                str(name),
+                                None,
+                                tour_hands.get(player_id),
+                                SOURCE,
+                                SOURCE_URL,
+                                LICENSE,
+                                now,
+                            ),
                         )
                         counts["players"] += 1
                     date = pd.to_datetime(str(int(row.tourney_date)), format="%Y%m%d", errors="coerce")
@@ -60,9 +96,12 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                         continue
                     start = date.strftime("%Y-%m-%dT12:00:00Z")
                     home_score, away_score = (1, 0) if home == winner else (0, 1)
+                    surface = None if pd.isna(getattr(row, "surface", None)) else str(row.surface).strip()
+                    minutes = getattr(row, "minutes", None)
+                    duration = None if pd.isna(minutes) else int(minutes)
                     conn.execute(
-                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, score_detail, source, source_url, license, ingested_at, updated_at) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT OR REPLACE INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, venue, status, home_score, away_score, is_final, score_detail, surface, duration_minutes, source, source_url, license, ingested_at, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
                             _event_id(tour, row),
                             "tennis",
@@ -77,6 +116,8 @@ def ingest(root: Path | None = None, conn=None) -> dict:
                             away_score,
                             1,
                             str(row.score) if hasattr(row, "score") else None,
+                            surface,
+                            duration,
                             SOURCE,
                             SOURCE_URL,
                             LICENSE,

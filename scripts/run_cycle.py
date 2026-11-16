@@ -72,6 +72,16 @@ def _rundown_job(conn, payload):
     return result
 
 
+def _nhl_stats_job(conn, payload):
+    if not _due(conn, "nhl_team_stats", 12):
+        return {"skipped": True}
+    try:
+        result = nhl.refresh_team_stats(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    return result
+
+
 def _volleyball_job(conn, payload):
     if not _due(conn, "volleyball_fetch", 6):
         return {"skipped": True}
@@ -161,6 +171,7 @@ def main() -> int:
                 "ingest",
                 "tennis_fixtures",
                 "rundown",
+                "nhl_stats",
                 "volleyball",
                 "esports",
                 "odds",
@@ -182,6 +193,7 @@ def main() -> int:
                 "ingest": handler("ingest", lambda c, p: nhl.fetch_upcoming(c)),
                 "tennis_fixtures": handler("tennis_fixtures", _tennis_fixtures_job),
                 "rundown": handler("rundown", _rundown_job),
+                "nhl_stats": handler("nhl_stats", _nhl_stats_job),
                 "volleyball": handler("volleyball", _volleyball_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),

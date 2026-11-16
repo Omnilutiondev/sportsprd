@@ -27,6 +27,12 @@ async function getJSON(path) {
   return resp.json();
 }
 
+async function postJSON(path) {
+  const resp = await fetch(path, { method: "POST", headers: { Accept: "application/json" } });
+  if (!resp.ok) throw new Error(`${path} returned ${resp.status}`);
+  return resp.json();
+}
+
 const pct = (v) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
 const fixed = (v, d = 3) => (v === null || v === undefined ? "—" : Number(v).toFixed(d));
 
@@ -257,7 +263,45 @@ function reasoningRows(data) {
     if (index === 0) details.open = true;
     wrap.append(details);
   });
+  const sources = data.sources || [];
+  if (sources.length) {
+    const sourceDetails = el("details", { class: "acc" },
+      el("summary", {},
+        el("span", { text: "Source notes" }),
+        el("span", { class: "acc-count", text: `${sources.length} links` }),
+      ),
+      el("p", { class: "insight-note", text: "Search results for this event. They are not verified checks and do not change the estimate." }),
+      ...sources.map((source) => el("div", { class: "source" },
+        el("a", {
+          class: "source-link", href: source.url, target: "_blank", rel: "noopener noreferrer",
+          text: source.title || source.url,
+        }),
+        source.snippet ? el("span", { class: "source-snippet", text: source.snippet }) : null,
+      )),
+    );
+    sourceDetails.open = true;
+    wrap.append(sourceDetails);
+  }
   return [wrap];
+}
+
+function wireResearch(container, data, eventId) {
+  if ((data.sources || []).length) return;
+  const btn = el("button", { class: "details-btn source-fetch", type: "button", text: "Fetch source notes" });
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "Searching…";
+    try {
+      await postJSON(`${API}/events/${eventId}/research`);
+      const refreshed = await getJSON(`${API}/events/${eventId}/reasoning`);
+      container.replaceChildren(...reasoningRows(refreshed));
+      wireResearch(container, refreshed, eventId);
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "Could not fetch sources";
+    }
+  });
+  container.append(btn);
 }
 
 function gameCard(event, ml, totals) {
@@ -305,6 +349,7 @@ function gameCard(event, ml, totals) {
     try {
       const data = await getJSON(`${API}/events/${event.event_id}/reasoning`);
       reasoning.replaceChildren(...reasoningRows(data));
+      wireResearch(reasoning, data, event.event_id);
     } catch {
       reasoning.dataset.loaded = "";
       reasoning.replaceChildren(el("div", { class: "insight-empty", text: "Could not load reasoning." }));

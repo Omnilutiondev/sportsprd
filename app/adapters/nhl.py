@@ -9,7 +9,7 @@ import requests
 
 from .. import db
 from ..config import settings
-from ..services import journal
+from ..services import game, journal
 
 log = logging.getLogger("sportsprd.nhl")
 
@@ -17,6 +17,59 @@ SOURCE = "nhl-api"
 LICENSE = "NHL public API terms"
 FINAL_STATES = {"OFF", "FINAL"}
 LIVE_STATES = {"LIVE", "CRIT"}
+
+
+STATS_URL = "https://api.nhle.com/stats/rest/en/team/summary"
+
+
+def season_id(day: date | None = None) -> int:
+    day = day or date.today()
+    start = day.year if day.month >= 7 else day.year - 1
+    return int(f"{start}{start + 1}")
+
+
+def team_summary(season: int | None = None) -> dict:
+    season = season or season_id()
+    resp = requests.get(STATS_URL, params={"cayenneExp": f"seasonId={season}"}, timeout=25)
+    resp.raise_for_status()
+    rows = resp.json().get("data") or []
+    teams = {}
+    for row in rows:
+        teams[f"nhl-{row['teamId']}"] = {
+            "name": row["teamFullName"],
+            "power_play_pct": row["powerPlayPct"],
+            "penalty_kill_pct": row["penaltyKillPct"],
+            "shots_for_pg": row["shotsForPerGame"],
+            "shots_against_pg": row["shotsAgainstPerGame"],
+            "goals_for_pg": row["goalsForPerGame"],
+            "goals_against_pg": row["goalsAgainstPerGame"],
+            "games_played": row["gamesPlayed"],
+            "point_pct": row["pointPct"],
+        }
+    if teams:
+        def rank(key: str, reverse: bool) -> dict[str, int]:
+            order = sorted(teams, key=lambda tid: teams[tid][key], reverse=reverse)
+            return {tid: i + 1 for i, tid in enumerate(order)}
+
+        pp = rank("power_play_pct", True)
+        pk = rank("penalty_kill_pct", True)
+        sf = rank("shots_for_pg", True)
+        sa = rank("shots_against_pg", False)
+        pt = rank("point_pct", True)
+        for tid, row in teams.items():
+            row["power_play_rank"] = pp[tid]
+            row["penalty_kill_rank"] = pk[tid]
+            row["shots_for_rank"] = sf[tid]
+            row["shots_against_rank"] = sa[tid]
+            row["point_pct_rank"] = pt[tid]
+    return teams
+
+
+def refresh_team_stats(conn) -> dict:
+    season = season_id()
+    teams = team_summary(season)
+    game.set_fact(conn, "nhl_team_stats", {"season": season, "teams": teams})
+    return {"season": season, "teams": len(teams)}
 
 
 class NHLClient:

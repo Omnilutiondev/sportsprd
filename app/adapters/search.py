@@ -78,6 +78,77 @@ def search(query: str, limit: int = 5) -> tuple[list[dict], str]:
     return [], "none"
 
 
+def _event(conn, event_id: str) -> dict | None:
+    row = conn.execute(
+        "SELECT e.id, e.sport, e.start_time_utc, th.name AS home_name, ta.name AS away_name "
+        "FROM events e LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+        "WHERE e.id = ?",
+        (event_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _query(event: dict) -> str:
+    if event["sport"] == "tennis":
+        return f"{event['away_name']} vs {event['home_name']} tennis match preview injury surface"
+    if event["sport"] == "volleyball":
+        return f"{event['away_name']} vs {event['home_name']} volleyball match preview injury report"
+    if event["sport"] == "esports":
+        return f"{event['away_name']} vs {event['home_name']} Dota 2 match preview roster"
+    return f"{event['away_name']} at {event['home_name']} NHL injury report probable goalie lineup"
+
+
+def _fetch(conn, event: dict, now: str) -> tuple[int, str | None]:
+    query = _query(event)
+    started = time.perf_counter()
+    try:
+        results, provider = search(query, limit=5)
+    except Exception as exc:  # noqa: BLE001
+        journal.record_provider_attempt(
+            conn, "search", query[:60], "error", int((time.perf_counter() - started) * 1000), str(exc)[:200]
+        )
+        return 0, None
+    journal.record_provider_attempt(
+        conn, "search", query[:60], "ok", int((time.perf_counter() - started) * 1000), provider
+    )
+    linked = 0
+    with db.tx(conn):
+        for item in results:
+            if not item["url"] or not item["title"]:
+                continue
+            evidence_id = hashlib.sha256(f"{event['id']}:{item['url']}".encode()).hexdigest()[:24]
+            conn.execute(
+                "INSERT OR REPLACE INTO evidence (id, event_id, sport, source, url, title, snippet, published_at, retrieved_at, reliability, flags) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    evidence_id,
+                    event["id"],
+                    event["sport"],
+                    provider,
+                    item["url"],
+                    item["title"],
+                    item["snippet"],
+                    item["published"],
+                    now,
+                    0.7 if provider == "tavily" else 0.6,
+                    "search",
+                ),
+            )
+            linked += 1
+    return linked, provider
+
+
+def fetch_event(conn, event_id: str) -> dict | None:
+    event = _event(conn, event_id)
+    if not event:
+        return None
+    existing = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = ?", (event_id,)).fetchone()["n"]
+    if existing:
+        return {"linked": 0, "existing": existing, "provider": "cache"}
+    linked, provider = _fetch(conn, event, db.utcnow())
+    return {"linked": linked, "existing": 0, "provider": provider}
+
+
 def refresh(conn, max_events: int = 15) -> dict:
     now = db.utcnow()
     horizon = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat().replace("+00:00", "Z")
@@ -89,7 +160,7 @@ def refresh(conn, max_events: int = 15) -> dict:
             FROM events e
             LEFT JOIN teams th ON th.id = e.home_team_id
             LEFT JOIN teams ta ON ta.id = e.away_team_id
-            WHERE e.sport IN ('hockey', 'tennis') AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?
+            WHERE e.sport IN ('hockey', 'tennis', 'volleyball', 'esports') AND e.is_final = 0 AND e.start_time_utc BETWEEN ? AND ?
               AND EXISTS (SELECT 1 FROM predictions p WHERE p.event_id = e.id AND p.status = 'published')
               AND NOT EXISTS (SELECT 1 FROM evidence v WHERE v.event_id = e.id)
             ORDER BY e.start_time_utc LIMIT ?
@@ -101,44 +172,9 @@ def refresh(conn, max_events: int = 15) -> dict:
     linked = 0
     sources: dict[str, int] = {}
     for event in events:
-        if event["sport"] == "tennis":
-            query = f"{event['away_name']} vs {event['home_name']} tennis match preview"
-        else:
-            query = f"{event['away_name']} at {event['home_name']} NHL injury report lineup"
-        started = time.perf_counter()
-        try:
-            results, provider = search(query, limit=5)
-        except Exception as exc:  # noqa: BLE001
-            journal.record_provider_attempt(
-                conn, "search", query[:60], "error", int((time.perf_counter() - started) * 1000), str(exc)[:200]
-            )
-            continue
-        journal.record_provider_attempt(
-            conn, "search", query[:60], "ok", int((time.perf_counter() - started) * 1000), provider
-        )
-        sources[provider] = sources.get(provider, 0) + 1
-        with db.tx(conn):
-            for item in results:
-                if not item["url"] or not item["title"]:
-                    continue
-                evidence_id = hashlib.sha256(f"{event['id']}:{item['url']}".encode()).hexdigest()[:24]
-                conn.execute(
-                    "INSERT OR REPLACE INTO evidence (id, event_id, sport, source, url, title, snippet, published_at, retrieved_at, reliability, flags) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        evidence_id,
-                        event["id"],
-                        event["sport"],
-                        provider,
-                        item["url"],
-                        item["title"],
-                        item["snippet"],
-                        item["published"],
-                        now,
-                        0.7 if provider == "tavily" else 0.6,
-                        "search",
-                    ),
-                )
-                linked += 1
+        count, provider = _fetch(conn, event, now)
+        linked += count
+        if provider:
+            sources[provider] = sources.get(provider, 0) + 1
     log.info("search_refresh", extra={"status": "ok", "event_id": str(linked)})
     return {"events": len(events), "linked": linked, "sources": sources}

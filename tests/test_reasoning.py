@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app import db
-from app.services import reasoning
+from app.services import game, reasoning
 
 
 def _iso(delta_days: float) -> str:
@@ -56,7 +56,7 @@ def test_hockey_back_to_back_is_flagged(conn):
     item = _item(data, "b2b")
     assert item["status"] == "flag"
     assert "played yesterday" in item["detail"]
-    assert data["summary"]["unavailable"] == 7
+    assert data["summary"]["unavailable"] == 6
 
 
 def test_tennis_h2h_flags_underdog_leader(conn):
@@ -94,3 +94,46 @@ def test_esports_checklist_reports_unavailable_not_checked(conn):
     assert summary["available"] is True
     assert summary["unavailable_count"] == 8
     assert "not be assumed satisfied" in summary["note"]
+
+
+def test_hockey_special_teams_use_nhl_team_stats(conn):
+    _team(conn, "h1", "Home", "hockey", "NHL")
+    _team(conn, "a1", "Away", "hockey", "NHL")
+    _event(conn, "next", "hockey", _iso(1), "h1", "a1")
+    game.set_fact(conn, "nhl_team_stats", {"teams": {
+        "h1": {"power_play_pct": 0.28, "power_play_rank": 3, "penalty_kill_pct": 0.75, "penalty_kill_rank": 25,
+               "shots_for_pg": 33.0, "shots_for_rank": 2, "shots_against_pg": 30.0, "shots_against_rank": 20,
+               "point_pct": 0.65, "point_pct_rank": 4},
+        "a1": {"power_play_pct": 0.18, "power_play_rank": 22, "penalty_kill_pct": 0.70, "penalty_kill_rank": 31,
+               "shots_for_pg": 28.0, "shots_for_rank": 25, "shots_against_pg": 33.0, "shots_against_rank": 29,
+               "point_pct": 0.45, "point_pct_rank": 26},
+    }})
+    data = reasoning.build(conn, "next", selection="home")
+    pp = _item(data, "pp_pk")
+    pace = _item(data, "pace_sog")
+    assert pp["status"] == "flag"
+    assert "bottom-five penalty kill" in pp["detail"]
+    assert pace["status"] == "flag"
+    assert "High shot volume" in pace["detail"]
+
+
+def test_tennis_surface_alias_and_handedness(conn):
+    _team(conn, "p1", "Righty", "tennis", "ATP")
+    _team(conn, "p2", "Lefty", "tennis", "ATP")
+    with db.tx(conn):
+        conn.execute("UPDATE teams SET hand = 'R' WHERE id = 'p1'")
+        conn.execute("UPDATE teams SET hand = 'L' WHERE id = 'p2'")
+    for i in range(3):
+        _event(conn, f"old{i}", "tennis", _iso(-30 - i), "p1", "p2", True, 1, 0)
+        with db.tx(conn):
+            conn.execute("UPDATE events SET surface = 'Hard', venue = 'Tour Finals' WHERE id = ?", (f"old{i}",))
+    _event(conn, "next", "tennis", _iso(1), "p1", "p2")
+    with db.tx(conn):
+        conn.execute("UPDATE events SET venue = 'ATP Finals' WHERE id = 'next'")
+    data = reasoning.build(conn, "next", selection="home")
+    surface = _item(data, "surface_winrate")
+    hand = _item(data, "handedness")
+    assert surface["status"] == "clear"
+    assert "Hard" in surface["detail"]
+    assert hand["status"] == "clear"
+    assert "Lefty is left-handed" in hand["detail"]

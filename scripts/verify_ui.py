@@ -89,6 +89,16 @@ def run() -> int:
             failures.append("reasoning note missing")
         page.locator("#volleyball").screenshot(path=str(OUT / "ui-reasoning.png"))
 
+        hockey_card = page.locator("#board-grid .game-card").first
+        hockey_card.locator(".details-btn").nth(1).click()
+        page.wait_for_selector("#board-grid .check", timeout=10000)
+        page.wait_for_timeout(400)
+        if hockey_card.locator(".source-link").count() == 0:
+            failures.append("reasoning source notes missing")
+        if hockey_card.locator(".source-snippet").count() == 0:
+            failures.append("reasoning source snippets missing")
+        page.locator("#board").screenshot(path=str(OUT / "ui-hockey-reasoning.png"))
+
         total_cards = page.locator("#board-grid .game-card").count()
         page.click('#board-filters [data-min="0.3"]')
         page.wait_for_timeout(200)

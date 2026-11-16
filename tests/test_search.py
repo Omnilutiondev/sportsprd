@@ -68,3 +68,18 @@ def test_refresh_skips_when_nothing_needs_evidence(conn, monkeypatch):
     result = search.refresh(conn, max_events=5)
     assert result["events"] == 0
     assert called == []
+
+
+def test_fetch_event_caches_search_results(conn, monkeypatch):
+    _seed(conn)
+    calls = []
+    monkeypatch.setattr(
+        search,
+        "search",
+        lambda *a, **k: (calls.append(1), ([{"title": "Preview", "url": "https://example.com/x", "snippet": "x", "published": None}], "tavily"))[1],
+    )
+    first = search.fetch_event(conn, "e2")
+    second = search.fetch_event(conn, "e2")
+    assert first["linked"] == 1
+    assert second["provider"] == "cache"
+    assert len(calls) == 1

@@ -109,11 +109,11 @@ UNAVAILABLE = {
     "pp_pk": "Special-teams percentages are not ingested.",
     "pace_sog": "Corsi and shot-volume statistics are not ingested.",
     "xg": "Expected-goals data is not ingested.",
-    "surface_winrate": "Surface is not stored on the match record.",
-    "surface_elo": "Surface-specific Elo is not modelled.",
+    "surface_winrate": "Surface is not known for this fixture.",
+    "surface_elo": "Surface is not known for this fixture.",
     "court_speed": "Court speed is not modelled.",
     "server_returner": "Serve and return statistics are not ingested.",
-    "handedness": "Player handedness is not ingested.",
+    "handedness": "Player handedness is not available for one or both players.",
     "unforced_errors": "Rally and error statistics are not ingested.",
     "defending_points": "Tournament points defended are not modelled.",
     "setter": "Lineups are not ingested.",
@@ -121,12 +121,12 @@ UNAVAILABLE = {
     "height_block": "Roster height data is not ingested.",
     "serve_error": "Serve statistics are not ingested.",
     "transition": "Transition statistics are not ingested.",
-    "perma_ban": "Map veto and ban data is not ingested.",
-    "map_winrate": "Per-map results are not ingested.",
-    "side_selection": "Side selection and side-split results are not ingested.",
+    "perma_ban": "Not applicable to Dota 2: there is no map pool or veto phase.",
+    "map_winrate": "Not applicable to Dota 2: series are not decided on a map pool.",
+    "side_selection": "Not applicable to Dota 2: Radiant/Dire side is not a pre-match choice in the same way.",
     "patch_fit": "Patch history is not ingested.",
     "early_objectives": "First-blood and first-objective rates are not ingested.",
-    "economy": "Round-economy statistics are not ingested.",
+    "economy": "Dota 2 economy statistics are not ingested.",
     "ping": "Server location and player latency are not ingested.",
     "lan_online": "LAN and online results are not distinguished.",
 }
@@ -209,6 +209,126 @@ def _home_away_splits(conn, event) -> dict[str, dict]:
     return out
 
 
+SURFACE_ALIASES = {
+    "atp finals": ("tour finals",),
+    "wta finals": ("riyadh finals",),
+}
+
+
+def _surface_for(conn, event) -> str | None:
+    if event["surface"]:
+        return event["surface"]
+    venue = (event["venue"] or "").strip().lower()
+    if not venue:
+        return None
+    venue = venue.removeprefix("nitto ").strip()
+    candidates = [venue]
+    for key, aliases in SURFACE_ALIASES.items():
+        if key in venue:
+            candidates.extend(aliases)
+    rows = conn.execute(
+        "SELECT DISTINCT venue, surface FROM events WHERE sport = 'tennis' AND surface IS NOT NULL AND venue IS NOT NULL"
+    ).fetchall()
+    for row in rows:
+        known = (row["venue"] or "").strip().lower()
+        if not known or len(known) < 4:
+            continue
+        for candidate in candidates:
+            if known == candidate or known in candidate or candidate in known:
+                return row["surface"]
+    return None
+
+
+def _surface_record(conn, team_id: str, surface: str, before: str) -> dict:
+    since = (_parse(before).date() - timedelta(days=730)).isoformat()
+    rows = conn.execute(
+        "SELECT home_team_id, home_score, away_score FROM events WHERE sport = 'tennis' AND is_final = 1 "
+        "AND surface = ? AND start_time_utc < ? AND start_time_utc >= ? AND (home_team_id = ? OR away_team_id = ?)",
+        (surface, before, since, team_id, team_id),
+    ).fetchall()
+    wins = 0
+    for row in rows:
+        if row["home_score"] is None or row["away_score"] is None:
+            continue
+        home_won = row["home_score"] > row["away_score"]
+        wins += 1 if (home_won == (row["home_team_id"] == team_id)) else 0
+    return {"games": len(rows), "wins": wins, "rate": round(wins / len(rows), 3) if rows else None}
+
+
+def _surface_elo(conn, surface: str, before: str) -> dict[str, float]:
+    rows = conn.execute(
+        "SELECT home_team_id, away_team_id, home_score, away_score FROM events WHERE sport = 'tennis' "
+        "AND is_final = 1 AND surface = ? AND start_time_utc < ? AND home_score IS NOT NULL AND away_score IS NOT NULL "
+        "ORDER BY start_time_utc",
+        (surface, before),
+    ).fetchall()
+    ratings: dict[str, float] = {}
+    k = 32.0
+    for row in rows:
+        home = row["home_team_id"]
+        away = row["away_team_id"]
+        rh = ratings.get(home, 1500.0)
+        ra = ratings.get(away, 1500.0)
+        expected = 1.0 / (1.0 + 10 ** (-((rh - ra) / 400.0)))
+        home_won = 1.0 if row["home_score"] > row["away_score"] else 0.0
+        ratings[home] = rh + k * (home_won - expected)
+        ratings[away] = ra - k * (home_won - expected)
+    return ratings
+
+
+def _hands(conn, event) -> dict[str, str | None]:
+    rows = conn.execute(
+        "SELECT id, hand FROM teams WHERE id IN (?, ?)",
+        (event["home_team_id"], event["away_team_id"]),
+    ).fetchall()
+    out = {event["home_team_id"]: None, event["away_team_id"]: None}
+    for row in rows:
+        out[row["id"]] = row["hand"]
+    return out
+
+
+def _record_vs_lefties(conn, team_id: str, before: str) -> dict:
+    rows = conn.execute(
+        "SELECT e.home_team_id, e.home_score, e.away_score, th.hand AS home_hand, ta.hand AS away_hand "
+        "FROM events e LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+        "WHERE e.sport = 'tennis' AND e.is_final = 1 AND e.start_time_utc < ? "
+        "AND (e.home_team_id = ? OR e.away_team_id = ?)",
+        (before, team_id, team_id),
+    ).fetchall()
+    wins = games = 0
+    for row in rows:
+        is_home = row["home_team_id"] == team_id
+        opp_hand = row["away_hand"] if is_home else row["home_hand"]
+        if opp_hand != "L" or row["home_score"] is None or row["away_score"] is None:
+            continue
+        games += 1
+        home_won = row["home_score"] > row["away_score"]
+        wins += 1 if (home_won == is_home) else 0
+    return {"games": games, "wins": wins, "rate": round(wins / games, 3) if games else None}
+
+
+def _last_match(conn, event, team_id: str) -> dict | None:
+    row = conn.execute(
+        "SELECT start_time_utc, duration_minutes FROM events WHERE sport = ? AND is_final = 1 "
+        "AND start_time_utc < ? AND (home_team_id = ? OR away_team_id = ?) ORDER BY start_time_utc DESC LIMIT 1",
+        (event["sport"], event["start_time_utc"], team_id, team_id),
+    ).fetchone()
+    if not row:
+        return None
+    days = (_parse(event["start_time_utc"]).date() - _parse(row["start_time_utc"]).date()).days
+    return {"days": days, "duration": row["duration_minutes"]}
+
+
+def _nhl_stats(conn) -> dict:
+    row = conn.execute("SELECT value_json FROM board_facts WHERE key = 'nhl_team_stats'").fetchone()
+    if not row:
+        return {}
+    try:
+        return (json.loads(row["value_json"]) or {}).get("teams") or {}
+    except (TypeError, ValueError):
+        return {}
+
+
 def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str] | None:
     sport = event["sport"]
     if item_id in ("b2b", "road_3in4"):
@@ -240,17 +360,150 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str] 
         if len(recent) >= 2:
             return "flag", f"{event['away_name']} is on the third road game in four nights."
         return "clear", f"{event['away_name']} has {len(recent)} road game(s) in the previous three days."
-    if item_id == "match_fatigue":
-        rest = _last_played(conn, event)
-        home_days, away_days = rest["home_team_id"], rest["away_team_id"]
+    if item_id in ("pp_pk", "pace_sog"):
+        stats = _nhl_stats(conn)
+        home_stats = stats.get(event["home_team_id"])
+        away_stats = stats.get(event["away_team_id"])
+        if not home_stats or not away_stats:
+            return None
+        favourite = selection if selection in ("home", "away") else "home"
+        fav_stats, dog_stats = (
+            (home_stats, away_stats) if favourite == "home" else (away_stats, home_stats)
+        )
+        fav_name = event["home_name"] if favourite == "home" else event["away_name"]
+        dog_name = event["away_name"] if favourite == "home" else event["home_name"]
+        if item_id == "pp_pk":
+            detail = (
+                f"{fav_name} power play {fav_stats['power_play_pct']:.1%} "
+                f"(rank {fav_stats['power_play_rank']}) vs {dog_name} penalty kill "
+                f"{dog_stats['penalty_kill_pct']:.1%} (rank {dog_stats['penalty_kill_rank']})."
+            )
+            if fav_stats["power_play_rank"] <= 5 and dog_stats["penalty_kill_rank"] >= 28:
+                return "flag", detail + " Top-five power play against a bottom-five penalty kill."
+            return "clear", detail
+        detail = (
+            f"{fav_name} {fav_stats['shots_for_pg']:.1f} shots per game "
+            f"(rank {fav_stats['shots_for_rank']}) vs {dog_name} allowing "
+            f"{dog_stats['shots_against_pg']:.1f} (rank {dog_stats['shots_against_rank']})."
+        )
+        if fav_stats["shots_for_pg"] >= 30 and dog_stats["shots_against_pg"] >= 32:
+            return "flag", detail + " High shot volume against a team that concedes a lot of shots."
+        return "clear", detail
+    if item_id == "look_ahead":
+        stats = _nhl_stats(conn)
         parts = []
-        if home_days is not None:
-            parts.append(f"{event['home_name']} {home_days}d")
-        if away_days is not None:
-            parts.append(f"{event['away_name']} {away_days}d")
-        if (home_days is not None and home_days < 2) or (away_days is not None and away_days < 2):
-            return "flag", "Less than two days since the previous match (" + ", ".join(parts) + "); match duration is not ingested."
-        return "clear", "Rest since previous match: " + (", ".join(parts) or "no prior match in the dataset") + "; match duration is not ingested."
+        flagged = False
+        for team_id, label in ((event["home_team_id"], event["home_name"]), (event["away_team_id"], event["away_name"])):
+            nxt = conn.execute(
+                "SELECT start_time_utc, home_team_id, away_team_id FROM events WHERE sport = ? AND start_time_utc > ? "
+                "AND (home_team_id = ? OR away_team_id = ?) ORDER BY start_time_utc LIMIT 1",
+                (event["sport"], event["start_time_utc"], team_id, team_id),
+            ).fetchone()
+            if not nxt:
+                parts.append(f"{label} has no further game in the dataset")
+                continue
+            days = (_parse(nxt["start_time_utc"]).date() - _parse(event["start_time_utc"]).date()).days
+            opponent = nxt["away_team_id"] if nxt["home_team_id"] == team_id else nxt["home_team_id"]
+            opponent_stats = stats.get(opponent)
+            if days <= 3 and opponent_stats and opponent_stats.get("point_pct_rank", 99) <= 5:
+                flagged = True
+                parts.append(f"{label} plays a top-five team in {days}d")
+            else:
+                parts.append(f"{label} next plays in {days}d")
+        detail = "; ".join(parts) + "."
+        return ("flag", detail + " Possible look-ahead spot.") if flagged else ("clear", detail)
+    if item_id == "match_fatigue":
+        last = {
+            "home": _last_match(conn, event, event["home_team_id"]),
+            "away": _last_match(conn, event, event["away_team_id"]),
+        }
+        parts = []
+        tired = False
+        for side, label in (("home", event["home_name"]), ("away", event["away_name"])):
+            info = last[side]
+            if not info:
+                continue
+            duration = info["duration"]
+            parts.append(
+                f"{label} {info['days']}d rest"
+                + (f" after {duration} min" if duration is not None else "")
+            )
+            if info["days"] < 2 or (info["days"] <= 3 and duration is not None and duration >= 150):
+                tired = True
+        detail = "Last match: " + (", ".join(parts) or "no prior match in the dataset") + "."
+        return ("flag", detail + " Short turnaround or a long previous match.") if tired else ("clear", detail)
+    if item_id in ("surface_winrate", "surface_elo"):
+        surface = _surface_for(conn, event)
+        if not surface:
+            return None
+        home = _surface_record(conn, event["home_team_id"], surface, event["start_time_utc"])
+        away = _surface_record(conn, event["away_team_id"], surface, event["start_time_utc"])
+        favourite = selection if selection in ("home", "away") else "home"
+        fav = home if favourite == "home" else away
+        dog = away if favourite == "home" else home
+        fav_name = event["home_name"] if favourite == "home" else event["away_name"]
+        dog_name = event["away_name"] if favourite == "home" else event["home_name"]
+        if item_id == "surface_winrate":
+            def fmt(row):
+                return f"{row['wins']}-{row['games'] - row['wins']}" + (f" ({row['rate']:.0%})" if row["rate"] is not None else "")
+            detail = f"{surface} (last 24 months): {fav_name} {fmt(fav)}, {dog_name} {fmt(dog)}."
+            if fav["games"] >= 10 and fav["rate"] is not None and fav["rate"] < 0.45:
+                return "flag", detail + " The favourite has a losing record on this surface."
+            return "clear", detail
+        ratings = _surface_elo(conn, surface, event["start_time_utc"])
+        fav_elo = ratings.get(event["home_team_id"] if favourite == "home" else event["away_team_id"], 1500.0)
+        dog_elo = ratings.get(event["away_team_id"] if favourite == "home" else event["home_team_id"], 1500.0)
+        detail = f"{surface} Elo: {fav_name} {fav_elo:.0f}, {dog_name} {dog_elo:.0f}."
+        if dog_elo > fav_elo + 50:
+            return "flag", detail + " The underdog rates higher on this surface."
+        return "clear", detail
+    if item_id == "handedness":
+        hands = _hands(conn, event)
+        home_hand = hands.get(event["home_team_id"])
+        away_hand = hands.get(event["away_team_id"])
+        if not home_hand or not away_hand:
+            return None
+        if home_hand == away_hand:
+            label = "left-handed" if home_hand == "L" else "right-handed"
+            return "clear", f"Both players are {label}."
+        left_side = "home" if home_hand == "L" else "away"
+        left_name = event["home_name"] if left_side == "home" else event["away_name"]
+        right_name = event["away_name"] if left_side == "home" else event["home_name"]
+        right_id = event["away_team_id"] if left_side == "home" else event["home_team_id"]
+        record = _record_vs_lefties(conn, right_id, event["start_time_utc"])
+        detail = f"{left_name} is left-handed. {right_name} vs left-handers: {record['wins']}-{record['games'] - record['wins']}"
+        if record["rate"] is not None:
+            detail += f" ({record['rate']:.0%})"
+        detail += "."
+        if record["games"] >= 10 and record["rate"] is not None and record["rate"] < 0.45:
+            return "flag", detail + " The right-hander has a poor record against left-handers."
+        return "clear", detail
+    if item_id == "defending_points":
+        venue = (event["venue"] or "").strip()
+        if not venue:
+            return None
+        start = _parse(event["start_time_utc"]).date()
+        since = (start - timedelta(days=430)).isoformat()
+        until = (start - timedelta(days=300)).isoformat()
+        parts = []
+        for team_id, label in ((event["home_team_id"], event["home_name"]), (event["away_team_id"], event["away_name"])):
+            rows = conn.execute(
+                "SELECT home_team_id, home_score, away_score FROM events WHERE sport = 'tennis' AND is_final = 1 "
+                "AND lower(venue) = lower(?) AND start_time_utc >= ? AND start_time_utc <= ? "
+                "AND (home_team_id = ? OR away_team_id = ?)",
+                (venue, since, until, team_id, team_id),
+            ).fetchall()
+            if not rows:
+                parts.append(f"{label} did not play this event last year")
+                continue
+            wins = 0
+            for row in rows:
+                if row["home_score"] is None or row["away_score"] is None:
+                    continue
+                home_won = row["home_score"] > row["away_score"]
+                wins += 1 if (home_won == (row["home_team_id"] == team_id)) else 0
+            parts.append(f"{label} went {wins}-{len(rows) - wins} here last year")
+        return "clear", "; ".join(parts) + "."
     if item_id == "h2h":
         home_wins, away_wins = _h2h(conn, event)
         if home_wins + away_wins == 0:
@@ -273,6 +526,21 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str] 
             return "flag", detail + " The away side has a poor road record."
         return "clear", detail
     return None
+
+
+def _sources(conn, event_id: str, limit: int = 6) -> list[dict]:
+    rows = conn.execute(
+        "SELECT source, title, url, snippet, published_at, retrieved_at FROM evidence WHERE event_id = ? "
+        "ORDER BY retrieved_at DESC LIMIT ?",
+        (event_id, limit),
+    ).fetchall()
+    out = []
+    for row in rows:
+        item = dict(row)
+        snippet = (item.get("snippet") or "").strip()
+        item["snippet"] = snippet[:240] + ("…" if len(snippet) > 240 else "")
+        out.append(item)
+    return out
 
 
 def build(conn, event_id: str, selection: str | None = None) -> dict | None:
@@ -305,6 +573,7 @@ def build(conn, event_id: str, selection: str | None = None) -> dict | None:
             "start_time_utc": event["start_time_utc"],
         },
         "sections": sections,
+        "sources": _sources(conn, event_id),
         "summary": counts,
         "note": (
             "Checks marked unavailable were not performed: the current sources do not carry that data. "
