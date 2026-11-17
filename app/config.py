@@ -48,6 +48,7 @@ class Settings:
     odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us")
     odds_markets: str = os.environ.get("ODDS_API_MARKETS", "h2h,spreads,totals")
     therundown_api_key: str = os.environ.get("THERUNDOWN_API_KEY", "")
+    livetennis_api_key: str = os.environ.get("LIVETENNIS_API_KEY", "")
     pandascore_api_key: str = os.environ.get("PANDASCORE_API_KEY", "")
     subq_api_key: str = os.environ.get("SUBQ_API_KEY", "")
     subq_api_base: str = os.environ.get("SUBQ_API_BASE", "https://api.subq.ai/v1")

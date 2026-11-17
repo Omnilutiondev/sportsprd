@@ -96,6 +96,18 @@ CREATE TABLE IF NOT EXISTS hockey_team_seasons (
     PRIMARY KEY (season, team)
 );
 
+CREATE TABLE IF NOT EXISTS tennis_tournaments (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tour TEXT,
+    city TEXT,
+    country TEXT,
+    surface TEXT,
+    tier TEXT,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tennis_tournaments_name ON tennis_tournaments (lower(name));
+
 CREATE TABLE IF NOT EXISTS tennis_match_stats (
     event_id TEXT NOT NULL,
     player_id TEXT NOT NULL,

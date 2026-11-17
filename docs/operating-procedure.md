@@ -31,12 +31,14 @@ that file still apply.
 | Source | Used for | Access | Cadence | Public display |
 |---|---|---|---|---|
 | NHL public API (`api-web.nhle.com`) | schedules, results, team summaries | free, no key | 30 min ingest; 12 h stats | schedules, scores, team stats |
+| SHL, Liiga, DEL public APIs | European schedules, results, Liiga xG | free, no key | 24 h | schedules, scores, region filters |
 | MoneyPuck open data | 5v5 xG%, Corsi, goalie GSAE | free CSV | 24 h | xG and goalie-quality checks |
 | DailyFaceoff | projected lines, starting goalies, injuries | free web | 6 h | starter confirmation, top-line and availability checks |
 | Natural Stat Trick | advanced 5v5 and special-teams metrics | free web; Cloudflare 403 | on demand | future advanced hockey checks |
 | Hockey Reference | historical team/player tables and splits | free web | on demand | historical splits |
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
+| Live Tennis API | tennis tournament geography and recent results | key, free tier | weekly | host city/country, gap fill |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
 | Flashscore | live scores, results and match stats | free web | on demand | source notes |
@@ -56,6 +58,12 @@ Search priority: source-restricted queries run first, then one broad query.
 The adapter stops at `SEARCH_MAX_QUERIES_PER_EVENT` (default 4) and
 `SEARCH_DAILY_QUERY_BUDGET` (default 30) so free tiers are not exhausted.
 Polymarket is internal-only and its results are filtered from public evidence.
+
+Competition and location filters are exposed on every board and through
+`/api/v1/competitions`, `/events`, `/predictions` and `/settled`. Each event
+stores `competition_id`, `region` (US, Europe, Australia, Global) and `country`.
+Tennis tournaments are mapped from venue names; new events are classified after
+ingestion and before predictions are generated.
 
 Blocked or unusable at time of writing:
 

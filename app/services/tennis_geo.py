@@ -20,7 +20,10 @@ TOURNAMENTS: dict[str, tuple[str, str]] = {
     "roland garros": ("Europe", "FR"),
     "nitto atp finals": ("Europe", "IT"),
     "atp finals": ("Europe", "IT"),
+    "finals turin": ("Europe", "IT"),
     "next gen atp finals": ("Global", "SA"),
+    "next gen finals jeddah": ("Global", "SA"),
+    "finals riyadh": ("Global", "SA"),
     "wimbledon": ("Europe", "GB"),
     "queen s club": ("Europe", "GB"),
     "eastbourne": ("Europe", "GB"),
@@ -166,16 +169,35 @@ TOURNAMENTS: dict[str, tuple[str, str]] = {
 
 
 def _key(value: str) -> str:
-    text = (value or "").split(" - ")[0]
-    text = text.lower().replace("&", " and ")
+    text = (value or "").lower().replace("&", " and ")
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return text.strip()
 
 
 _KEYS = sorted(TOURNAMENTS, key=len, reverse=True)
 
+EUROPE = {
+    "AL", "AD", "AT", "BY", "BE", "BA", "BG", "HR", "CY", "CZ", "DK", "EE", "FI",
+    "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LT", "LU", "MT", "MD", "MC",
+    "ME", "NL", "MK", "NO", "PL", "PT", "RO", "RU", "SM", "RS", "SK", "SI", "ES",
+    "SE", "CH", "TR", "UA", "GB",
+}
 
-def classify(venue: str | None) -> tuple[str, str] | None:
+
+def region_for_country(country: str | None) -> tuple[str, str] | None:
+    code = (country or "").strip().upper()
+    if not code:
+        return None
+    if code in {"US", "CA", "MX"}:
+        return "US", code
+    if code in {"AU", "NZ"}:
+        return "Australia", code
+    if code in EUROPE:
+        return "Europe", code
+    return "Global", code
+
+
+def classify(venue: str | None, dynamic: dict[str, tuple[str, str]] | None = None) -> tuple[str, str] | None:
     key = _key(venue or "")
     if not key:
         return None
@@ -184,20 +206,46 @@ def classify(venue: str | None) -> tuple[str, str] | None:
     for candidate in _KEYS:
         if key.startswith(candidate) or f" {candidate} " in f" {key} ":
             return TOURNAMENTS[candidate]
+    if dynamic:
+        if key in dynamic:
+            return dynamic[key]
+        for candidate, geo in dynamic.items():
+            if len(candidate) >= 4 and (key.startswith(candidate) or f" {candidate} " in f" {key} "):
+                return geo
     return None
+
+
+def _dynamic_map(conn) -> dict[str, tuple[str, str]]:
+    try:
+        rows = conn.execute(
+            "SELECT name, city, country FROM tennis_tournaments WHERE country IS NOT NULL"
+        ).fetchall()
+    except Exception:  # noqa: BLE001
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for row in rows:
+        geo = region_for_country(row["country"])
+        if not geo:
+            continue
+        for value in (row["name"], row["city"]):
+            key = _key(value)
+            if key:
+                out.setdefault(key, geo)
+    return out
 
 
 def refresh_event_geo(conn) -> int:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(events)")}
     if "venue" not in columns:
         return 0
+    dynamic = _dynamic_map(conn)
     rows = conn.execute(
         "SELECT DISTINCT venue FROM events WHERE sport = 'tennis' AND venue IS NOT NULL "
         "AND venue <> '' AND (region IS NULL OR region = 'Global')"
     ).fetchall()
     updated = 0
     for row in rows:
-        geo = classify(row["venue"])
+        geo = classify(row["venue"], dynamic)
         if not geo:
             continue
         region, country = geo

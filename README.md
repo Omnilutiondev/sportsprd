@@ -49,7 +49,7 @@ Runtime dependencies are pinned in `requirements.txt`; test, lint and UI tools a
 
 ## Operations
 
-Source vetting, run cadence and the Build/Run Pod operating rules are in [`docs/operating-procedure.md`](docs/operating-procedure.md).
+Source vetting, run cadence and the Build/Run Pod operating rules are in [`docs/operating-procedure.md`](docs/operating-procedure.md). Frontend tokens, components and copy rules are in [`docs/design-system.md`](docs/design-system.md).
 
 ```bash
 # deploy frontend and restart the API
@@ -82,6 +82,7 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 .venv/bin/python scripts/adaptive_calibration_shadow.py
 .venv/bin/python scripts/segmented_calibration_shadow.py
 .venv/bin/python scripts/hockey_advanced_shadow.py
+.venv/bin/python scripts/europe_hockey_shadow.py
 
 # data coverage, missing fields, label checks and advanced-fact freshness
 .venv/bin/python scripts/data_gap_report.py
@@ -117,8 +118,9 @@ The backtest ledger is rebuilt from a model trained only through each sport's sp
 
 ## Data
 
-- Hockey: NHL public API (schedules, scores, venues, rosters), MoneyPuck (xG, Corsi, goalie GSAE), DailyFaceoff projected lines and starters, backfilled from 2017-09.
-- Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from TheRundown and Tennis Abstract court-speed ratings.
+- Hockey: NHL public API (schedules, scores, venues, rosters), plus full SHL, Liiga and DEL seasons from league public APIs (Liiga includes expected goals). MoneyPuck supplies NHL xG, Corsi and goalie GSAE; DailyFaceoff supplies projected lines and starters.
+- Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus live fixtures from TheRundown, Live Tennis API tournament geography/recent results, and Tennis Abstract court-speed ratings. Tournament names are mapped to US, Europe, Australia or global regions for the board location filter.
+- Filters: every board has Competition and Location selects; the API exposes the same filters on events, predictions and settled results.
 - Volleyball: ESPN scoreboard plus NCAA team and individual statistics (setters, liberos, heights, aces, blocks, kills).
 - Esports: PandaScore and Liquipedia fixtures, OpenDota match details (drafts, objectives, economy, side and patch splits).
 - SubQ (optional publish gate): `POST /v1/systemone` with a noul question, thresholds 0.90 publish / 0.45 abstain, max 5 reviews per cycle, cached per prediction, falls back to publish on any error. Live mode is `flag` (advisory) while checklist coverage is being filled; set `SUBQ_MODE=enforce` to withhold predictions whose verdict is abstain. The enforcement path and settle-clock cleanup are already implemented.

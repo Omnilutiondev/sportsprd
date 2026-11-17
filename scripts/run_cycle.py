@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
+from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
 from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
@@ -195,6 +195,18 @@ def _tennis_surface_job(conn, payload):
     return result
 
 
+def _livetennis_job(conn, payload):
+    if not _due(conn, "livetennis_refresh", 168):
+        return {"skipped": True}
+    try:
+        result = livetennis.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "livetennis_refresh", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "livetennis_refresh", result)
+    return result
+
+
 def _europe_hockey_job(conn, payload):
     if not _due(conn, "europe_hockey", 24):
         return {"skipped": True}
@@ -319,6 +331,7 @@ def main() -> int:
                 "ncaa_volleyball",
                 "opendota",
                 "tennis_surface",
+                "livetennis",
                 "dailyfaceoff",
                 "monitor",
                 "live_calibration",
@@ -353,6 +366,7 @@ def main() -> int:
                 "ncaa_volleyball": handler("ncaa_volleyball", _ncaa_volleyball_job),
                 "opendota": handler("opendota", _opendota_job),
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),
+                "livetennis": handler("livetennis", _livetennis_job),
                 "dailyfaceoff": handler("dailyfaceoff", _dailyfaceoff_job),
                 "monitor": handler("monitor", _monitor_job),
                 "live_calibration": handler("live_calibration", _live_calibration_job),

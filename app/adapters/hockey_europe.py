@@ -44,7 +44,7 @@ def _team(conn, league: str, team_key: str, name: str, now: str) -> str:
         "INSERT INTO teams (id, sport, league, name, abbreviation, source, updated_at) "
         "VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
         "name = excluded.name, abbreviation = excluded.abbreviation, updated_at = excluded.updated_at",
-        (team_id, "hockey", league, name, team_key[:8], "hockey-europe", now),
+        (team_id, "hockey", league, name, team_key[:8].upper(), "hockey-europe", now),
     )
     return team_id
 

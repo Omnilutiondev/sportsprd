@@ -20,12 +20,14 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 | ID | Source | Sports | Access | Display | Use |
 |---|---|---|---|---|---|
 | `nhl` | NHL public API | hockey | free | public | schedules, scores, rosters, team summaries |
+| `hockey-europe` | SHL, Liiga, DEL public APIs | hockey | free | public | European schedules, results, Liiga xG |
 | `moneypuck` | MoneyPuck | hockey | free CSV | public | 5v5 xG, Corsi, goalie GSAE |
 | `puckpedia` | PuckPedia | hockey | free web; Cloudflare may block | public | line combinations, injury notes |
 | `dailyfaceoff` | DailyFaceoff | hockey | free web; embedded JSON | public | projected lines, starting goalies, availability |
 | `naturalstattrick` | Natural Stat Trick | hockey | free web; Cloudflare 403 | public | advanced 5v5 and special-teams metrics |
 | `hockeyreference` | Hockey Reference | hockey | free web | public | historical team/player tables and splits |
 | `therundown` | TheRundown | tennis | key, free tier | public | tennis fixtures and results |
+| `livetennis` | Live Tennis API | tennis | key, free tier | public | tournament geography, fixtures, recent results |
 | `sackmann` | Sackmann archive | tennis | free, CC BY-NC-SA 4.0 | public | results, surface, serve stats, handedness |
 | `tennisabstract` | Tennis Abstract | tennis | free web; browser fetch | public | ace-based court-speed ratings |
 | `flashscore` | Flashscore | tennis + all | free web | public | live scores, results, match stats |
@@ -51,7 +53,18 @@ research. Structured feeds are preferred; search is a fallback for gaps.
   They are searched through the provider, not scraped directly.
 - Tennis Abstract is Cloudflare-protected but readable through headless Chromium;
   the surface-speed report is stored as a board fact every 24 hours. Flashscore
-  and Ultimate Tennis Statistics are reachable.
+  and Ultimate Tennis Statistics are reachable. ATP/WTA tournament names are
+  mapped to US, Europe, Australia or global regions so the board location filter
+  works on the existing global tour data.
+- SHL, Liiga and DEL expose full regular-season schedules without keys. Liiga
+  also publishes expected goals per game. All three are ingested weekly and
+  classified as Europe; Australian hockey and European volleyball remain
+  uncatalogued because no free full-history source has been qualified.
+- Live Tennis API's free tier exposes the tournament catalogue (host city and
+  country) and 20 completed-match calls per month. We use it for tournament
+  geography and a one-time gap fill after the Sackmann archive ends. The Basic
+  tier ($9.99/month) would add full completed-match history and point-by-point
+  data; do not upgrade without approval.
 - VolleyMetrics direct access resets; federation and league portals are the
   intended route.
 - HLTV is readable through headless Chromium. Oracle's Elixir is Cloudflare
