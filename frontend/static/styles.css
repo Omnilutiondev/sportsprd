@@ -327,6 +327,13 @@ section[id] { scroll-margin-top: 84px; }
 }
 .filter-select select:hover { border-color: var(--ice); color: var(--frost); }
 .filter-select select:focus-visible { outline: 1px solid var(--ice); outline-offset: 2px; }
+.filter-select select option,
+.filter-select select optgroup {
+  background: var(--panel); color: var(--frost);
+}
+.filter-select select option:checked {
+  background: var(--ice-dim); color: var(--frost);
+}
 .filter-btn {
   background: transparent; border: 1px solid var(--line-strong);
   color: var(--muted); border-radius: 999px; padding: 5px 12px;

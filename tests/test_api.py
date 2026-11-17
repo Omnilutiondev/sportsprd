@@ -68,6 +68,12 @@ def test_settled_endpoint_includes_matched_and_missed_likelihoods(client, conn):
 
 def test_predictions_endpoint(client, conn):
     _seed(conn)
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO prediction_diagnostics (prediction_id, event_id, sport, market, flag, "
+            "lean_score, lean_confidence, lean_coverage, created_at, updated_at) "
+            "VALUES ('p1','e1','hockey','moneyline','ok',-0.6,0.42,0.7,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')"
+        )
     resp = client.get("/api/v1/predictions?sport=hockey&market=moneyline")
     assert resp.status_code == 200
     body = resp.json()
@@ -76,6 +82,8 @@ def test_predictions_endpoint(client, conn):
     assert item["home_name"] == "Bruins"
     assert item["away_abbrev"] == "NYR"
     assert item["raw_probability"] == 0.6
+    assert item["lean_score"] == -0.6
+    assert item["lean_confidence"] == 0.42
 
 
 def test_models_endpoint(client, conn):

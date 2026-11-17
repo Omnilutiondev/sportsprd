@@ -423,16 +423,18 @@ function gameCard(event, ml, totals) {
     : null;
   const confidence = Math.max(ml.confidence || 0, totals ? totals.confidence || 0 : 0);
   const lean = ml.lean || null;
+  const leanConfidence = typeof ml.lean_confidence === "number"
+    ? ml.lean_confidence
+    : (typeof ml.lean_score === "number" ? Math.abs(ml.lean_score) : null);
+  const views = [];
 
-  const details = el("div", { class: "card-details", hidden: "" });
+  const details = el("div", { class: "card-details details-panel", hidden: "" });
   const detailsBtn = el("button", {
     class: "details-btn", type: "button", "aria-expanded": "false", text: "Details",
   });
+  views.push({ panel: details, button: detailsBtn, closed: "Details" });
   detailsBtn.addEventListener("click", async () => {
-    const opening = details.hidden;
-    details.hidden = !opening;
-    detailsBtn.setAttribute("aria-expanded", String(opening));
-    detailsBtn.textContent = opening ? "Hide" : "Details";
+    const opening = activate(details, detailsBtn, "Hide details", "Details");
     if (!opening || details.dataset.loaded === "1") return;
     details.dataset.loaded = "1";
     details.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
@@ -449,11 +451,9 @@ function gameCard(event, ml, totals) {
   const factorsBtn = el("button", {
     class: "details-btn", type: "button", "aria-expanded": "false", text: "Factors",
   });
+  views.push({ panel: factorsPanel, button: factorsBtn, closed: "Factors" });
   factorsBtn.addEventListener("click", async () => {
-    const opening = factorsPanel.hidden;
-    factorsPanel.hidden = !opening;
-    factorsBtn.setAttribute("aria-expanded", String(opening));
-    factorsBtn.textContent = opening ? "Hide factors" : "Factors";
+    const opening = activate(factorsPanel, factorsBtn, "Hide factors", "Factors");
     if (!opening || factorsPanel.dataset.loaded === "1") return;
     factorsPanel.dataset.loaded = "1";
     factorsPanel.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
@@ -470,11 +470,23 @@ function gameCard(event, ml, totals) {
   const reasoningBtn = el("button", {
     class: "details-btn", type: "button", "aria-expanded": "false", text: "Reasoning",
   });
+  views.push({ panel: reasoning, button: reasoningBtn, closed: "Reasoning" });
+  const activate = (target, button, openLabel, closeLabel) => {
+    const opening = target.hidden;
+    for (const view of views) {
+      if (view.panel !== target && !view.panel.hidden) {
+        view.panel.hidden = true;
+        view.button.setAttribute("aria-expanded", "false");
+        view.button.textContent = view.closed;
+      }
+    }
+    target.hidden = !opening;
+    button.setAttribute("aria-expanded", String(opening));
+    button.textContent = opening ? openLabel : closeLabel;
+    return opening;
+  };
   reasoningBtn.addEventListener("click", async () => {
-    const opening = reasoning.hidden;
-    reasoning.hidden = !opening;
-    reasoningBtn.setAttribute("aria-expanded", String(opening));
-    reasoningBtn.textContent = opening ? "Hide reasoning" : "Reasoning";
+    const opening = activate(reasoning, reasoningBtn, "Hide reasoning", "Reasoning");
     if (!opening || reasoning.dataset.loaded === "1") return;
     reasoning.dataset.loaded = "1";
     reasoning.replaceChildren(el("div", { class: "insight-empty", text: "Loading…" }));
@@ -521,9 +533,11 @@ function gameCard(event, ml, totals) {
         el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
         el("span", {
           class: `chip${lean ? " lean" : ""}`,
-          title: lean ? (lean === "home" ? home : away) : "No combined lean",
+          title: lean
+            ? `${lean === "home" ? home : away}${leanConfidence !== null ? ` · ${pct(leanConfidence)} lean confidence` : ""}`
+            : "No combined lean",
           text: lean
-            ? `Lean: ${shortTeam(lean === "home" ? home : away, lean === "home" ? event.home_abbrev : event.away_abbrev)}`
+            ? `Lean: ${shortTeam(lean === "home" ? home : away, lean === "home" ? event.home_abbrev : event.away_abbrev)}${leanConfidence !== null ? ` · ${pct(leanConfidence)}` : ""}`
             : "No lean",
         }),
         el("span", { class: "fresh", text: `updated ${ago(event.freshness_seconds)}` }),

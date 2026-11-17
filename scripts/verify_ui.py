@@ -116,14 +116,34 @@ def run() -> int:
         boxes = [hockey_card.locator(".card-foot .details-btn").nth(i).bounding_box() for i in range(3)]
         if any(box is None for box in boxes) or max(box["y"] for box in boxes) - min(box["y"] for box in boxes) > 2:
             failures.append("card actions are not on one line")
+        hockey_card.locator(".details-btn").nth(0).click()
+        page.wait_for_selector("#board-grid .details-panel:not([hidden])", timeout=10000)
+        if hockey_card.locator(".details-btn").nth(0).inner_text().strip().lower() != "hide details":
+            failures.append("details button does not show Hide details when open")
+
         hockey_card.locator(".details-btn").nth(1).click()
-        page.wait_for_selector("#board-grid .factor-summary", timeout=10000)
+        page.wait_for_selector("#board-grid .factors-panel:not([hidden])", timeout=10000)
+        if not hockey_card.locator(".details-panel").is_hidden():
+            failures.append("opening factors did not hide details")
+        if hockey_card.locator(".details-btn").nth(0).inner_text().strip().lower() != "details":
+            failures.append("details button did not reset after factors opened")
+        if hockey_card.locator(".details-btn").nth(1).inner_text().strip().lower() != "hide factors":
+            failures.append("factors button does not show Hide factors when open")
         if "factors" not in hockey_card.locator(".factor-summary").inner_text().lower():
             failures.append("factor lean summary missing")
         page.locator("#board").screenshot(path=str(OUT / "ui-factors.png"))
-        hockey_card.locator(".details-btn").nth(1).click()
+
         hockey_card.locator(".details-btn").nth(2).click()
         page.wait_for_selector("#board-grid .reasoning-panel:not([hidden]) .check", timeout=10000)
+        if not hockey_card.locator(".factors-panel").is_hidden():
+            failures.append("opening reasoning did not hide factors")
+        if hockey_card.locator(".details-btn").nth(1).inner_text().strip().lower() != "factors":
+            failures.append("factors button did not reset after reasoning opened")
+        if hockey_card.locator(".details-btn").nth(2).inner_text().strip().lower() != "hide reasoning":
+            failures.append("reasoning button does not show Hide reasoning when open")
+        lean_chip = hockey_card.locator(".card-meta .chip").nth(1)
+        if "lean:" in lean_chip.inner_text().lower() and "%" not in lean_chip.inner_text():
+            failures.append("lean chip does not show a percentage")
         page.wait_for_timeout(400)
         page.locator("#board").screenshot(path=str(OUT / "ui-hockey-reasoning.png"))
 

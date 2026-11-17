@@ -135,11 +135,13 @@ def predictions(
             SELECT p.*, e.start_time_utc, e.league, e.competition_id, e.region, e.country, e.home_team_id, e.away_team_id,
                    th.name AS home_name, ta.name AS away_name,
                    th.abbreviation AS home_abbrev, ta.abbreviation AS away_abbrev,
+                   d.lean_score, d.lean_confidence, d.lean_coverage,
                    s.correct, s.outcome
             FROM predictions p
             JOIN events e ON e.id = p.event_id
             LEFT JOIN teams th ON th.id = e.home_team_id
             LEFT JOIN teams ta ON ta.id = e.away_team_id
+            LEFT JOIN prediction_diagnostics d ON d.prediction_id = p.id
             LEFT JOIN settlements s ON s.prediction_id = p.id
             WHERE {' AND '.join(clauses)}
             ORDER BY e.start_time_utc ASC LIMIT ?
@@ -162,9 +164,11 @@ def prediction_detail(prediction_id: str):
     conn = _conn()
     try:
         row = conn.execute(
-            "SELECT p.*, e.start_time_utc, th.name AS home_name, ta.name AS away_name FROM predictions p "
+            "SELECT p.*, e.start_time_utc, th.name AS home_name, ta.name AS away_name, "
+            "d.lean_score, d.lean_confidence, d.lean_coverage FROM predictions p "
             "JOIN events e ON e.id = p.event_id LEFT JOIN teams th ON th.id = e.home_team_id "
-            "LEFT JOIN teams ta ON ta.id = e.away_team_id WHERE p.id = ?",
+            "LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            "LEFT JOIN prediction_diagnostics d ON d.prediction_id = p.id WHERE p.id = ?",
             (prediction_id,),
         ).fetchone()
     finally:
