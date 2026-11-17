@@ -70,8 +70,13 @@ def run() -> int:
         if page.locator("#backtest-panels .panel").count() < 4:
             failures.append("backtest panels missing")
         backtest_titles = " ".join(page.locator("#backtest-panels h2").all_inner_texts()).lower()
-        for sport in ("hockey", "tennis", "volleyball", "esports"):
-            if sport not in backtest_titles:
+        for sport, label in (
+            ("hockey", "hockey"),
+            ("tennis", "tennis"),
+            ("volleyball", "volleyball"),
+            ("esports", "dota 2"),
+        ):
+            if label not in backtest_titles:
                 failures.append(f"backtest panel missing for {sport}")
         if page.locator("#quality-panel table tr").count() < 3:
             failures.append("data-quality table missing")

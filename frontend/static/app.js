@@ -36,6 +36,26 @@ async function postJSON(path) {
 const pct = (v) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
 const fixed = (v, d = 3) => (v === null || v === undefined ? "—" : Number(v).toFixed(d));
 
+const MARKET_LABELS = { moneyline: "Win estimate", totals: "Total estimate" };
+const marketLabel = (market) => MARKET_LABELS[market] || String(market || "Estimate");
+function modelVersionLabel(version) {
+  const match = String(version || "").match(/^(hockey|tennis|volleyball|esports)-(moneyline|totals)-(.+)$/);
+  if (!match) return version || "—";
+  const sport = match[1][0].toUpperCase() + match[1].slice(1);
+  return `${sport} ${marketLabel(match[2]).toLowerCase()} · ${match[3].replace("T", " ")}`;
+}
+const shortTeam = (name, abbrev) => (abbrev ? String(abbrev).toUpperCase() : name || "—");
+
+function displayName(name, abbrev) {
+  const text = String(name || "").trim();
+  if (!text) return "";
+  if (abbrev && text.toLowerCase() === String(abbrev).toLowerCase()) return "";
+  if (text === text.toLowerCase()) {
+    return text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  }
+  return text;
+}
+
 function when(iso) {
   if (!iso) return "—";
   return new Intl.DateTimeFormat(undefined, {
@@ -135,7 +155,7 @@ async function loadStatus() {
     if (freshness === null || freshness > 21600) dot.classList.add("stale");
     $("#status-text").textContent = freshness === null ? "No data yet" : `Data live · ${ago(freshness)}`;
     const ml = models.models.find((m) => m.sport === "hockey" && m.market === "moneyline");
-    $("#status-model").textContent = ml ? ml.version : "—";
+    $("#status-model").textContent = ml ? modelVersionLabel(ml.version) : "—";
     $("#status-fresh").textContent = ago(freshness);
     $("#status-open").textContent = String(status.published_predictions);
     $("#status-settled").textContent = String(status.settled_predictions);
@@ -153,12 +173,12 @@ function marketBlock(label, leftLabel, rightLabel, pLeft, rawLeft, high) {
   return el("div", { class: "market" },
     el("div", { class: "market-label" },
       el("span", { text: label }),
-      el("span", { class: "pct", text: `${pct(pLeft)} ${leftLabel}` }),
+      el("span", { class: "pct", text: pct(pLeft) }),
     ),
     rail(pLeft, rawLeft, high),
     el("div", { class: "pair" },
-      el("span", {}, leftLabel, " ", el("b", { text: pct(pLeft) })),
-      el("span", {}, rightLabel, " ", el("b", { text: pct(1 - pLeft) })),
+      el("span", { title: leftLabel }, leftLabel, " ", el("b", { text: pct(pLeft) })),
+      el("span", { title: rightLabel }, rightLabel, " ", el("b", { text: pct(1 - pLeft) })),
     ),
   );
 }
@@ -393,8 +413,10 @@ function wireResearch(container, data, eventId) {
 }
 
 function gameCard(event, ml, totals) {
-  const home = event.home_name || event.home_team_id;
-  const away = event.away_name || event.away_team_id;
+  const homeName = displayName(event.home_name, event.home_abbrev);
+  const awayName = displayName(event.away_name, event.away_abbrev);
+  const home = homeName || String(event.home_abbrev || event.home_team_id).toUpperCase();
+  const away = awayName || String(event.away_abbrev || event.away_team_id).toUpperCase();
   const pHome = ml.selection === "home" ? ml.probability : 1 - ml.probability;
   const rawHome = typeof ml.raw_probability === "number"
     ? (ml.selection === "home" ? ml.raw_probability : 1 - ml.raw_probability)
@@ -473,16 +495,16 @@ function gameCard(event, ml, totals) {
     ),
     el("div", { class: "matchup" },
       el("div", { class: `team away${lean === "away" ? " favoured" : ""}` },
-        event.away_abbrev ? el("span", { class: "abbr", text: event.away_abbrev }) : null,
-        el("span", { class: "name", text: away }),
+        event.away_abbrev ? el("span", { class: "abbr", text: String(event.away_abbrev).toUpperCase() }) : null,
+        awayName ? el("span", { class: "name", text: awayName }) : null,
       ),
       el("span", { class: "versus", text: "at" }),
       el("div", { class: `team home${lean === "home" ? " favoured" : ""}` },
-        el("span", { class: "name", text: home }),
-        event.home_abbrev ? el("span", { class: "abbr", text: event.home_abbrev }) : null,
+        homeName ? el("span", { class: "name", text: homeName }) : null,
+        event.home_abbrev ? el("span", { class: "abbr", text: String(event.home_abbrev).toUpperCase() }) : null,
       ),
     ),
-    marketBlock("Moneyline", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
+    marketBlock("Win estimate", away, home, 1 - pHome, typeof rawHome === "number" ? 1 - rawHome : null, false),
     totals
       ? marketBlock(
           `Total ${({ hockey: "goals", tennis: "games", volleyball: "sets", esports: "maps" })[event.sport] || "points"}${totals.line ? ` · ${totals.line}` : ""}`,
@@ -493,18 +515,18 @@ function gameCard(event, ml, totals) {
             : null,
           true,
         )
-      : event.sport === "hockey"
-        ? el("div", { class: "market" },
-            el("div", { class: "market-label" }, el("span", { text: "Total goals" })),
-            el("div", { class: "pair", text: "Shadow model — not published while it is below the base-rate gate." }),
-          )
-        : null,
+      : null,
     el("div", { class: "card-foot" },
       el("div", { class: "card-meta" },
         el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
-        el("span", { class: `chip${lean ? " lean" : ""}`, text: lean ? `lean ${lean === "home" ? home : away}` : "lean tie" }),
-        el("span", { text: ml.model_version.replace(/^(hockey|tennis|volleyball|esports)-/, "") }),
-        el("span", { class: "fresh", text: `data ${ago(event.freshness_seconds)}` }),
+        el("span", {
+          class: `chip${lean ? " lean" : ""}`,
+          title: lean ? (lean === "home" ? home : away) : "No combined lean",
+          text: lean
+            ? `Lean: ${shortTeam(lean === "home" ? home : away, lean === "home" ? event.home_abbrev : event.away_abbrev)}`
+            : "No lean",
+        }),
+        el("span", { class: "fresh", text: `updated ${ago(event.freshness_seconds)}` }),
       ),
       el("div", { class: "card-actions", role: "group", "aria-label": "Event views" },
         detailsBtn, factorsBtn, reasoningBtn,
@@ -517,9 +539,9 @@ function gameCard(event, ml, totals) {
 }
 
 const BOARD_IDS = {
-  hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", competition: "#board-competition", region: "#board-region", label: "NHL" },
-  tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", competition: "#tennis-competition", region: "#tennis-region", label: "ATP / WTA" },
-  volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", competition: "#volleyball-competition", region: "#volleyball-region", label: "NCAA women's volleyball" },
+  hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", competition: "#board-competition", region: "#board-region", label: "Hockey" },
+  tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", competition: "#tennis-competition", region: "#tennis-region", label: "Tennis" },
+  volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", competition: "#volleyball-competition", region: "#volleyball-region", label: "Volleyball" },
   esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", competition: "#esports-competition", region: "#esports-region", label: "Dota 2" },
 };
 const BOARDS = {};
@@ -651,12 +673,12 @@ function renderBoard(sport) {
     return;
   }
 
-  $(ids.note).textContent = `${ids.label} · moneyline · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean, no colour = tie`;
+  $(ids.note).textContent = `${ids.label} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean`;
   for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
     const fresh = m.data_freshness_seconds;
     const card = gameCard(event, m, t);
     const foot = card.querySelector(".card-foot .fresh");
-    if (foot && fresh !== null) foot.textContent = `data ${ago(fresh)}`;
+    if (foot && fresh !== null) foot.textContent = `updated ${ago(fresh)}`;
     board.grid.append(card);
   }
 }
@@ -788,8 +810,8 @@ async function loadRecord() {
       : "";
     const overall = record.overall || {};
     tiles.replaceChildren(
-      tile("Settled estimates", overall.n ?? 0, "published, then scored"),
-      tile("Accuracy", pct(overall.accuracy), "share of calls correct"),
+      tile("Completed estimates", overall.n ?? 0, "published, then scored"),
+      tile("Accuracy", pct(overall.accuracy), "share of estimates correct"),
       tile("Log loss", fixed(overall.log_loss), "lower is better"),
       tile("Calibration error", fixed(overall.ece), "predicted vs observed"),
     );
@@ -797,7 +819,7 @@ async function loadRecord() {
       calibration.n
         ? reliabilityChart(calibration.bins)
         : el("div", { class: "empty" },
-            el("div", { text: "No live settlements yet — the first published games settle within hours of the final whistle." }),
+            el("div", { text: "No completed estimates yet — the first published events score within hours of the final result." }),
             backtestCopy ? el("div", { style: "margin-top:10px", text: backtestCopy }) : null,
           ),
     );
@@ -842,11 +864,11 @@ async function loadModels() {
     for (const model of data.models) {
       const m = (model.metrics && model.metrics.test_calibrated) || {};
       grid.append(el("article", { class: "model-card" },
-        el("h3", {}, `${model.sport} ${model.market}`,
+        el("h3", {}, `${model.sport[0].toUpperCase()}${model.sport.slice(1)} ${marketLabel(model.market).toLowerCase()}`,
           model.status !== "active"
             ? el("span", { class: `chip ${model.status === "challenger" ? "warm" : ""}`, style: "margin-left:8px", text: model.status })
             : null),
-        el("div", { class: "ver", text: model.version }),
+        el("div", { class: "ver", text: modelVersionLabel(model.version) }),
         el("div", { class: "model-metrics" },
           el("span", { text: "log loss" }), el("b", { text: fixed(m.log_loss) }),
           el("span", { text: "Brier" }), el("b", { text: fixed(m.brier) }),
@@ -934,7 +956,7 @@ function backtestPanel(title, data, note) {
       el("p", { class: "note", text: note }),
     ),
     el("div", { class: "model-metrics", style: "margin-bottom:14px" },
-      el("span", { text: "games" }), el("b", { text: String(data.n) }),
+      el("span", { text: "events" }), el("b", { text: String(data.n) }),
       el("span", { text: "accuracy" }), el("b", { text: pct(data.accuracy) }),
       el("span", { text: "log loss" }), el("b", { text: fixed(data.log_loss) }),
       el("span", { text: "ECE" }), el("b", { text: fixed(data.ece) }),
@@ -953,10 +975,10 @@ async function loadBacktest() {
       getJSON(`${API}/backtest?sport=esports&market=moneyline`),
     ]);
     target.replaceChildren(
-      backtestPanel("Hockey moneyline", hockey, "2026 holdout · home-win probability"),
-      backtestPanel("Tennis moneyline", tennis, "2026 holdout · player-A win probability"),
-      backtestPanel("Volleyball moneyline", volleyball, "walk-forward holdout · home-win probability"),
-      backtestPanel("Esports moneyline", esports, "walk-forward holdout · home-win probability"),
+      backtestPanel("Hockey · win estimate", hockey, "2026 holdout · home win"),
+      backtestPanel("Tennis · win estimate", tennis, "2026 holdout · player win"),
+      backtestPanel("Volleyball · win estimate", volleyball, "walk-forward holdout · home win"),
+      backtestPanel("Dota 2 · win estimate", esports, "walk-forward holdout · home win"),
     );
   } catch {
     target.replaceChildren(errorState("The backtest", loadBacktest));
@@ -1040,7 +1062,7 @@ async function loadSettled() {
     const data = await getJSON(`${API}/settled?limit=25`);
     const rows = data.events || [];
     if (!rows.length) {
-      target.replaceChildren(el("div", { class: "empty", text: "No settled events yet. Estimates appear here after the final score is ingested." }));
+      target.replaceChildren(el("div", { class: "empty", text: "No completed events yet. Estimates appear here after the final score is ingested." }));
       return;
     }
     const summary = data.summary || {};
@@ -1055,7 +1077,7 @@ async function loadSettled() {
     );
     target.replaceChildren(summaryLine, el("table", { class: "data" },
       el("thead", {}, el("tr", {},
-        el("th", { text: "Settled" }),
+        el("th", { text: "Completed" }),
         el("th", { text: "Sport" }),
         el("th", { text: "Event" }),
         el("th", { text: "Outcome likelihoods" }),
@@ -1076,7 +1098,7 @@ async function loadSettled() {
       ))),
     ));
   } catch {
-    target.replaceChildren(errorState("Settled events", loadSettled));
+    target.replaceChildren(errorState("Completed events", loadSettled));
   }
 }
 
@@ -1108,11 +1130,27 @@ async function loadOps() {
   try {
     const data = await getJSON(`${API}/ops`);
     const facts = Object.entries(data.facts || {});
+    const compact = (value) => {
+      if (value === null || value === undefined) return "—";
+      if (Array.isArray(value)) return `${value.length} items`;
+      if (typeof value === "object") {
+        const parts = Object.entries(value).slice(0, 4).map(([key, item]) => {
+          const text = item === null || item === undefined
+            ? "—"
+            : typeof item === "object"
+              ? (Array.isArray(item) ? `${item.length} items` : "…")
+              : String(item);
+          return `${key.replace(/_/g, " ")} ${text}`;
+        });
+        return parts.join(" · ") || "—";
+      }
+      return String(value);
+    };
     const factValue = (key, entry) => {
       if (entry.value === null || entry.value === undefined) return "—";
       if (key.endsWith("_at")) return when(entry.value);
       if (key === "data_freshness_seconds") return ago(entry.value);
-      return String(entry.value);
+      return compact(entry.value);
     };
     const factGrid = el("div", { class: "model-metrics" },
       ...facts.flatMap(([key, entry]) => [
@@ -1140,10 +1178,11 @@ async function loadOps() {
       breached.length
         ? el("table", { class: "data", style: "margin-top:10px" },
             el("thead", {}, el("tr", {},
-              el("th", { text: "Breached clock" }), el("th", { text: "Due" }),
+              el("th", { text: "Kind" }), el("th", { text: "Subject" }), el("th", { text: "Due" }),
             )),
             el("tbody", {}, ...breached.map((c) => el("tr", {},
-              el("td", { text: c.subject }),
+              el("td", { text: c.kind || "—" }),
+              el("td", { text: String(c.subject || "").replace(/(moneyline|totals)$/, " · $1") }),
               el("td", { text: when(c.due_at) }),
             ))),
           )

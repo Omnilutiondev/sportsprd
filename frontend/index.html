@@ -41,7 +41,7 @@
       <a href="#esports">Esports</a>
       <a href="#record">Track record</a>
       <a href="#models">Models</a>
-      <a href="#data">Data &amp; method</a>
+      <a href="#data">Data and method</a>
     </nav>
   </div>
 </header>
@@ -49,7 +49,7 @@
 <main id="main">
   <div class="wrap" id="top">
     <section class="hero">
-      <p class="eyebrow">Hockey · Tennis · Statistical estimates</p>
+      <p class="eyebrow">Hockey · Tennis · Volleyball · Esports</p>
       <h1>Probabilities, <em>then the receipts.</em></h1>
       <p class="lede">Every number here is a calibrated model estimate for a real fixture, published before the result and scored after it. No odds, no picks, no recommendations — just the probability and the record of how close it has run.</p>
       <div class="status-strip" id="status-strip" aria-live="polite">
@@ -57,7 +57,7 @@
         <span>Model <b id="status-model">—</b></span>
         <span>Data age <b id="status-fresh">—</b></span>
         <span>Open estimates <b id="status-open">—</b></span>
-        <span>Settled <b id="status-settled">—</b></span>
+        <span>Completed <b id="status-settled">—</b></span>
       </div>
     </section>
   </div>
@@ -65,8 +65,8 @@
   <div class="wrap">
     <section id="board" aria-labelledby="board-title">
       <div class="section-head">
-        <h2 id="board-title">Live board</h2>
-        <p class="note" id="board-note">NHL · moneyline and total goals · published before puck drop</p>
+        <h2 id="board-title">Hockey board</h2>
+        <p class="note" id="board-note">NHL, SHL, Liiga and DEL · win and total-goal estimates · published before puck drop</p>
       </div>
       <div class="filters" id="board-filters" role="group" aria-label="Hockey board filters">
         <label class="filter-select">
@@ -105,7 +105,7 @@
     <section id="tennis" aria-labelledby="tennis-title">
       <div class="section-head">
         <h2 id="tennis-title">Tennis board</h2>
-        <p class="note" id="tennis-note">ATP and WTA · moneyline · published before the first serve</p>
+        <p class="note" id="tennis-note">ATP and WTA · win estimates · published before the first serve</p>
       </div>
       <div class="filters" id="tennis-filters" role="group" aria-label="Tennis board filters">
         <label class="filter-select">
@@ -144,7 +144,7 @@
     <section id="volleyball" aria-labelledby="volleyball-title">
       <div class="section-head">
         <h2 id="volleyball-title">Volleyball board</h2>
-        <p class="note" id="volleyball-note">NCAA women's volleyball · moneyline · published before the first serve</p>
+        <p class="note" id="volleyball-note">NCAA women's volleyball · win estimates · published before the first serve</p>
       </div>
       <div class="filters" id="volleyball-filters" role="group" aria-label="Volleyball board filters">
         <label class="filter-select">
@@ -183,7 +183,7 @@
     <section id="esports" aria-labelledby="esports-title">
       <div class="section-head">
         <h2 id="esports-title">Esports board</h2>
-        <p class="note" id="esports-note">Dota 2 · moneyline · published before the series starts</p>
+        <p class="note" id="esports-note">Dota 2 · win estimates · published before the series starts</p>
       </div>
       <div class="filters" id="esports-filters" role="group" aria-label="Esports board filters">
         <label class="filter-select">
@@ -229,7 +229,7 @@
         <div class="panel">
           <div class="section-head" style="margin-bottom:14px">
             <h2 style="font-size:18px">Reliability</h2>
-            <p class="note">Predicted vs observed by decile</p>
+            <p class="note">Predicted vs observed by probability band</p>
           </div>
           <div id="cal-chart" aria-label="Calibration chart"></div>
         </div>
@@ -242,34 +242,34 @@
         </div>
       </div>
       <div class="section-head" style="margin-top:30px">
-        <h2 style="font-size:20px">Settled events</h2>
+        <h2 style="font-size:20px">Completed events</h2>
         <p class="note">Both outcome likelihoods, the one that actually happened, and whether the estimate matched or missed. Model-derived detail items are statistical estimates from recent scoring rates, not official stats.</p>
       </div>
       <div class="panel table-scroll">
         <div id="settled-table"></div>
       </div>
       <div class="section-head" style="margin-top:30px">
-        <h2 style="font-size:20px">Historical backtest</h2>
+        <h2 style="font-size:20px">Backtest</h2>
         <p class="note">Out-of-time evaluation on held-out games — historical evidence, not live published estimates</p>
       </div>
-      <div class="split" id="backtest-panels"></div>
+      <div class="split backtest-grid" id="backtest-panels"></div>
     </section>
 
     <section id="models" aria-labelledby="models-title">
       <div class="section-head">
         <h2 id="models-title">Models</h2>
-        <p class="note">Active versions, held-out metrics, artifact hashes</p>
+        <p class="note">Active versions and held-out metrics</p>
       </div>
       <div class="models" id="model-grid"></div>
     </section>
 
     <section id="data" aria-labelledby="data-title">
       <div class="section-head">
-        <h2 id="data-title">Data &amp; method</h2>
+        <h2 id="data-title">Data and method</h2>
         <p class="note">Where the numbers come from and how they are scored</p>
       </div>
       <div class="split">
-        <div class="panel">
+        <div class="panel table-scroll">
           <div id="coverage-table"></div>
         </div>
         <div class="prose">
@@ -279,8 +279,10 @@
           <p>A published estimate is settled against the final score and scored with Brier and log loss. Reliability compares the predicted probability with the observed frequency in each decile.</p>
           <h3>Sources</h3>
           <ul>
-            <li>Hockey: NHL public API — schedules, scores, venues.</li>
-            <li>Tennis: Sackmann archive, CC BY-NC-SA 4.0 — match results and rankings.</li>
+            <li>Hockey: NHL, SHL, Liiga and DEL public APIs — schedules, scores, venues; MoneyPuck for NHL advanced stats.</li>
+            <li>Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus TheRundown and Live Tennis API fixtures and results.</li>
+            <li>Volleyball: ESPN NCAA scoreboard and NCAA statistics.</li>
+            <li>Esports: PandaScore, OpenDota and Liquipedia for Dota 2.</li>
             <li>Odds and prices are never used as model inputs and never displayed.</li>
           </ul>
         </div>
@@ -327,7 +329,7 @@
           <li><a href="#esports">Esports</a></li>
           <li><a href="#record">Track record</a></li>
           <li><a href="#models">Models</a></li>
-          <li><a href="#data">Data &amp; method</a></li>
+          <li><a href="#data">Data and method</a></li>
         </ul>
       </div>
       <div>
