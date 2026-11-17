@@ -15,6 +15,7 @@ from app import db  # noqa: E402
 
 
 TABLES = [
+    "competitions",
     "settlements",
     "debriefs",
     "predictions",

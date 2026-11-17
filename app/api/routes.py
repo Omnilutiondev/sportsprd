@@ -25,15 +25,55 @@ def _avg_likelihood(rows: list[dict]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+@router.get("/competitions")
+def competitions(
+    sport: str | None = Query(None, pattern="^(hockey|tennis|volleyball|esports)$"),
+    region: str | None = Query(None, pattern="^(US|Europe|Australia|Global)$"),
+):
+    clauses = ["1=1"]
+    params: list = []
+    if sport:
+        clauses.append("c.sport = ?")
+        params.append(sport)
+    if region:
+        clauses.append("c.region = ?")
+        params.append(region)
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            "SELECT c.*, COUNT(e.id) AS events, "
+            "SUM(CASE WHEN e.is_final = 1 THEN 1 ELSE 0 END) AS finals "
+            "FROM competitions c LEFT JOIN events e ON e.competition_id = c.id "
+            f"WHERE {' AND '.join(clauses)} "
+            "GROUP BY c.id ORDER BY c.sport, c.region, c.name",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    return {"count": len(rows), "competitions": [dict(row) for row in rows]}
+
+
 @router.get("/events")
 def events(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
     status: str = Query("upcoming", pattern="^(upcoming|recent|all)$"),
+    competition: str | None = Query(None, max_length=120),
+    region: str | None = Query(None, pattern="^(US|Europe|Australia|Global)$"),
+    country: str | None = Query(None, max_length=12),
     limit: int = Query(50, ge=1, le=200),
 ):
     now = _iso(datetime.now(timezone.utc))
     clauses = ["e.sport = ?"]
     params: list = [sport]
+    if competition:
+        clauses.append("e.competition_id = ?")
+        params.append(competition)
+    if region:
+        clauses.append("e.region = ?")
+        params.append(region)
+    if country:
+        clauses.append("e.country = ?")
+        params.append(country)
     if status == "upcoming":
         clauses.append("is_final = 0 AND start_time_utc >= ?")
         params.append(now)
@@ -62,11 +102,23 @@ def predictions(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
     market: str | None = Query(None, pattern="^(moneyline|totals)$"),
     status: str = Query("open", pattern="^(open|all|settled)$"),
+    competition: str | None = Query(None, max_length=120),
+    region: str | None = Query(None, pattern="^(US|Europe|Australia|Global)$"),
+    country: str | None = Query(None, max_length=12),
     limit: int = Query(60, ge=1, le=200),
 ):
     now = _iso(datetime.now(timezone.utc))
     clauses = ["p.sport = ?"]
     params: list = [sport]
+    if competition:
+        clauses.append("e.competition_id = ?")
+        params.append(competition)
+    if region:
+        clauses.append("e.region = ?")
+        params.append(region)
+    if country:
+        clauses.append("e.country = ?")
+        params.append(country)
     if market:
         clauses.append("p.market = ?")
         params.append(market)
@@ -80,7 +132,7 @@ def predictions(
     try:
         rows = conn.execute(
             f"""
-            SELECT p.*, e.start_time_utc, e.league, e.home_team_id, e.away_team_id,
+            SELECT p.*, e.start_time_utc, e.league, e.competition_id, e.region, e.country, e.home_team_id, e.away_team_id,
                    th.name AS home_name, ta.name AS away_name,
                    th.abbreviation AS home_abbrev, ta.abbreviation AS away_abbrev,
                    s.correct, s.outcome
@@ -235,11 +287,16 @@ def track_record(sport: str | None = Query(None)):
 @router.get("/settled")
 def settled(
     sport: str | None = Query(None, pattern="^(hockey|tennis|volleyball|esports)$"),
+    competition: str | None = Query(None, max_length=120),
+    region: str | None = Query(None, pattern="^(US|Europe|Australia|Global)$"),
+    country: str | None = Query(None, max_length=12),
     limit: int = Query(25, ge=1, le=100),
 ):
     conn = _conn()
     try:
-        events = analytics.settled_events(conn, limit, sport)
+        events = analytics.settled_events(
+            conn, limit, sport, competition=competition, region=region, country=country
+        )
         matched = [e for e in events if e["correct"]]
         missed = [e for e in events if not e["correct"]]
         return {

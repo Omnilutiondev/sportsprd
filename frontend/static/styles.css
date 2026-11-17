@@ -280,6 +280,14 @@ section[id] { scroll-margin-top: 84px; }
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--dim); margin-right: 2px;
 }
+.filter-select { display: inline-flex; align-items: center; gap: 6px; }
+.filter-select select {
+  background: transparent; border: 1px solid var(--line-strong);
+  color: var(--muted); border-radius: 999px; padding: 4px 26px 4px 10px;
+  font: inherit; font-size: 12px; cursor: pointer; max-width: 190px;
+}
+.filter-select select:hover { border-color: var(--ice); color: var(--frost); }
+.filter-select select:focus-visible { outline: 1px solid var(--ice); outline-offset: 2px; }
 .filter-btn {
   background: transparent; border: 1px solid var(--line-strong);
   color: var(--muted); border-radius: 999px; padding: 5px 12px;

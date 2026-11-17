@@ -517,23 +517,55 @@ function gameCard(event, ml, totals) {
 }
 
 const BOARD_IDS = {
-  hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", label: "NHL" },
-  tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", label: "ATP / WTA" },
-  volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", label: "NCAA women's volleyball" },
-  esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", label: "Dota 2" },
+  hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", competition: "#board-competition", region: "#board-region", label: "NHL" },
+  tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", competition: "#tennis-competition", region: "#tennis-region", label: "ATP / WTA" },
+  volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", competition: "#volleyball-competition", region: "#volleyball-region", label: "NCAA women's volleyball" },
+  esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", competition: "#esports-competition", region: "#esports-region", label: "Dota 2" },
 };
 const BOARDS = {};
 
 function boardState(sport) {
   try {
-    return JSON.parse(localStorage.getItem(`sportsprd.filters.${sport}`)) || { min: 0, sort: "time" };
+    const saved = JSON.parse(localStorage.getItem(`sportsprd.filters.${sport}`)) || {};
+    return {
+      min: saved.min ?? 0,
+      sort: saved.sort ?? "time",
+      competition: saved.competition ?? "",
+      region: saved.region ?? "",
+    };
   } catch {
-    return { min: 0, sort: "time" };
+    return { min: 0, sort: "time", competition: "", region: "" };
   }
 }
 
 function saveBoardState(sport, state) {
   try { localStorage.setItem(`sportsprd.filters.${sport}`, JSON.stringify(state)); } catch { /* storage blocked */ }
+}
+
+function competitionOptions(sport) {
+  const state = boardState(sport);
+  const competitions = BOARDS[sport]?.competitions || [];
+  return competitions.filter((c) => !state.region || c.region === state.region);
+}
+
+function populateCompetitionSelect(sport) {
+  const ids = BOARD_IDS[sport];
+  const select = $(ids.competition);
+  if (!select) return;
+  const state = boardState(sport);
+  const options = competitionOptions(sport);
+  select.replaceChildren(
+    el("option", { value: "", text: "All" }),
+    ...options.map((c) =>
+      el("option", { value: c.id, text: `${c.name}${c.region ? ` · ${c.region}` : ""}` }),
+    ),
+  );
+  if (!options.some((c) => c.id === state.competition)) {
+    state.competition = "";
+    saveBoardState(sport, state);
+  }
+  select.value = state.competition;
+  select.disabled = options.length === 0;
 }
 
 function wireBoardFilters(sport) {
@@ -548,6 +580,10 @@ function wireBoardFilters(sport) {
     bar.querySelectorAll("[data-sort]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.sort === state.sort));
     });
+    const competition = $(ids.competition);
+    const region = $(ids.region);
+    if (competition) competition.value = state.competition;
+    if (region) region.value = state.region;
   };
   bar.addEventListener("click", (ev) => {
     const btn = ev.target.closest("button");
@@ -558,6 +594,25 @@ function wireBoardFilters(sport) {
     sync();
     renderBoard(sport);
   });
+  const competition = $(ids.competition);
+  if (competition) {
+    competition.addEventListener("change", () => {
+      state.competition = competition.value;
+      saveBoardState(sport, state);
+      renderBoard(sport);
+    });
+  }
+  const region = $(ids.region);
+  if (region) {
+    region.addEventListener("change", () => {
+      state.region = region.value;
+      state.competition = "";
+      saveBoardState(sport, state);
+      populateCompetitionSelect(sport);
+      sync();
+      renderBoard(sport);
+    });
+  }
   sync();
 }
 
@@ -567,6 +622,12 @@ function renderBoard(sport) {
   if (!board) return;
   const state = boardState(sport);
   let cards = board.cards.filter((c) => (c.ml.confidence || 0) >= Number(state.min || 0));
+  if (state.competition) {
+    cards = cards.filter((c) => c.event.competition_id === state.competition);
+  }
+  if (state.region) {
+    cards = cards.filter((c) => c.event.region === state.region);
+  }
   cards = cards.slice().sort((a, b) =>
     state.sort === "confidence"
       ? (b.ml.confidence || 0) - (a.ml.confidence || 0)
@@ -582,8 +643,11 @@ function renderBoard(sport) {
     return;
   }
   if (!cards.length) {
+    const filtered = state.min > 0 || state.competition || state.region;
     board.grid.append(el("div", { class: "empty" },
-      "No estimates at or above this confidence. Lower the filter to see the full board."));
+      filtered
+        ? "No estimates match these filters. Clear a filter to see the full board."
+        : "No estimates at or above this confidence. Lower the filter to see the full board."));
     return;
   }
 
@@ -601,9 +665,10 @@ async function loadSportBoard(sport) {
   const ids = BOARD_IDS[sport];
   const grid = $(ids.grid);
   try {
-    const [ml, totals] = await Promise.all([
+    const [ml, totals, competitions] = await Promise.all([
       getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`),
       getJSON(`${API}/predictions?sport=${sport}&market=totals&limit=100`),
+      getJSON(`${API}/competitions?sport=${sport}`).catch(() => ({ competitions: [] })),
     ]);
     const byEvent = new Map();
     for (const row of ml.predictions) byEvent.set(row.event_id, { event: row, ml: row });
@@ -611,7 +676,12 @@ async function loadSportBoard(sport) {
       const entry = byEvent.get(row.event_id);
       if (entry) entry.totals = row;
     }
-    BOARDS[sport] = { cards: [...byEvent.values()].filter((e) => e.ml), grid };
+    BOARDS[sport] = {
+      cards: [...byEvent.values()].filter((e) => e.ml),
+      competitions: competitions.competitions || [],
+      grid,
+    };
+    populateCompetitionSelect(sport);
     renderBoard(sport);
   } catch {
     grid.replaceChildren(errorState(ids.label, () => loadSportBoard(sport)));

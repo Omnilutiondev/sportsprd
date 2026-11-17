@@ -1,6 +1,23 @@
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
+CREATE TABLE IF NOT EXISTS competitions (
+    id TEXT PRIMARY KEY,
+    sport TEXT NOT NULL,
+    name TEXT NOT NULL,
+    region TEXT NOT NULL DEFAULT 'Global',
+    country TEXT,
+    tier TEXT,
+    gender TEXT,
+    season_format TEXT,
+    source TEXT,
+    license TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_competitions_sport ON competitions (sport, region, active);
+
 CREATE TABLE IF NOT EXISTS teams (
     id TEXT PRIMARY KEY,
     sport TEXT NOT NULL,
@@ -30,6 +47,9 @@ CREATE TABLE IF NOT EXISTS events (
     id TEXT PRIMARY KEY,
     sport TEXT NOT NULL,
     league TEXT NOT NULL,
+    competition_id TEXT,
+    region TEXT,
+    country TEXT,
     season TEXT,
     start_time_utc TEXT NOT NULL,
     home_team_id TEXT NOT NULL,
@@ -52,6 +72,8 @@ CREATE TABLE IF NOT EXISTS events (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_start ON events (sport, start_time_utc);
+CREATE INDEX IF NOT EXISTS idx_events_competition ON events (sport, competition_id, start_time_utc);
+CREATE INDEX IF NOT EXISTS idx_events_region ON events (sport, region, start_time_utc);
 CREATE INDEX IF NOT EXISTS idx_events_final ON events (sport, is_final, start_time_utc);
 CREATE INDEX IF NOT EXISTS idx_events_teams ON events (sport, home_team_id, away_team_id);
 CREATE INDEX IF NOT EXISTS idx_events_teams_rev ON events (sport, away_team_id, home_team_id);

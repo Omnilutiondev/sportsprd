@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -9,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def utcnow() -> str:
@@ -37,6 +38,118 @@ def tx(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         raise
 
 
+def _competition_slug(sport: str, league: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", (league or "").lower()).strip("-")
+    return f"{sport}-{slug or 'unknown'}"
+
+
+def _competition_region(sport: str, league: str) -> str:
+    text = (league or "").lower()
+    if sport == "hockey" and text == "nhl":
+        return "US"
+    if sport == "volleyball" and text == "ncaa":
+        return "US"
+    if "australia" in text:
+        return "Australia"
+    if any(token in text for token in ("dreamleague", "european", "europe", "epl")):
+        return "Europe"
+    if sport == "tennis":
+        return "Global"
+    return "Global"
+
+
+def _backfill_competitions(conn: sqlite3.Connection) -> None:
+    now = utcnow()
+    known = (
+        (
+            "nhl",
+            "hockey",
+            "National Hockey League",
+            "US",
+            "US/CA",
+            "major",
+            "men",
+            "season",
+        ),
+        (
+            "ncaa-wvb",
+            "volleyball",
+            "NCAA Women's Volleyball",
+            "US",
+            "US",
+            "college",
+            "women",
+            "season",
+        ),
+        ("atp", "tennis", "ATP Tour", "Global", None, "tour", "men", "tour"),
+        ("wta", "tennis", "WTA Tour", "Global", None, "tour", "women", "tour"),
+    )
+    for competition_id, sport, name, region, country, tier, gender, season_format in known:
+        conn.execute(
+            "INSERT OR IGNORE INTO competitions "
+            "(id, sport, name, region, country, tier, gender, season_format, source, license, active, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)",
+            (
+                competition_id,
+                sport,
+                name,
+                region,
+                country,
+                tier,
+                gender,
+                season_format,
+                None,
+                None,
+                now,
+                now,
+            ),
+        )
+    conn.execute(
+        "UPDATE events SET competition_id = 'nhl', region = 'US', country = 'US/CA' "
+        "WHERE sport = 'hockey' AND league = 'NHL'"
+    )
+    conn.execute(
+        "UPDATE events SET competition_id = 'ncaa-wvb', region = 'US', country = 'US' "
+        "WHERE sport = 'volleyball' AND league = 'NCAA'"
+    )
+    conn.execute(
+        "UPDATE events SET competition_id = lower(league), region = 'Global', country = NULL "
+        "WHERE sport = 'tennis' AND lower(league) IN ('atp', 'wta')"
+    )
+
+    rows = conn.execute(
+        "SELECT DISTINCT sport, league FROM events WHERE competition_id IS NULL"
+    ).fetchall()
+    for row in rows:
+        sport = row["sport"]
+        league = row["league"] or "Unknown"
+        competition_id = _competition_slug(sport, league)
+        region = _competition_region(sport, league)
+        conn.execute(
+            "INSERT OR IGNORE INTO competitions "
+            "(id, sport, name, region, country, tier, gender, season_format, source, license, active, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)",
+            (
+                competition_id,
+                sport,
+                league,
+                region,
+                None,
+                None,
+                None,
+                "series" if sport == "esports" else "season",
+                None,
+                None,
+                now,
+                now,
+            ),
+        )
+        conn.execute(
+            "UPDATE events SET competition_id = ?, region = ? WHERE sport = ? AND league = ? AND competition_id IS NULL",
+            (competition_id, region, sport, league),
+        )
+
+
 def init_db(path: Path | None = None) -> None:
     conn = connect(path)
     try:
@@ -46,6 +159,13 @@ def init_db(path: Path | None = None) -> None:
             if "raw_probability" not in columns:
                 conn.execute("ALTER TABLE predictions ADD COLUMN raw_probability REAL")
             event_columns = {r["name"] for r in conn.execute("PRAGMA table_info(events)")}
+            for column, kind in (
+                ("competition_id", "TEXT"),
+                ("region", "TEXT"),
+                ("country", "TEXT"),
+            ):
+                if column not in event_columns:
+                    conn.execute(f"ALTER TABLE events ADD COLUMN {column} {kind}")
             if "score_detail" not in event_columns:
                 conn.execute("ALTER TABLE events ADD COLUMN score_detail TEXT")
             if "surface" not in event_columns:
@@ -93,6 +213,7 @@ def init_db(path: Path | None = None) -> None:
                     conn.execute(
                         f"ALTER TABLE model_monitor_windows ADD COLUMN {column} {kind}"
                     )
+            _backfill_competitions(conn)
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
             if not row or row["v"] is None or int(row["v"]) < SCHEMA_VERSION:
                 conn.execute(

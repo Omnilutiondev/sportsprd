@@ -78,11 +78,19 @@ def calibration(conn, sport: str, market: str) -> dict:
     return {"sport": sport, "market": market, "n": len(rows), "bins": _bins(rows)}
 
 
-def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict]:
+def settled_events(
+    conn,
+    limit: int = 25,
+    sport: str | None = None,
+    competition: str | None = None,
+    region: str | None = None,
+    country: str | None = None,
+) -> list[dict]:
     query = (
         "SELECT p.id, p.event_id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
         "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
-        "e.start_time_utc, e.league, e.home_score, e.away_score, th.name AS home_name, ta.name AS away_name "
+        "e.start_time_utc, e.league, e.competition_id, e.region, e.country, e.home_score, e.away_score, "
+        "th.name AS home_name, ta.name AS away_name "
         "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
         "JOIN events e ON e.id = p.event_id "
         "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
@@ -92,6 +100,15 @@ def settled_events(conn, limit: int = 25, sport: str | None = None) -> list[dict
     if sport:
         query += " AND p.sport = ?"
         params.append(sport)
+    if competition:
+        query += " AND e.competition_id = ?"
+        params.append(competition)
+    if region:
+        query += " AND e.region = ?"
+        params.append(region)
+    if country:
+        query += " AND e.country = ?"
+        params.append(country)
     query += " ORDER BY s.settled_at DESC, p.id LIMIT ?"
     params.append(limit)
     out = []
@@ -244,4 +261,28 @@ def coverage(conn) -> dict:
             (db.utcnow(),),
         ).fetchall()
     ]
-    return {"sports": sports, "upcoming": upcoming}
+    by_competition = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT e.sport, e.competition_id, c.name AS competition_name, e.region, e.country, "
+            "COUNT(*) AS events, SUM(e.is_final) AS finals, MIN(e.start_time_utc) AS first_event, "
+            "MAX(e.start_time_utc) AS last_event "
+            "FROM events e LEFT JOIN competitions c ON c.id = e.competition_id "
+            "GROUP BY e.sport, e.competition_id, e.region, e.country "
+            "ORDER BY e.sport, e.region, e.competition_id"
+        ).fetchall()
+    ]
+    by_region = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT sport, COALESCE(region, 'Global') AS region, COUNT(*) AS events, "
+            "SUM(is_final) AS finals FROM events GROUP BY sport, COALESCE(region, 'Global') "
+            "ORDER BY sport, region"
+        ).fetchall()
+    ]
+    return {
+        "sports": sports,
+        "upcoming": upcoming,
+        "by_competition": by_competition,
+        "by_region": by_region,
+    }
