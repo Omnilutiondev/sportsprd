@@ -9,7 +9,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def utcnow() -> str:
@@ -80,6 +80,19 @@ def init_db(path: Path | None = None) -> None:
                 conn.execute(
                     "UPDATE subq_decisions SET noul = CAST(substr(reason, 6) AS REAL) WHERE reason LIKE 'noul=%'"
                 )
+            monitor_columns = {
+                r["name"] for r in conn.execute("PRAGMA table_info(model_monitor_windows)")
+            }
+            for column, kind in (
+                ("new_settled", "INTEGER"),
+                ("log_loss_lower", "REAL"),
+                ("log_loss_upper", "REAL"),
+                ("significant", "INTEGER"),
+            ):
+                if column not in monitor_columns:
+                    conn.execute(
+                        f"ALTER TABLE model_monitor_windows ADD COLUMN {column} {kind}"
+                    )
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
             if not row or row["v"] is None or int(row["v"]) < SCHEMA_VERSION:
                 conn.execute(

@@ -428,6 +428,10 @@ CREATE TABLE IF NOT EXISTS model_monitor_windows (
     calibration_intercept REAL,
     ece REAL,
     flag_rate REAL,
+    new_settled INTEGER,
+    log_loss_lower REAL,
+    log_loss_upper REAL,
+    significant INTEGER,
     status TEXT,
     created_at TEXT NOT NULL
 );

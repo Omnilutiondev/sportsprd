@@ -17,6 +17,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["dailyfaceoff", "nhl", "espn"],
         "retraining": {
             "min_settled": 50,
+            "min_new_settled": 30,
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
@@ -34,6 +35,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["tennisabstract", "ultimatetennisstatistics", "flashscore", "espn"],
         "retraining": {
             "min_settled": 50,
+            "min_new_settled": 40,
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
@@ -51,6 +53,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["ncaa", "cev", "fivb", "espn"],
         "retraining": {
             "min_settled": 50,
+            "min_new_settled": 50,
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
@@ -68,6 +71,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
         "retraining": {
             "min_settled": 50,
+            "min_new_settled": 20,
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
@@ -85,6 +89,7 @@ PROFILES: dict[str, dict] = {
         "context_sources": ["nba", "espn", "ncaa"],
         "retraining": {
             "min_settled": 50,
+            "min_new_settled": 30,
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
@@ -136,6 +141,8 @@ def validate(profile: dict) -> dict:
         )
     if int(retraining.get("min_settled", 0)) < 1:
         raise ValueError("retraining min_settled must be positive")
+    if int(retraining.get("min_new_settled", 0)) < 1:
+        raise ValueError("retraining min_new_settled must be positive")
     if not isinstance(profile["market_available"], bool):
         raise ValueError("market_available must be boolean")
     return profile
@@ -149,6 +156,17 @@ def mechanism_vector(profile: dict) -> list[float]:
 def baseline_family(sport: str) -> str | None:
     profile = PROFILES.get(sport)
     return profile["baseline_family"] if profile else None
+
+
+def min_new_settled(sport: str) -> int:
+    profile = PROFILES.get(sport)
+    if not profile:
+        return settings.retrain_min_new_settled
+    return int(
+        profile["retraining"].get(
+            "min_new_settled", settings.retrain_min_new_settled
+        )
+    )
 
 
 def cooldown_hours(sport: str) -> int:

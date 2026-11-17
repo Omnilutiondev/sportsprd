@@ -67,6 +67,9 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 # or one sport only
 .venv/bin/python scripts/backtest.py --sport volleyball
 
+# shadow-only calibration comparison: legacy vs out-of-fold isotonic/Platt/beta
+.venv/bin/python scripts/calibration_shadow.py
+
 # roll back to the previous active model version and regenerate predictions
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
   .venv/bin/python scripts/rollback_model.py --sport hockey --market moneyline

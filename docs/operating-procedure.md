@@ -114,8 +114,14 @@ Blocked or unusable at time of writing:
   24,000,000 tokens and 3,000 events per day. Each request is capped at 8,000 tokens.
   The batch size starts at 50 and grows with the open-event count. It is cached by
   content hash and never blocks the prediction cycle.
-- Retraining cooldown is 12 hours per sport/market. Promotion requires the existing
-  walk-forward gates plus human approval until the challenger has a clean record.
+- Retraining cooldown is 12 hours per sport/market. A full retrain also needs at
+  least the sport's `min_new_settled` fresh outcomes since the last model version
+  (hockey 30, tennis 40, volleyball 50, esports 20). The cooldown is a floor, not a
+  cadence. Promotion requires the existing walk-forward gates plus human approval
+  until the challenger has a clean record.
+- Monitor decisions use bootstrap confidence intervals on rolling log loss. ECE is
+  retained as a diagnostic only; it is not a trigger. A log-loss trigger requires
+  the lower bound of the interval to exceed the backtest baseline by 0.01.
 - Search notes never change a probability. They are citations for a human reader.
 
 ## 7. Diagnostics and challenger signals
@@ -135,6 +141,14 @@ Blocked or unusable at time of writing:
 - Closing snapshots, context signals, monitor windows, and retraining runs have their
   own tables and are internal-only. `scripts/diagnostics_report.py` prints the
   per-sport flag distribution, average confidence, disagreement, and lean coverage.
+- `scripts/calibration_shadow.py` compares the legacy calibration path with
+  out-of-fold isotonic, Platt and beta calibration on a locked holdout. It writes
+  `reports/calibration_shadow.json` and `.md` and registers no models. The served
+  model and its calibrator must be fitted on the same data; out-of-fold calibration
+  is the preferred production candidate once a sport shows a significant gain.
+- Monitor windows record `new_settled`, bootstrap `log_loss_lower`/`log_loss_upper`,
+  and a `significant` flag. A window with enough total rows but too few fresh
+  outcomes is stored as `no_new_data` and cannot trigger a retrain.
 - Context signals are extracted from vetted, non-internal evidence snippets through
   SubQ Snap into `availability_impact`, `morale_impact`, `coaching_stability`, and
   `travel_disruption`, each with an evidence-confidence score. They remain off until

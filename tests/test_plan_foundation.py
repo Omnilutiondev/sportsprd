@@ -24,6 +24,7 @@ def test_sport_profiles_validate_and_share_12h_cooldown():
         assert profile is not None
         sport_profile.validate(profile)
         assert profile["retraining"]["cooldown_hours"] == 12
+        assert sport_profile.min_new_settled(sport) >= 20
         vector = sport_profile.mechanism_vector(profile)
         assert len(vector) == 3
         assert all(0.0 <= value <= 1.0 for value in vector)

@@ -7,6 +7,7 @@ import numpy as np
 
 from .. import db
 from ..config import settings
+from . import calibration, sport_profile
 
 
 def _logit(probability: float) -> float:
@@ -50,11 +51,20 @@ def window_metrics(conn, sport: str, market: str, limit: int = 100) -> dict:
             "calibration_intercept": None,
             "ece": None,
             "flag_rate": None,
+            "log_loss_lower": None,
+            "log_loss_upper": None,
+            "bootstrap_samples": 0,
         }
     probabilities = [float(row["probability"]) for row in rows]
     outcomes = [1 if row["correct"] else 0 for row in rows]
-    log_loss = sum(float(row["log_loss_component"]) for row in rows) / len(rows)
+    losses = [float(row["log_loss_component"]) for row in rows]
+    log_loss = sum(losses) / len(rows)
     brier = sum(float(row["brier_component"]) for row in rows) / len(rows)
+    interval = calibration.bootstrap_mean_ci(
+        losses,
+        samples=settings.retrain_bootstrap_samples,
+        alpha=settings.retrain_significance_alpha,
+    )
     logits = np.array([_logit(p) for p in probabilities])
     target = np.array(outcomes, dtype=float)
     if len(rows) >= 2 and float(np.var(logits)) > 0:
@@ -78,6 +88,9 @@ def window_metrics(conn, sport: str, market: str, limit: int = 100) -> dict:
         "calibration_intercept": round(float(intercept), 4) if intercept is not None else None,
         "ece": round(_ece(probabilities, outcomes), 4),
         "flag_rate": round(flag_rate, 4) if flag_rate is not None else None,
+        "log_loss_lower": interval["lower"],
+        "log_loss_upper": interval["upper"],
+        "bootstrap_samples": interval["samples"],
     }
 
 
@@ -89,15 +102,42 @@ def _baseline_log_loss(conn, sport: str, market: str) -> float | None:
     return float(row["value"]) if row and row["value"] is not None else None
 
 
-def _cooldown_active(conn, sport: str, market: str) -> bool:
-    row = conn.execute(
-        "SELECT started_at FROM retraining_runs WHERE sport = ? AND market = ? ORDER BY started_at DESC LIMIT 1",
+def _last_training_at(conn, sport: str, market: str) -> str | None:
+    version = conn.execute(
+        "SELECT MAX(trained_at) AS ts FROM model_versions WHERE sport = ? AND market = ?",
         (sport, market),
     ).fetchone()
-    if not row:
+    run = conn.execute(
+        "SELECT MAX(started_at) AS ts FROM retraining_runs WHERE sport = ? AND market = ?",
+        (sport, market),
+    ).fetchone()
+    values = [value for value in (version["ts"] if version else None, run["ts"] if run else None) if value]
+    return max(values) if values else None
+
+
+def _new_settled_since(conn, sport: str, market: str) -> int:
+    last = _last_training_at(conn, sport, market)
+    if last:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+            "WHERE p.sport = ? AND p.market = ? AND s.settled_at > ?",
+            (sport, market, last),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+            "WHERE p.sport = ? AND p.market = ?",
+            (sport, market),
+        ).fetchone()
+    return int(row["n"] or 0)
+
+
+def _cooldown_active(conn, sport: str, market: str) -> bool:
+    last = _last_training_at(conn, sport, market)
+    if not last:
         return False
-    last = datetime.fromisoformat(row["started_at"].replace("Z", "+00:00"))
-    elapsed = (datetime.now(timezone.utc) - last).total_seconds() / 3600
+    moment = datetime.fromisoformat(last.replace("Z", "+00:00"))
+    elapsed = (datetime.now(timezone.utc) - moment).total_seconds() / 3600
     return elapsed < settings.retrain_cooldown_hours
 
 
@@ -110,24 +150,30 @@ def evaluate(conn) -> dict:
     for model in active:
         sport, market = model["sport"], model["market"]
         metrics = window_metrics(conn, sport, market)
+        metrics["new_settled"] = _new_settled_since(conn, sport, market)
+        metrics["significant"] = 0
+        min_new = sport_profile.min_new_settled(sport)
         status = "insufficient_sample"
         if metrics["n"] >= settings.retrain_min_settled:
-            status = "ok"
+            status = "no_new_data" if metrics["new_settled"] < min_new else "ok"
         windows.append({"sport": sport, "market": market, "model_version": model["version"], **metrics, "status": status})
-        if metrics["n"] < settings.retrain_min_settled:
+        if metrics["n"] < settings.retrain_min_settled or metrics["new_settled"] < min_new:
             continue
         hard = []
         soft = []
         slope = metrics["calibration_slope"]
         if slope is not None and not 0.8 <= slope <= 1.2:
             hard.append("calibration_slope")
-        if metrics["ece"] is not None and metrics["ece"] > 0.10:
-            hard.append("ece")
         baseline = _baseline_log_loss(conn, sport, market)
-        if baseline is not None and metrics["log_loss"] is not None and metrics["log_loss"] > baseline + 0.01:
+        if (
+            baseline is not None
+            and metrics["log_loss_lower"] is not None
+            and metrics["log_loss_lower"] > baseline + 0.01
+        ):
             soft.append("log_loss")
         if metrics["flag_rate"] is not None and metrics["flag_rate"] > 0.20:
             soft.append("flag_rate")
+        metrics["significant"] = int(bool(hard or soft))
         if not hard and len(soft) < 2:
             continue
         if _cooldown_active(conn, sport, market):
@@ -149,8 +195,9 @@ def evaluate(conn) -> dict:
             conn.execute(
                 "INSERT INTO model_monitor_windows "
                 "(sport, market, model_version, window_end, n, log_loss, brier, calibration_slope, "
-                "calibration_intercept, ece, flag_rate, status, created_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "calibration_intercept, ece, flag_rate, new_settled, log_loss_lower, log_loss_upper, "
+                "significant, status, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     window["sport"],
                     window["market"],
@@ -163,6 +210,10 @@ def evaluate(conn) -> dict:
                     window["calibration_intercept"],
                     window["ece"],
                     window["flag_rate"],
+                    window["new_settled"],
+                    window["log_loss_lower"],
+                    window["log_loss_upper"],
+                    window["significant"],
                     window["status"],
                     now,
                 ),
