@@ -73,6 +73,9 @@ sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
 # shadow-only comparison of advanced features, time decay and ensembles
 .venv/bin/python scripts/model_structure_shadow.py
 
+# expanding-window stability check for the esports and tennis challengers
+.venv/bin/python scripts/rolling_origin_shadow.py
+
 # roll back to the previous active model version and regenerate predictions
 sudo -u www-data env $(cat /etc/sports-prediction/env | xargs) \
   .venv/bin/python scripts/rollback_model.py --sport hockey --market moneyline

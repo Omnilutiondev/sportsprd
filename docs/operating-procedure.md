@@ -155,9 +155,12 @@ Blocked or unusable at time of writing:
   exponential time decay and a logistic/GBM blend on the same holdout. Tennis
   advanced features use point-in-time serve/return stats from `tennis_match_stats`;
   team sports add schedule density, streak and margin volatility. The esports
-  advanced-plus-decay challenger showed a significant holdout gain but did not beat
-  the active model on the validation gate, so it remains a challenger. Model
-  structure choices live in each Sport Profile under `model_structure`.
+  advanced-plus-decay challenger showed a single-holdout gain, but
+  `scripts/rolling_origin_shadow.py` found no stable gain across four expanding
+  folds (pooled delta near zero, 2/4 fold wins). Tennis advanced features plus OOF
+  calibration were also neutral across folds. Both sports remain on base features;
+  the code and reports are retained for future data. Model structure choices live in
+  each Sport Profile under `model_structure`.
 - Monitor windows record `new_settled`, bootstrap `log_loss_lower`/`log_loss_upper`,
   and a `significant` flag. A window with enough total rows but too few fresh
   outcomes is stored as `no_new_data` and cannot trigger a retrain.

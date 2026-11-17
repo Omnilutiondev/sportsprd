@@ -76,7 +76,7 @@ PROFILES: dict[str, dict] = {
         "market_available": False,
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
         "calibration": {"mode": "legacy", "method": "isotonic"},
-        "model_structure": {"features": "advanced", "time_decay": True, "half_life_days": 120},
+        "model_structure": {"features": "base", "time_decay": False, "half_life_days": 120},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 20,
