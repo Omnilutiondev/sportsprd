@@ -185,7 +185,7 @@ section[id] { scroll-margin-top: 84px; }
 
 /* ---------- board ---------- */
 .board {
-  display: grid; gap: var(--board-gap); align-items: stretch;
+  display: grid; gap: var(--board-gap); align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
 }
 
@@ -197,6 +197,7 @@ section[id] { scroll-margin-top: 84px; }
   min-width: 0; height: 330px; overflow-y: auto; scrollbar-width: thin;
   transition: border-color 160ms ease, transform 160ms ease;
 }
+.game-card.expanded { height: auto; min-height: 330px; overflow: visible; }
 @media (max-width: 640px) { .game-card { height: auto; min-height: 340px; } }
 .game-card:hover { border-color: var(--line-strong); }
 
@@ -370,6 +371,17 @@ section[id] { scroll-margin-top: 84px; }
   font-size: 12.5px; color: var(--muted); padding: 3px 0;
 }
 .insight-row b { font-family: var(--font-mono); font-weight: 500; color: var(--frost); }
+.likelihood-item.lean-aligned {
+  border-left: 2px solid var(--green); padding-left: 8px;
+  background: rgba(111, 211, 168, 0.05);
+}
+.likelihood-item.lean-aligned b { color: var(--green); }
+.likelihood-item .lean-dot {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); margin-right: 6px; vertical-align: 1px;
+}
+.derived-item.lean-aligned .derived-label,
+.derived-item.lean-aligned .derived-prob { color: var(--green); }
 .insight-row .w { color: var(--green); }
 .insight-row .l { color: var(--red); }
 .insight-note { font-size: 10.5px; color: var(--dim); margin: 6px 0 0; line-height: 1.4; }

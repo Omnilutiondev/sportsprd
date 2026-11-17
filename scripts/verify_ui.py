@@ -120,6 +120,18 @@ def run() -> int:
         page.wait_for_selector("#board-grid .details-panel:not([hidden])", timeout=10000)
         if hockey_card.locator(".details-btn").nth(0).inner_text().strip().lower() != "hide details":
             failures.append("details button does not show Hide details when open")
+        hockey_card.locator(".details-panel .tab").first.click()
+        page.wait_for_selector("#board-grid .likelihood-item", timeout=10000)
+        likelihood_probs = [
+            float(text.strip().rstrip("%"))
+            for text in hockey_card.locator(".likelihood-item b").all_inner_texts()
+            if text.strip().endswith("%")
+        ]
+        if likelihood_probs != sorted(likelihood_probs, reverse=True):
+            failures.append(f"likelihood items are not sorted high to low: {likelihood_probs}")
+        lean_chip_text = hockey_card.locator(".card-meta .chip").nth(1).inner_text()
+        if "lean:" in lean_chip_text.lower() and not hockey_card.locator(".likelihood-item.lean-aligned").count():
+            failures.append("lean-aligned likelihood items are not colour coded")
 
         hockey_card.locator(".details-btn").nth(1).click()
         page.wait_for_selector("#board-grid .factors-panel:not([hidden])", timeout=10000)

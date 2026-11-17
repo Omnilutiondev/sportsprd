@@ -48,8 +48,9 @@ footer → optional details. Cards use `--space-5` padding, `--radius-md`, and
 `height: 100%`. Long team and player names truncate with an ellipsis and keep a
 `title` attribute for the full name. Only one of Details, Factors or Reasoning
 may be open at a time; opening one closes the others and the active button says
-`Hide details`, `Hide factors` or `Hide reasoning`. The lean chip includes the
-lean confidence percentage.
+`Hide details`, `Hide factors` or `Hide reasoning`. An open card expands so its
+content is visible; closed cards keep the shared fixed height. The lean chip
+includes the lean confidence percentage.
 
 ### Filter bar
 Labels are mono uppercase; controls are pill-shaped with the same height. The
@@ -59,6 +60,12 @@ and never wrap under the controls.
 ### Chips
 One line, `--radius-pill`, 3px × 9px padding. Use `lean` for a directional lean,
 `warm` for attention, `ok` for matched, `fail` for missed.
+
+### Likelihood lists
+Sort outcome items by probability, highest first. Items aligned with the
+calculated lean get the green left rule, green probability and a small dot.
+Neutral match-level outcomes stay uncoloured. Show the derived-model note below
+the list.
 
 ### Tables
 Wrap in `.table-scroll`. Numeric columns use `.num` and the mono face. Do not

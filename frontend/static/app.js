@@ -250,15 +250,30 @@ function renderInsights(data) {
   const away = data.event.away || "Away";
 
   if (data.derived && data.derived.items && data.derived.items.length) {
+    const items = data.derived.items
+      .slice()
+      .sort((a, b) => (b.probability ?? 0) - (a.probability ?? 0) || String(a.label).localeCompare(String(b.label)));
     tabs.push({
       id: "likelihood",
       label: "Likelihood",
       content: [
-        ...data.derived.items.map((item) => el("div", { class: "insight-row" },
-          el("span", { text: item.label }),
+        ...items.map((item) => el("div", {
+          class: `insight-row likelihood-item${item.lean_aligned ? " lean-aligned" : ""}`,
+          title: item.lean_aligned ? "Aligned with the calculated lean" : null,
+        },
+          el("span", {},
+            item.lean_aligned ? el("span", { class: "lean-dot", "aria-hidden": "true" }) : null,
+            item.label,
+          ),
           el("b", { text: pct(item.probability) }),
         )),
         data.derived.note ? el("p", { class: "insight-note", text: data.derived.note }) : null,
+        data.derived.lean
+          ? el("p", {
+              class: "insight-note",
+              text: `Green rows align with the calculated lean${typeof data.derived.lean_confidence === "number" ? ` (${pct(data.derived.lean_confidence)} confidence)` : ""}.`,
+            })
+          : null,
       ],
     });
   }
@@ -483,6 +498,8 @@ function gameCard(event, ml, totals) {
     target.hidden = !opening;
     button.setAttribute("aria-expanded", String(opening));
     button.textContent = opening ? openLabel : closeLabel;
+    const card = target.closest(".game-card");
+    if (card) card.classList.toggle("expanded", opening);
     return opening;
   };
   reasoningBtn.addEventListener("click", async () => {
@@ -1001,8 +1018,7 @@ async function loadBacktest() {
 
 const openSettled = new Set();
 
-function derivedGroups(row) {
-  const items = (row.derived && row.derived.items) || [];
+function derivedGroups(row, items = (row.derived && row.derived.items) || []) {
   const groups = new Map();
   for (const item of items) {
     const key = item.scope === "match" ? "Match" : (item.subject || "Match");
@@ -1021,7 +1037,10 @@ function derivedGroups(row) {
 function renderDerived(row) {
   const derived = row.derived;
   if (!derived || !derived.items || !derived.items.length) return null;
-  const items = derived.items.slice(0, 8);
+  const items = derived.items
+    .slice()
+    .sort((a, b) => (b.probability ?? 0) - (a.probability ?? 0) || String(a.label).localeCompare(String(b.label)))
+    .slice(0, 8);
   const assessed = items.filter((item) => item.actual !== null && item.actual !== undefined);
   const happened = assessed.filter((item) => item.actual).length;
   const details = el("details", { class: "derived-detail" },
@@ -1030,16 +1049,23 @@ function renderDerived(row) {
       el("span", { class: "derived-count", text: `${assessed.length} items · ${happened} happened` }),
     ),
     el("p", { class: "derived-note", text: derived.note || "Statistical estimates, not official stats." }),
-    ...derivedGroups(row).map(([group, groupItems]) => el("div", { class: "derived-group" },
+    ...derivedGroups(row, items).map(([group, groupItems]) => el("div", { class: "derived-group" },
       el("div", { class: "derived-group-label", text: group.toUpperCase() }),
-      ...groupItems.slice(0, 8).map((item) => el("div", { class: "derived-item" },
-        el("span", { class: "derived-label", text: item.label }),
-        el("span", { class: "derived-prob", text: pct(item.probability) }),
-        item.actual === null || item.actual === undefined ? null : el("span", {
-          class: item.actual ? "derived-outcome happened" : "derived-outcome missed",
-          text: item.actual ? "✓ happened" : "✗ did not happen",
-        }),
-      )),
+      ...groupItems
+        .slice()
+        .sort((a, b) => (b.probability ?? 0) - (a.probability ?? 0) || String(a.label).localeCompare(String(b.label)))
+        .slice(0, 8)
+        .map((item) => el("div", {
+          class: `derived-item${item.lean_aligned ? " lean-aligned" : ""}`,
+          title: item.lean_aligned ? "Aligned with the calculated lean" : null,
+        },
+          el("span", { class: "derived-label", text: item.label }),
+          el("span", { class: "derived-prob", text: pct(item.probability) }),
+          item.actual === null || item.actual === undefined ? null : el("span", {
+            class: item.actual ? "derived-outcome happened" : "derived-outcome missed",
+            text: item.actual ? "✓ happened" : "✗ did not happen",
+          }),
+        )),
     )),
   );
   details.open = openSettled.has(row.id);
