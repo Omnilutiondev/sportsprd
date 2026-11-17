@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
+from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
 from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
@@ -195,6 +195,18 @@ def _tennis_surface_job(conn, payload):
     return result
 
 
+def _europe_hockey_job(conn, payload):
+    if not _due(conn, "europe_hockey", 24):
+        return {"skipped": True}
+    try:
+        result = hockey_europe.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "europe_hockey", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "europe_hockey", result)
+    return result
+
+
 def _moneypuck_job(conn, payload):
     if not _due(conn, "moneypuck_stats", 24):
         return {"skipped": True}
@@ -303,6 +315,7 @@ def main() -> int:
                 "rundown",
                 "nhl_stats",
                 "moneypuck",
+                "europe_hockey",
                 "ncaa_volleyball",
                 "opendota",
                 "tennis_surface",
@@ -336,6 +349,7 @@ def main() -> int:
                 "rundown": handler("rundown", _rundown_job),
                 "nhl_stats": handler("nhl_stats", _nhl_stats_job),
                 "moneypuck": handler("moneypuck", _moneypuck_job),
+                "europe_hockey": handler("europe_hockey", _europe_hockey_job),
                 "ncaa_volleyball": handler("ncaa_volleyball", _ncaa_volleyball_job),
                 "opendota": handler("opendota", _opendota_job),
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),

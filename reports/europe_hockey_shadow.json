@@ -1,0 +1,143 @@
+{
+  "leagues": {
+    "del": {
+      "challenger": {
+        "accuracy": 0.605809,
+        "brier": 0.233469,
+        "calibration_intercept": 0.473389,
+        "calibration_slope": 0.350758,
+        "ece": 0.033841,
+        "log_loss": 0.659295,
+        "n": 241
+      },
+      "champion": {
+        "accuracy": 0.59751,
+        "brier": 0.235257,
+        "calibration_intercept": 0.484963,
+        "calibration_slope": 0.334267,
+        "ece": 0.036391,
+        "log_loss": 0.662961,
+        "n": 241
+      },
+      "delta": {
+        "delta": -0.003666,
+        "lower": -0.013733,
+        "samples": 2000,
+        "upper": 0.006885
+      },
+      "n": 241
+    },
+    "liiga": {
+      "challenger": {
+        "accuracy": 0.595855,
+        "brier": 0.234198,
+        "calibration_intercept": 0.472939,
+        "calibration_slope": 0.361794,
+        "ece": 0.025133,
+        "log_loss": 0.660749,
+        "n": 386
+      },
+      "champion": {
+        "accuracy": 0.611399,
+        "brier": 0.234768,
+        "calibration_intercept": 0.485865,
+        "calibration_slope": 0.351852,
+        "ece": 0.055171,
+        "log_loss": 0.662,
+        "n": 386
+      },
+      "delta": {
+        "delta": -0.001251,
+        "lower": -0.010187,
+        "samples": 2000,
+        "upper": 0.00804
+      },
+      "n": 386
+    },
+    "nhl": {
+      "challenger": {
+        "accuracy": 0.570711,
+        "brier": 0.241881,
+        "calibration_intercept": 0.475991,
+        "calibration_slope": 0.27626,
+        "ece": 0.020103,
+        "log_loss": 0.676563,
+        "n": 1195
+      },
+      "champion": {
+        "accuracy": 0.568201,
+        "brier": 0.242161,
+        "calibration_intercept": 0.478598,
+        "calibration_slope": 0.288602,
+        "ece": 0.017597,
+        "log_loss": 0.677172,
+        "n": 1195
+      },
+      "delta": {
+        "delta": -0.000608,
+        "lower": -0.005501,
+        "samples": 2000,
+        "upper": 0.004524
+      },
+      "n": 1195
+    },
+    "shl": {
+      "challenger": {
+        "accuracy": 0.580153,
+        "brier": 0.237911,
+        "calibration_intercept": 0.532326,
+        "calibration_slope": 0.238817,
+        "ece": 0.034989,
+        "log_loss": 0.668684,
+        "n": 262
+      },
+      "champion": {
+        "accuracy": 0.629771,
+        "brier": 0.236657,
+        "calibration_intercept": 0.529943,
+        "calibration_slope": 0.318478,
+        "ece": 0.075785,
+        "log_loss": 0.666113,
+        "n": 262
+      },
+      "delta": {
+        "delta": 0.002571,
+        "lower": -0.007611,
+        "samples": 2000,
+        "upper": 0.013304
+      },
+      "n": 262
+    }
+  },
+  "overall": {
+    "challenger": {
+      "accuracy": 0.580614,
+      "brier": 0.238986,
+      "calibration_intercept": 0.481648,
+      "calibration_slope": 0.300714,
+      "ece": 0.013803,
+      "log_loss": 0.670647,
+      "n": 2084
+    },
+    "champion": {
+      "accuracy": 0.587332,
+      "brier": 0.239301,
+      "calibration_intercept": 0.486906,
+      "calibration_slope": 0.312248,
+      "ece": 0.025262,
+      "log_loss": 0.671328,
+      "n": 2084
+    },
+    "delta": {
+      "delta": -0.000681,
+      "lower": -0.004594,
+      "samples": 2000,
+      "upper": 0.002793
+    }
+  },
+  "splits": {
+    "test": 2084,
+    "train": 12531,
+    "val": 4177
+  }
+}

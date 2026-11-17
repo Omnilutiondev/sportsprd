@@ -666,8 +666,8 @@ async function loadSportBoard(sport) {
   const grid = $(ids.grid);
   try {
     const [ml, totals, competitions] = await Promise.all([
-      getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=100`),
-      getJSON(`${API}/predictions?sport=${sport}&market=totals&limit=100`),
+      getJSON(`${API}/predictions?sport=${sport}&market=moneyline&limit=200`),
+      getJSON(`${API}/predictions?sport=${sport}&market=totals&limit=200`),
       getJSON(`${API}/competitions?sport=${sport}`).catch(() => ({ competitions: [] })),
     ]);
     const byEvent = new Map();

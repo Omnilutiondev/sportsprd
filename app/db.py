@@ -47,6 +47,8 @@ def _competition_region(sport: str, league: str) -> str:
     text = (league or "").lower()
     if sport == "hockey" and text == "nhl":
         return "US"
+    if sport == "hockey" and text in ("shl", "liiga", "del"):
+        return "Europe"
     if sport == "volleyball" and text == "ncaa":
         return "US"
     if "australia" in text:
@@ -83,6 +85,9 @@ def _backfill_competitions(conn: sqlite3.Connection) -> None:
         ),
         ("atp", "tennis", "ATP Tour", "Global", None, "tour", "men", "tour"),
         ("wta", "tennis", "WTA Tour", "Global", None, "tour", "women", "tour"),
+        ("shl", "hockey", "Swedish Hockey League", "Europe", "SE", "pro", "men", "season"),
+        ("liiga", "hockey", "Finnish Liiga", "Europe", "FI", "pro", "men", "season"),
+        ("del", "hockey", "Deutsche Eishockey Liga", "Europe", "DE", "pro", "men", "season"),
     )
     for competition_id, sport, name, region, country, tier, gender, season_format in known:
         conn.execute(
@@ -108,13 +113,25 @@ def _backfill_competitions(conn: sqlite3.Connection) -> None:
         "UPDATE events SET competition_id = 'nhl', region = 'US', country = 'US/CA' "
         "WHERE sport = 'hockey' AND league = 'NHL'"
     )
+    for competition_id, league, country in (
+        ("shl", "SHL", "SE"),
+        ("liiga", "Liiga", "FI"),
+        ("del", "DEL", "DE"),
+    ):
+        conn.execute(
+            "UPDATE events SET competition_id = ?, region = 'Europe', country = ? "
+            "WHERE sport = 'hockey' AND league = ? AND competition_id IS NULL",
+            (competition_id, country, league),
+        )
     conn.execute(
         "UPDATE events SET competition_id = 'ncaa-wvb', region = 'US', country = 'US' "
         "WHERE sport = 'volleyball' AND league = 'NCAA'"
     )
     conn.execute(
-        "UPDATE events SET competition_id = lower(league), region = 'Global', country = NULL "
-        "WHERE sport = 'tennis' AND lower(league) IN ('atp', 'wta')"
+        "UPDATE events SET competition_id = lower(league), "
+        "region = CASE WHEN region IS NULL OR region = '' THEN 'Global' ELSE region END "
+        "WHERE sport = 'tennis' AND lower(league) IN ('atp', 'wta') "
+        "AND (competition_id IS NULL OR competition_id = '')"
     )
 
     rows = conn.execute(
@@ -148,6 +165,10 @@ def _backfill_competitions(conn: sqlite3.Connection) -> None:
             "UPDATE events SET competition_id = ?, region = ? WHERE sport = ? AND league = ? AND competition_id IS NULL",
             (competition_id, region, sport, league),
         )
+
+    from .services.tennis_geo import refresh_event_geo
+
+    refresh_event_geo(conn)
 
 
 def init_db(path: Path | None = None) -> None:

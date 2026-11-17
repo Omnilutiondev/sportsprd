@@ -154,6 +154,14 @@ def run() -> int:
         page.wait_for_timeout(300)
 
         tennis_total = page.locator("#tennis-grid .game-card").count()
+        page.select_option("#tennis-region", "Europe")
+        page.wait_for_timeout(300)
+        tennis_europe = page.locator("#tennis-grid .game-card").count()
+        if tennis_europe == 0 or tennis_europe >= tennis_total:
+            failures.append(f"tennis Europe filter did not narrow the board ({tennis_total} -> {tennis_europe})")
+        page.select_option("#tennis-region", "")
+        page.wait_for_timeout(300)
+
         page.select_option("#tennis-competition", "atp")
         page.wait_for_timeout(300)
         tennis_atp = page.locator("#tennis-grid .game-card").count()
