@@ -3,6 +3,7 @@
 Selected estimator: gbm
 Training window: through 2026-11-16 (walk-forward evaluation from 2024-12-31)
 Validation window: 2024-12-31 to 2025-12-31
+Served calibration: oof_isotonic (isotonic)
 Features: causal Elo, form, matches, rest, tour. No odds inputs.
 
 ## Gate
@@ -10,7 +11,8 @@ Features: causal Elo, form, matches, rest, tour. No odds inputs.
 {
   "model_val_log_loss": 0.61929,
   "base_val_log_loss": 0.69209,
-  "pass": true
+  "pass": true,
+  "oof_test_log_loss": 0.6200520871148056
 }
 ```
 
@@ -40,6 +42,18 @@ Features: causal Elo, form, matches, rest, tour. No odds inputs.
     "accuracy": 0.650137741046832,
     "ece": 0.01856764503936328,
     "auc": 0.7107934878791301
+  },
+  "test_oof_calibrated": {
+    "n": 2541,
+    "log_loss": 0.6200520871148056,
+    "brier": 0.21586194353028101,
+    "accuracy": 0.6513183785911059,
+    "ece": 0.023781471909186204,
+    "auc": 0.711248338523057
+  },
+  "calibration": {
+    "mode": "oof_isotonic",
+    "method": "isotonic"
   },
   "baselines": {
     "base_rate": {

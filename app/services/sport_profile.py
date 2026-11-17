@@ -15,6 +15,7 @@ PROFILES: dict[str, dict] = {
         "baseline_family": "skellam",
         "market_available": True,
         "context_sources": ["dailyfaceoff", "nhl", "espn"],
+        "calibration": {"mode": "legacy", "method": "isotonic"},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 30,
@@ -33,6 +34,7 @@ PROFILES: dict[str, dict] = {
         "baseline_family": "elo",
         "market_available": True,
         "context_sources": ["tennisabstract", "ultimatetennisstatistics", "flashscore", "espn"],
+        "calibration": {"mode": "oof", "method": "isotonic"},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 40,
@@ -51,6 +53,7 @@ PROFILES: dict[str, dict] = {
         "baseline_family": "elo",
         "market_available": False,
         "context_sources": ["ncaa", "cev", "fivb", "espn"],
+        "calibration": {"mode": "oof", "method": "beta"},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 50,
@@ -69,6 +72,7 @@ PROFILES: dict[str, dict] = {
         "baseline_family": "elo",
         "market_available": False,
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
+        "calibration": {"mode": "legacy", "method": "isotonic"},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 20,
@@ -87,6 +91,7 @@ PROFILES: dict[str, dict] = {
         "baseline_family": "elo",
         "market_available": True,
         "context_sources": ["nba", "espn", "ncaa"],
+        "calibration": {"mode": "legacy", "method": "isotonic"},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 30,
@@ -106,6 +111,7 @@ REQUIRED_KEYS = {
     "state_dynamics",
     "baseline_family",
     "market_available",
+    "calibration",
     "context_sources",
     "retraining",
     "settlement",
@@ -145,12 +151,24 @@ def validate(profile: dict) -> dict:
         raise ValueError("retraining min_new_settled must be positive")
     if not isinstance(profile["market_available"], bool):
         raise ValueError("market_available must be boolean")
+    calibration = profile["calibration"]
+    if calibration.get("mode") not in {"legacy", "oof"}:
+        raise ValueError("calibration.mode must be legacy or oof")
+    if calibration.get("method") not in {"isotonic", "platt", "beta"}:
+        raise ValueError("calibration.method must be isotonic, platt or beta")
     return profile
 
 
 def mechanism_vector(profile: dict) -> list[float]:
     dynamics = profile["state_dynamics"]
     return [float(dynamics["reset"]), float(dynamics["snowball"]), float(dynamics["attrition"])]
+
+
+def calibration_config(sport: str) -> dict:
+    profile = PROFILES.get(sport)
+    if not profile:
+        return {"mode": "legacy", "method": "isotonic"}
+    return deepcopy(profile["calibration"])
 
 
 def baseline_family(sport: str) -> str | None:

@@ -173,6 +173,32 @@ def bootstrap_mean_ci(
     }
 
 
+def fit_oof_pair(
+    model_factory,
+    features,
+    outcomes,
+    dates,
+    split_date: str,
+    method: str = "isotonic",
+    folds: int = 5,
+) -> tuple[FittedCalibrator, FittedCalibrator]:
+    """Fit a development calibrator and a served calibrator from one OOF pass.
+
+    The development calibrator only sees out-of-fold predictions dated on or
+    before ``split_date`` so holdout evaluation stays honest. The served
+    calibrator uses every out-of-fold row and is paired with the final refit.
+    """
+    raw, target, mask = expanding_oof(model_factory, features, outcomes, folds=folds)
+    date_values = np.asarray(dates, dtype=object)[mask]
+    development = date_values <= split_date
+    if int(development.sum()) < 50:
+        raise ValueError("not enough out-of-fold development rows for calibration")
+    return (
+        fit(raw[development], target[development], method),
+        fit(raw, target, method),
+    )
+
+
 def expanding_oof(model_factory, features, outcomes, folds: int = 5) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     x = np.asarray(features, dtype=float)
     y = np.asarray(outcomes, dtype=int)

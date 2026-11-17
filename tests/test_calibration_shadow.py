@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 from app import db
-from app.services import calibration, model_monitor
+from app.services import calibration, model_monitor, sport_profile
 
 
 def _predictions(conn, count: int, settled_at: str, probability: float = 0.6) -> None:
@@ -80,6 +80,27 @@ def test_expanding_oof_returns_predictions_after_the_first_fold():
     assert len(oof) == len(target)
     assert len(oof) == mask.sum()
     assert len(oof) < len(outcomes)
+
+
+def test_given_sport_profiles_when_calibration_config_read_then_tennis_and_volleyball_use_oof():
+    assert sport_profile.calibration_config("tennis") == {"mode": "oof", "method": "isotonic"}
+    assert sport_profile.calibration_config("volleyball") == {"mode": "oof", "method": "beta"}
+    assert sport_profile.calibration_config("hockey")["mode"] == "legacy"
+    assert sport_profile.calibration_config("esports")["mode"] == "legacy"
+
+
+def test_fit_oof_pair_returns_bounded_development_and_served_calibrators():
+    rng = np.random.default_rng(11)
+    features = rng.normal(size=(800, 3))
+    outcomes = rng.integers(0, 2, size=800)
+    dates = [f"2026-{1 + index // 100:02d}-{1 + index % 28:02d}" for index in range(800)]
+    dev, served = calibration.fit_oof_pair(
+        LogisticRegression, features, outcomes, dates, "2026-06-01", "beta", folds=5
+    )
+    grid = np.linspace(0.05, 0.95, 20)
+    for calibrator in (dev, served):
+        predicted = calibrator.predict(grid)
+        assert np.all((predicted >= 0) & (predicted <= 1))
 
 
 def test_given_no_new_settlements_when_monitor_runs_then_status_is_no_new_data(conn):

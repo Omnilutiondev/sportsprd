@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.services import model_registry  # noqa: E402
+from app.services import calibration, model_registry, sport_profile  # noqa: E402
 from app.services.features import TENNIS_FEATURES, build_tennis_features  # noqa: E402
 
 TRAIN_END = "2024-12-31"
@@ -125,6 +125,32 @@ def main() -> int:
 
         all_rows = train + val + test
         x_all, y_all = xy(all_rows)
+        dates = [row["start_time_utc"][:10] for row in all_rows]
+        x_dev = np.vstack([x_train, x_val])
+        y_dev = np.concatenate([y_train, y_val])
+
+        calibration_config = sport_profile.calibration_config("tennis")
+        served_calibrator = calibrator
+        calibration_used = "legacy"
+        oof_test_metrics = None
+        if calibration_config["mode"] == "oof":
+            try:
+                dev_calibrator, served_calibrator = calibration.fit_oof_pair(
+                    lambda: clone(best_model),
+                    x_all,
+                    y_all,
+                    dates,
+                    VAL_END,
+                    calibration_config["method"],
+                )
+                dev_model = clone(best_model).fit(x_dev, y_dev)
+                oof_test_cal = dev_calibrator.predict(dev_model.predict_proba(x_test)[:, 1])
+                oof_test_metrics = metrics(y_test, oof_test_cal)
+                calibration_used = f"oof_{calibration_config['method']}"
+            except (TypeError, ValueError) as exc:
+                print(f"tennis calibration fallback: {exc}")
+                served_calibrator = calibrator
+
         try:
             final_model = clone(best_model)
         except TypeError:
@@ -135,14 +161,18 @@ def main() -> int:
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M")
         version = f"tennis-moneyline-{stamp}"
         path = model_registry.artifact_dir() / f"{version}.joblib"
-        joblib.dump({"model": final_model, "calibrator": calibrator, "features": TENNIS_FEATURES}, path)
+        joblib.dump({"model": final_model, "calibrator": served_calibrator, "features": TENNIS_FEATURES}, path)
 
         metrics_all = {
             "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
             "validation_calibrated": metrics(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98)),
             "test_calibrated": metrics(y_test, test_cal),
+            "test_oof_calibrated": oof_test_metrics,
+            "calibration": {"mode": calibration_used, "method": calibration_config["method"]},
             "baselines": {"base_rate": metrics(y_test, np.full(len(y_test), float(y_train.mean())))},
         }
+        if oof_test_metrics is not None:
+            gate["oof_test_log_loss"] = oof_test_metrics["log_loss"]
         card = settings.reports_dir / "model_card_tennis_live.md"
         card.write_text(
             "\n".join(
@@ -152,6 +182,7 @@ def main() -> int:
                     f"Selected estimator: {best_name}",
                     f"Training window: through {train_end} (walk-forward evaluation from {TRAIN_END})",
                     f"Validation window: {TRAIN_END} to {VAL_END}",
+                    f"Served calibration: {calibration_used} ({calibration_config['method']})",
                     "Features: causal Elo, form, matches, rest, tour. No odds inputs.",
                     "",
                     "## Gate",

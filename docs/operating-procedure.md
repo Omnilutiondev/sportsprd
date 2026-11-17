@@ -146,6 +146,11 @@ Blocked or unusable at time of writing:
   `reports/calibration_shadow.json` and `.md` and registers no models. The served
   model and its calibrator must be fitted on the same data; out-of-fold calibration
   is the preferred production candidate once a sport shows a significant gain.
+- Tennis moneyline uses out-of-fold isotonic calibration and volleyball moneyline
+  uses out-of-fold beta calibration. Hockey and esports moneyline stay on the legacy
+  isotonic path until their shadow intervals show a significant gain. Totals models
+  remain on the legacy path. The choice lives in each Sport Profile under
+  `calibration`.
 - Monitor windows record `new_settled`, bootstrap `log_loss_lower`/`log_loss_upper`,
   and a `significant` flag. A window with enough total rows but too few fresh
   outcomes is stored as `no_new_data` and cannot trigger a retrain.
