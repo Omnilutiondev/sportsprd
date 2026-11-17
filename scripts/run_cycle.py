@@ -139,6 +139,12 @@ def _closing_snapshot_job(conn, payload):
     return results
 
 
+def _classify_job(conn, payload):
+    with db.tx(conn):
+        db._backfill_competitions(conn)
+    return {"classified": True}
+
+
 def _monitor_job(conn, payload):
     if not _due(conn, "model_monitor", 1):
         return {"skipped": True}
@@ -310,6 +316,7 @@ def main() -> int:
                 "odds",
                 "tennis_odds",
                 "search",
+                "classify",
                 "settle",
                 "predict",
                 "evidence",
@@ -342,6 +349,7 @@ def main() -> int:
                 "odds": handler("odds", _odds_job),
                 "tennis_odds": handler("tennis_odds", _tennis_odds_job),
                 "search": handler("search", _search_job),
+                "classify": handler("classify", _classify_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),
                 "predict": handler("predict", lambda c, p: predictions.generate(c)),
                 "evidence": handler("evidence", lambda c, p: evidence.refresh(c)),

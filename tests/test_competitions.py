@@ -125,3 +125,33 @@ def test_settled_endpoint_filters_by_region(conn, client):
     payload = response.json()
     assert payload["summary"]["n"] == 1
     assert payload["events"][0]["region"] == "US"
+
+
+def test_init_db_upgrades_existing_events_table(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    conn = db.connect(path)
+    try:
+        conn.execute(
+            "CREATE TABLE events (id TEXT PRIMARY KEY, sport TEXT NOT NULL, league TEXT NOT NULL, "
+            "start_time_utc TEXT NOT NULL, home_team_id TEXT NOT NULL, away_team_id TEXT NOT NULL, "
+            "is_final INTEGER NOT NULL DEFAULT 0)"
+        )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, is_final) "
+            "VALUES ('legacy', 'hockey', 'NHL', '2026-01-01T00:00:00Z', 'h', 'a', 1)"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    db.init_db(path)
+    conn = db.connect(path)
+    try:
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(events)")}
+        assert {"competition_id", "region", "country"} <= columns
+        row = conn.execute("SELECT competition_id, region FROM events WHERE id = 'legacy'").fetchone()
+        assert dict(row) == {"competition_id": "nhl", "region": "US"}
+        indexes = {r["name"] for r in conn.execute("PRAGMA index_list(events)")}
+        assert "idx_events_competition" in indexes
+        assert "idx_events_region" in indexes
+    finally:
+        conn.close()

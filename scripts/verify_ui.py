@@ -130,6 +130,38 @@ def run() -> int:
             failures.append(f"confidence filter did not narrow the board ({total_cards} -> {filtered})")
         page.click('#board-filters [data-min="0"]')
 
+        page.wait_for_selector("#tennis-competition option:nth-child(2)", state="attached", timeout=10000)
+        page.select_option("#board-region", "Australia")
+        page.wait_for_timeout(300)
+        if page.locator("#board-grid .game-card").count() != 0:
+            failures.append("location filter did not clear the hockey board for Australia")
+        if "No estimates match these filters" not in page.locator("#board-grid .empty").inner_text():
+            failures.append("filtered-empty message missing")
+        page.select_option("#board-region", "")
+        page.wait_for_timeout(300)
+        if page.locator("#board-grid .game-card").count() != total_cards:
+            failures.append("clearing the location filter did not restore the board")
+
+        esports_total = page.locator("#esports-grid .game-card").count()
+        page.select_option("#esports-region", "Europe")
+        page.wait_for_timeout(300)
+        esports_europe = page.locator("#esports-grid .game-card").count()
+        if esports_europe >= esports_total:
+            failures.append(f"esports Europe filter did not narrow the board ({esports_total} -> {esports_europe})")
+        if esports_europe == 0 and "No estimates match these filters" not in page.locator("#esports-grid .empty").inner_text():
+            failures.append("esports filtered-empty message missing")
+        page.select_option("#esports-region", "")
+        page.wait_for_timeout(300)
+
+        tennis_total = page.locator("#tennis-grid .game-card").count()
+        page.select_option("#tennis-competition", "atp")
+        page.wait_for_timeout(300)
+        tennis_atp = page.locator("#tennis-grid .game-card").count()
+        if tennis_atp == 0 or tennis_atp > tennis_total:
+            failures.append(f"tennis competition filter did not narrow the board ({tennis_total} -> {tennis_atp})")
+        page.select_option("#tennis-competition", "")
+        page.wait_for_timeout(300)
+
         page.locator("#board-grid .game-card .details-btn").first.click()
         page.wait_for_selector("#board-grid .card-details:not([hidden]) .insight-row", timeout=10000)
         rows = page.locator("#board-grid .card-details:not([hidden]) .insight-row").count()

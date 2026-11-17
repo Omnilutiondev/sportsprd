@@ -10,10 +10,17 @@ install -m 644 "$ROOT"/frontend/static/* "$TARGET/static/"
 chown -R www-data:www-data "$TARGET/index.html" "$TARGET/static"
 
 systemctl restart sportsprd.service
-sleep 1
-curl -sf -o /dev/null "http://127.0.0.1:8090/healthz" || {
+healthy=0
+for _ in $(seq 1 30); do
+  if curl -sf -o /dev/null "http://127.0.0.1:8090/healthz"; then
+    healthy=1
+    break
+  fi
+  sleep 1
+done
+if [ "$healthy" -ne 1 ]; then
   echo "service failed to become healthy" >&2
   journalctl -u sportsprd.service -n 20 --no-pager >&2
   exit 1
-}
+fi
 echo "deployed to $TARGET and service healthy"

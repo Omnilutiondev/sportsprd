@@ -154,6 +154,18 @@ def init_db(path: Path | None = None) -> None:
     conn = connect(path)
     try:
         with tx(conn):
+            existing_events = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'"
+            ).fetchone()
+            if existing_events:
+                event_columns = {r["name"] for r in conn.execute("PRAGMA table_info(events)")}
+                for column, kind in (
+                    ("competition_id", "TEXT"),
+                    ("region", "TEXT"),
+                    ("country", "TEXT"),
+                ):
+                    if column not in event_columns:
+                        conn.execute(f"ALTER TABLE events ADD COLUMN {column} {kind}")
             conn.executescript(SCHEMA_PATH.read_text())
             columns = {r["name"] for r in conn.execute("PRAGMA table_info(predictions)")}
             if "raw_probability" not in columns:
