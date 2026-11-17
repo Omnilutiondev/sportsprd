@@ -16,6 +16,7 @@ PROFILES: dict[str, dict] = {
         "market_available": True,
         "context_sources": ["dailyfaceoff", "nhl", "espn"],
         "calibration": {"mode": "legacy", "method": "isotonic"},
+        "model_structure": {"features": "base", "time_decay": False, "half_life_days": 365},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 30,
@@ -35,6 +36,7 @@ PROFILES: dict[str, dict] = {
         "market_available": True,
         "context_sources": ["tennisabstract", "ultimatetennisstatistics", "flashscore", "espn"],
         "calibration": {"mode": "oof", "method": "isotonic"},
+        "model_structure": {"features": "base", "time_decay": False, "half_life_days": 365},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 40,
@@ -54,6 +56,7 @@ PROFILES: dict[str, dict] = {
         "market_available": False,
         "context_sources": ["ncaa", "cev", "fivb", "espn"],
         "calibration": {"mode": "oof", "method": "beta"},
+        "model_structure": {"features": "base", "time_decay": False, "half_life_days": 180},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 50,
@@ -73,6 +76,7 @@ PROFILES: dict[str, dict] = {
         "market_available": False,
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
         "calibration": {"mode": "legacy", "method": "isotonic"},
+        "model_structure": {"features": "advanced", "time_decay": True, "half_life_days": 120},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 20,
@@ -92,6 +96,7 @@ PROFILES: dict[str, dict] = {
         "market_available": True,
         "context_sources": ["nba", "espn", "ncaa"],
         "calibration": {"mode": "legacy", "method": "isotonic"},
+        "model_structure": {"features": "base", "time_decay": False, "half_life_days": 365},
         "retraining": {
             "min_settled": 50,
             "min_new_settled": 30,
@@ -112,6 +117,7 @@ REQUIRED_KEYS = {
     "baseline_family",
     "market_available",
     "calibration",
+    "model_structure",
     "context_sources",
     "retraining",
     "settlement",
@@ -156,12 +162,24 @@ def validate(profile: dict) -> dict:
         raise ValueError("calibration.mode must be legacy or oof")
     if calibration.get("method") not in {"isotonic", "platt", "beta"}:
         raise ValueError("calibration.method must be isotonic, platt or beta")
+    structure = profile["model_structure"]
+    if structure.get("features") not in {"base", "advanced"}:
+        raise ValueError("model_structure.features must be base or advanced")
+    if int(structure.get("half_life_days", 0)) < 1:
+        raise ValueError("model_structure.half_life_days must be positive")
     return profile
 
 
 def mechanism_vector(profile: dict) -> list[float]:
     dynamics = profile["state_dynamics"]
     return [float(dynamics["reset"]), float(dynamics["snowball"]), float(dynamics["attrition"])]
+
+
+def model_structure(sport: str) -> dict:
+    profile = PROFILES.get(sport)
+    if not profile:
+        return {"features": "base", "time_decay": False, "half_life_days": 365}
+    return deepcopy(profile["model_structure"])
 
 
 def calibration_config(sport: str) -> dict:

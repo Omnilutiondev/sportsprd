@@ -21,8 +21,12 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.services import calibration, model_registry, sport_profile  # noqa: E402
-from app.services.features import TEAM_FEATURES, build_team_features  # noqa: E402
+from app.services import calibration, model_registry, sport_profile, training  # noqa: E402
+from app.services.features import (  # noqa: E402
+    TEAM_ADVANCED_FEATURES,
+    TEAM_FEATURES,
+    build_team_features,
+)
 
 SPORT_LABEL = {"volleyball": "NCAA women's volleyball", "esports": "Dota 2"}
 
@@ -67,9 +71,15 @@ def main() -> int:
                 "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
             ).fetchall()
         ]
+        structure = sport_profile.model_structure(sport)
+        feature_names = (
+            TEAM_ADVANCED_FEATURES if structure["features"] == "advanced" else TEAM_FEATURES
+        )
         records = [
             r
-            for r in build_team_features(events, sport)
+            for r in build_team_features(
+                events, sport, include_advanced=structure["features"] == "advanced"
+            )
             if r["home_win"] is not None
             and r["features"]["home_cold"] == 0
             and r["features"]["away_cold"] == 0
@@ -90,13 +100,20 @@ def main() -> int:
 
         def xy(rows):
             return (
-                np.array([[r["features"][f] for f in TEAM_FEATURES] for r in rows], dtype=float),
+                np.array([[r["features"][f] for f in feature_names] for r in rows], dtype=float),
                 np.array([r["home_win"] for r in rows], dtype=int),
             )
 
         x_train, y_train = xy(train)
         x_val, y_val = xy(val)
         x_test, y_test = xy(test)
+        train_weights = (
+            training.time_decay_weights(
+                [r["start_time_utc"] for r in train], structure["half_life_days"]
+            )
+            if structure["time_decay"]
+            else None
+        )
         print(f"{sport} train={len(train)} val={len(val)} test={len(test)} train_end={train_end} val_end={val_end}")
 
         candidates = {
@@ -109,7 +126,10 @@ def main() -> int:
         }
         best_name, best_model, best_loss, report = None, None, float("inf"), {}
         for name, candidate in candidates.items():
-            candidate.fit(x_train, y_train)
+            if train_weights is None:
+                candidate.fit(x_train, y_train)
+            else:
+                training.fit_with_weights(candidate, x_train, y_train, train_weights)
             loss = float(log_loss(y_val, candidate.predict_proba(x_val)[:, 1], labels=[0, 1]))
             report[name] = {"validation_log_loss": round(loss, 5)}
             if loss < best_loss:
@@ -162,13 +182,19 @@ def main() -> int:
             final_model = clone(best_model)
         except TypeError:
             final_model = type(best_model)()
-        final_model.fit(x_all, y_all)
+        if structure["time_decay"]:
+            all_weights = training.time_decay_weights(
+                [r["start_time_utc"] for r in all_rows], structure["half_life_days"]
+            )
+            training.fit_with_weights(final_model, x_all, y_all, all_weights)
+        else:
+            final_model.fit(x_all, y_all)
         train_through = max(r["start_time_utc"][:10] for r in all_rows)
 
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M")
         version = f"{sport}-moneyline-{stamp}"
         path = model_registry.artifact_dir() / f"{version}.joblib"
-        joblib.dump({"model": final_model, "calibrator": served_calibrator, "features": TEAM_FEATURES}, path)
+        joblib.dump({"model": final_model, "calibrator": served_calibrator, "features": feature_names}, path)
 
         metrics_all = {
             "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
@@ -176,6 +202,7 @@ def main() -> int:
             "test_calibrated": metrics(y_test, test_cal),
             "test_oof_calibrated": oof_test_metrics,
             "calibration": {"mode": calibration_used, "method": calibration_config["method"]},
+            "model_structure": structure,
             "baselines": {"base_rate": metrics(y_test, np.full(len(y_test), float(y_train.mean())))},
         }
         if oof_test_metrics is not None:
@@ -190,7 +217,15 @@ def main() -> int:
                     f"Training window: through {train_through} (walk-forward evaluation from {train_end})",
                     f"Validation window: {train_end} to {val_end}",
                     f"Served calibration: {calibration_used} ({calibration_config['method']})",
-                    "Features: causal Elo, 5- and 10-game form, rest, matches played. No prices.",
+                    f"Model structure: {structure['features']} features; "
+                    f"time decay {structure['time_decay']} (half-life {structure['half_life_days']} days)",
+                    "Features: causal Elo, form, rest, matches played."
+                    + (
+                        " Advanced schedule density, streak and margin volatility."
+                        if structure["features"] == "advanced"
+                        else ""
+                    )
+                    + " No prices.",
                     "Cold-start teams (fewer than 5 prior matches) are excluded.",
                     "",
                     "## Gate",

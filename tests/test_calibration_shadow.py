@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sklearn.linear_model import LogisticRegression
 
 from app import db
-from app.services import calibration, model_monitor, sport_profile
+from app.services import calibration, ensemble, model_monitor, sport_profile, training
 
 
 def _predictions(conn, count: int, settled_at: str, probability: float = 0.6) -> None:
@@ -101,6 +102,27 @@ def test_fit_oof_pair_returns_bounded_development_and_served_calibrators():
     for calibrator in (dev, served):
         predicted = calibrator.predict(grid)
         assert np.all((predicted >= 0) & (predicted <= 1))
+
+
+def test_time_decay_weights_rank_recent_matches_higher():
+    weights = training.time_decay_weights(
+        ["2026-01-01", "2026-06-01", "2026-11-01"], 180.0
+    )
+    assert np.all(weights > 0)
+    assert weights[0] < weights[1] < weights[2]
+
+
+def test_blended_model_averages_probabilities():
+    class Fixed:
+        def __init__(self, probability):
+            self.probability = probability
+
+        def predict_proba(self, features):
+            return np.tile([1 - self.probability, self.probability], (len(features), 1))
+
+    blended = ensemble.BlendedModel([Fixed(0.2), Fixed(0.8)], [0.75, 0.25])
+    predicted = blended.predict_proba(np.zeros((4, 2)))
+    assert predicted[:, 1] == pytest.approx([0.35] * 4)
 
 
 def test_given_no_new_settlements_when_monitor_runs_then_status_is_no_new_data(conn):

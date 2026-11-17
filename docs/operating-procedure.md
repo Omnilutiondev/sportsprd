@@ -151,6 +151,13 @@ Blocked or unusable at time of writing:
   isotonic path until their shadow intervals show a significant gain. Totals models
   remain on the legacy path. The choice lives in each Sport Profile under
   `calibration`.
+- `scripts/model_structure_shadow.py` compares base features, advanced features,
+  exponential time decay and a logistic/GBM blend on the same holdout. Tennis
+  advanced features use point-in-time serve/return stats from `tennis_match_stats`;
+  team sports add schedule density, streak and margin volatility. The esports
+  advanced-plus-decay challenger showed a significant holdout gain but did not beat
+  the active model on the validation gate, so it remains a challenger. Model
+  structure choices live in each Sport Profile under `model_structure`.
 - Monitor windows record `new_settled`, bootstrap `log_loss_lower`/`log_loss_upper`,
   and a `significant` flag. A window with enough total rows but too few fresh
   outcomes is stored as `no_new_data` and cannot trigger a retrain.

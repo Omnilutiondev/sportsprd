@@ -1,0 +1,390 @@
+{
+  "generated_at": "2026-11-17T12:58:40.432127Z",
+  "scope": "moneyline model structure shadow experiment",
+  "sports": {
+    "esports": {
+      "advanced_estimator": "logistic",
+      "baseline_estimator": "gbm",
+      "ensemble_weights": [
+        0.45,
+        0.55
+      ],
+      "half_life_days": 120.0,
+      "n": {
+        "test": 336,
+        "train": 4755,
+        "val": 243
+      },
+      "unweighted_ensemble_weights": [
+        0.5,
+        0.5
+      ],
+      "variants": {
+        "advanced_single": {
+          "accuracy": 0.622024,
+          "brier": 0.221447,
+          "calibration_intercept": 0.451797,
+          "calibration_slope": 0.08451,
+          "delta_log_loss": {
+            "delta": -0.028576,
+            "lower": -0.076602,
+            "samples": 2000,
+            "upper": 0.025025
+          },
+          "ece": 0.074962,
+          "log_loss": 0.642761,
+          "n": 336
+        },
+        "advanced_weighted": {
+          "accuracy": 0.619048,
+          "brier": 0.222449,
+          "calibration_intercept": 0.450049,
+          "calibration_slope": 0.09615,
+          "delta_log_loss": {
+            "delta": -0.039108,
+            "lower": -0.077471,
+            "samples": 2000,
+            "upper": -0.002925
+          },
+          "ece": 0.078409,
+          "log_loss": 0.63223,
+          "n": 336
+        },
+        "baseline_current": {
+          "accuracy": 0.580357,
+          "brier": 0.239683,
+          "calibration_intercept": 0.454625,
+          "calibration_slope": 0.092112,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.079002,
+          "log_loss": 0.671337,
+          "n": 336
+        },
+        "ensemble_unweighted": {
+          "accuracy": 0.58631,
+          "brier": 0.230423,
+          "calibration_intercept": 0.451336,
+          "calibration_slope": 0.079583,
+          "delta_log_loss": {
+            "delta": -0.021983,
+            "lower": -0.051962,
+            "samples": 2000,
+            "upper": 0.007836
+          },
+          "ece": 0.077492,
+          "log_loss": 0.649355,
+          "n": 336
+        },
+        "ensemble_weighted": {
+          "accuracy": 0.613095,
+          "brier": 0.225998,
+          "calibration_intercept": 0.438024,
+          "calibration_slope": 0.057163,
+          "delta_log_loss": {
+            "delta": 0.002312,
+            "lower": -0.059062,
+            "samples": 2000,
+            "upper": 0.07981
+          },
+          "ece": 0.085126,
+          "log_loss": 0.67365,
+          "n": 336
+        }
+      },
+      "weighted_estimator": "logistic"
+    },
+    "hockey": {
+      "advanced_estimator": "logistic",
+      "baseline_estimator": "logistic",
+      "ensemble_weights": [
+        0.05,
+        0.95
+      ],
+      "half_life_days": 365.0,
+      "n": {
+        "test": 1195,
+        "train": 9755,
+        "val": 2240
+      },
+      "unweighted_ensemble_weights": [
+        0.0,
+        1.0
+      ],
+      "variants": {
+        "advanced_single": {
+          "accuracy": 0.564017,
+          "brier": 0.242552,
+          "calibration_intercept": 0.486668,
+          "calibration_slope": 0.254958,
+          "delta_log_loss": {
+            "delta": 0.000401,
+            "lower": -0.002026,
+            "samples": 2000,
+            "upper": 0.002977
+          },
+          "ece": 0.01457,
+          "log_loss": 0.677875,
+          "n": 1195
+        },
+        "advanced_weighted": {
+          "accuracy": 0.578243,
+          "brier": 0.242005,
+          "calibration_intercept": 0.483625,
+          "calibration_slope": 0.265562,
+          "delta_log_loss": {
+            "delta": -0.000613,
+            "lower": -0.004243,
+            "samples": 2000,
+            "upper": 0.002861
+          },
+          "ece": 0.022841,
+          "log_loss": 0.67686,
+          "n": 1195
+        },
+        "baseline_current": {
+          "accuracy": 0.574895,
+          "brier": 0.242282,
+          "calibration_intercept": 0.483943,
+          "calibration_slope": 0.267141,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.015151,
+          "log_loss": 0.677473,
+          "n": 1195
+        },
+        "ensemble_unweighted": {
+          "accuracy": 0.564017,
+          "brier": 0.242552,
+          "calibration_intercept": 0.486668,
+          "calibration_slope": 0.254958,
+          "delta_log_loss": {
+            "delta": 0.000401,
+            "lower": -0.002026,
+            "samples": 2000,
+            "upper": 0.002977
+          },
+          "ece": 0.01457,
+          "log_loss": 0.677875,
+          "n": 1195
+        },
+        "ensemble_weighted": {
+          "accuracy": 0.573222,
+          "brier": 0.241861,
+          "calibration_intercept": 0.483664,
+          "calibration_slope": 0.268648,
+          "delta_log_loss": {
+            "delta": -0.000918,
+            "lower": -0.00434,
+            "samples": 2000,
+            "upper": 0.002604
+          },
+          "ece": 0.01683,
+          "log_loss": 0.676556,
+          "n": 1195
+        }
+      },
+      "weighted_estimator": "logistic"
+    },
+    "tennis": {
+      "advanced_estimator": "logistic",
+      "baseline_estimator": "gbm",
+      "ensemble_weights": [
+        0.45,
+        0.55
+      ],
+      "half_life_days": 365.0,
+      "n": {
+        "test": 2541,
+        "train": 21088,
+        "val": 4933
+      },
+      "unweighted_ensemble_weights": [
+        0.4,
+        0.6
+      ],
+      "variants": {
+        "advanced_single": {
+          "accuracy": 0.650531,
+          "brier": 0.214887,
+          "calibration_intercept": 0.491727,
+          "calibration_slope": 0.109775,
+          "delta_log_loss": {
+            "delta": -0.001165,
+            "lower": -0.010648,
+            "samples": 2000,
+            "upper": 0.00986
+          },
+          "ece": 0.012542,
+          "log_loss": 0.622682,
+          "n": 2541
+        },
+        "advanced_weighted": {
+          "accuracy": 0.654467,
+          "brier": 0.214303,
+          "calibration_intercept": 0.493195,
+          "calibration_slope": 0.114351,
+          "delta_log_loss": {
+            "delta": -0.005191,
+            "lower": -0.014039,
+            "samples": 2000,
+            "upper": 0.004248
+          },
+          "ece": 0.012099,
+          "log_loss": 0.618656,
+          "n": 2541
+        },
+        "baseline_current": {
+          "accuracy": 0.650138,
+          "brier": 0.216398,
+          "calibration_intercept": 0.490629,
+          "calibration_slope": 0.112683,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.018422,
+          "log_loss": 0.623847,
+          "n": 2541
+        },
+        "ensemble_unweighted": {
+          "accuracy": 0.653286,
+          "brier": 0.214315,
+          "calibration_intercept": 0.488134,
+          "calibration_slope": 0.110018,
+          "delta_log_loss": {
+            "delta": -0.002062,
+            "lower": -0.011553,
+            "samples": 2000,
+            "upper": 0.008936
+          },
+          "ece": 0.013535,
+          "log_loss": 0.621785,
+          "n": 2541
+        },
+        "ensemble_weighted": {
+          "accuracy": 0.658009,
+          "brier": 0.214704,
+          "calibration_intercept": 0.488537,
+          "calibration_slope": 0.117446,
+          "delta_log_loss": {
+            "delta": -0.004695,
+            "lower": -0.013091,
+            "samples": 2000,
+            "upper": 0.004391
+          },
+          "ece": 0.017207,
+          "log_loss": 0.619152,
+          "n": 2541
+        }
+      },
+      "weighted_estimator": "logistic"
+    },
+    "volleyball": {
+      "advanced_estimator": "logistic",
+      "baseline_estimator": "logistic",
+      "ensemble_weights": [
+        0.0,
+        1.0
+      ],
+      "half_life_days": 180.0,
+      "n": {
+        "test": 2393,
+        "train": 5394,
+        "val": 2289
+      },
+      "unweighted_ensemble_weights": [
+        0.05,
+        0.95
+      ],
+      "variants": {
+        "advanced_single": {
+          "accuracy": 0.760969,
+          "brier": 0.164568,
+          "calibration_intercept": 0.517546,
+          "calibration_slope": 0.081007,
+          "delta_log_loss": {
+            "delta": -0.000503,
+            "lower": -0.008672,
+            "samples": 2000,
+            "upper": 0.00867
+          },
+          "ece": 0.040811,
+          "log_loss": 0.51297,
+          "n": 2393
+        },
+        "advanced_weighted": {
+          "accuracy": 0.759716,
+          "brier": 0.164755,
+          "calibration_intercept": 0.517059,
+          "calibration_slope": 0.080651,
+          "delta_log_loss": {
+            "delta": -0.000189,
+            "lower": -0.00843,
+            "samples": 2000,
+            "upper": 0.009453
+          },
+          "ece": 0.037767,
+          "log_loss": 0.513284,
+          "n": 2393
+        },
+        "baseline_current": {
+          "accuracy": 0.753865,
+          "brier": 0.16482,
+          "calibration_intercept": 0.509675,
+          "calibration_slope": 0.083064,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.036342,
+          "log_loss": 0.513473,
+          "n": 2393
+        },
+        "ensemble_unweighted": {
+          "accuracy": 0.753865,
+          "brier": 0.164707,
+          "calibration_intercept": 0.515194,
+          "calibration_slope": 0.081043,
+          "delta_log_loss": {
+            "delta": 0.000822,
+            "lower": -0.007103,
+            "samples": 2000,
+            "upper": 0.009943
+          },
+          "ece": 0.02962,
+          "log_loss": 0.514296,
+          "n": 2393
+        },
+        "ensemble_weighted": {
+          "accuracy": 0.759716,
+          "brier": 0.164755,
+          "calibration_intercept": 0.517059,
+          "calibration_slope": 0.080651,
+          "delta_log_loss": {
+            "delta": -0.000189,
+            "lower": -0.00843,
+            "samples": 2000,
+            "upper": 0.009453
+          },
+          "ece": 0.037767,
+          "log_loss": 0.513284,
+          "n": 2393
+        }
+      },
+      "weighted_estimator": "logistic"
+    }
+  }
+}

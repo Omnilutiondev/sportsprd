@@ -19,11 +19,11 @@ from ..services.features import build_hockey_features, build_team_features, buil
 log = logging.getLogger("sportsprd.predictions")
 
 def _build_volleyball(events):
-    return build_team_features(events, "volleyball")
+    return build_team_features(events, "volleyball", include_advanced=True)
 
 
 def _build_esports(events):
-    return build_team_features(events, "esports")
+    return build_team_features(events, "esports", include_advanced=True)
 
 
 BUILDERS = {

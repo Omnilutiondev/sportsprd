@@ -6,6 +6,7 @@ import re
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from statistics import pstdev
 
 HOCKEY_FEATURES = [
     "elo_diff",
@@ -28,6 +29,13 @@ HOCKEY_FEATURES = [
     "total_line",
 ]
 
+HOCKEY_ADVANCED_FEATURES = HOCKEY_FEATURES + [
+    "games_last_7_diff",
+    "games_last_14_diff",
+    "win_streak_diff",
+    "margin_volatility_diff",
+]
+
 TOTAL_LINE = 5.5
 
 TENNIS_FEATURES = [
@@ -43,12 +51,27 @@ TENNIS_FEATURES = [
     "away_cold",
 ]
 
+TENNIS_ADVANCED_FEATURES = TENNIS_FEATURES + [
+    "serve_points_won_diff",
+    "first_serve_pct_diff",
+    "bp_saved_pct_diff",
+    "ace_rate_diff",
+    "df_rate_diff",
+    "surface_form_diff",
+]
+
 
 @dataclass
 class TennisState:
     elo: float = 1500.0
     wins: deque = field(default_factory=lambda: deque(maxlen=10))
     totals: deque = field(default_factory=lambda: deque(maxlen=10))
+    serve_won: deque = field(default_factory=lambda: deque(maxlen=10))
+    first_serve: deque = field(default_factory=lambda: deque(maxlen=10))
+    bp_saved: deque = field(default_factory=lambda: deque(maxlen=10))
+    ace_rate: deque = field(default_factory=lambda: deque(maxlen=10))
+    df_rate: deque = field(default_factory=lambda: deque(maxlen=10))
+    surface_results: dict = field(default_factory=dict)
     matches: int = 0
     last_date: date | None = None
 
@@ -70,11 +93,25 @@ def _tennis_games(score: str | None) -> int | None:
     return total if sets >= 2 else None
 
 
-def build_tennis_features(events: list[dict]) -> list[dict]:
+def _average(values, default: float) -> float:
+    return sum(values) / len(values) if values else default
+
+
+def _surface_rate(state: TennisState, surface: str) -> float:
+    results = state.surface_results.get(surface) or []
+    return sum(results) / len(results) if results else 0.5
+
+
+def build_tennis_features(
+    events: list[dict],
+    match_stats: dict | None = None,
+    include_advanced: bool = False,
+) -> list[dict]:
     """Chronological causal pass for tennis. Home/away are neutral by construction."""
     states: dict[str, TennisState] = {}
     seen: set[str] = set()
     out: list[dict] = []
+    stats = match_stats or {}
     k_factor = 32.0
 
     for ev in events:
@@ -85,6 +122,7 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
         home = states.setdefault(home_id, TennisState())
         away = states.setdefault(away_id, TennisState())
         day = _parse_day(ev["start_time_utc"])
+        surface = (ev.get("surface") or "unknown").lower()
 
         def form(state: TennisState) -> float:
             return sum(state.wins) / len(state.wins) if state.wins else 0.5
@@ -108,6 +146,23 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
             "home_cold": 1.0 if home.matches < 5 else 0.0,
             "away_cold": 1.0 if away.matches < 5 else 0.0,
         }
+        if include_advanced:
+            features.update(
+                {
+                    "serve_points_won_diff": _average(home.serve_won, 0.62)
+                    - _average(away.serve_won, 0.62),
+                    "first_serve_pct_diff": _average(home.first_serve, 0.60)
+                    - _average(away.first_serve, 0.60),
+                    "bp_saved_pct_diff": _average(home.bp_saved, 0.60)
+                    - _average(away.bp_saved, 0.60),
+                    "ace_rate_diff": _average(home.ace_rate, 0.05)
+                    - _average(away.ace_rate, 0.05),
+                    "df_rate_diff": _average(home.df_rate, 0.05)
+                    - _average(away.df_rate, 0.05),
+                    "surface_form_diff": _surface_rate(home, surface)
+                    - _surface_rate(away, surface),
+                }
+            )
 
         record = {
             "event_id": ev["id"],
@@ -134,6 +189,26 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
             home.matches += 1
             away.matches += 1
             home.last_date = away.last_date = day
+            if include_advanced:
+                for player_id, state, won in (
+                    (home_id, home, home_won),
+                    (away_id, away, 1 - home_won),
+                ):
+                    row = stats.get((ev["id"], player_id))
+                    if row:
+                        serve_points = float(row.get("serve_points") or 0)
+                        if serve_points:
+                            state.serve_won.append(
+                                (float(row.get("first_won") or 0) + float(row.get("second_won") or 0))
+                                / serve_points
+                            )
+                            state.first_serve.append(float(row.get("first_in") or 0) / serve_points)
+                            state.ace_rate.append(float(row.get("aces") or 0) / serve_points)
+                            state.df_rate.append(float(row.get("double_faults") or 0) / serve_points)
+                        bp_faced = float(row.get("bp_faced") or 0)
+                        if bp_faced:
+                            state.bp_saved.append(float(row.get("bp_saved") or 0) / bp_faced)
+                    state.surface_results.setdefault(surface, deque(maxlen=10)).append(won)
 
         out.append(record)
     return out
@@ -143,6 +218,8 @@ def build_tennis_features(events: list[dict]) -> list[dict]:
 class TeamState:
     elo: float = 1500.0
     games: deque = field(default_factory=lambda: deque(maxlen=10))
+    dates: deque = field(default_factory=lambda: deque(maxlen=20))
+    streak: int = 0
     last_date: date | None = None
     season: str | None = None
     season_games: int = 0
@@ -156,7 +233,7 @@ def _expected(home_elo: float, away_elo: float, home_advantage: float) -> float:
     return 1.0 / (1.0 + 10 ** (-((home_elo + home_advantage) - away_elo) / 400.0))
 
 
-def build_hockey_features(events: list[dict]) -> list[dict]:
+def build_hockey_features(events: list[dict], include_advanced: bool = False) -> list[dict]:
     """Chronological causal feature pass. Events must be sorted by start time."""
     states: dict[str, TeamState] = {}
     out: list[dict] = []
@@ -199,6 +276,13 @@ def build_hockey_features(events: list[dict]) -> list[dict]:
         rest_home = (day - home.last_date).days if home.last_date else 7
         rest_away = (day - away.last_date).days if away.last_date else 7
 
+        def games_last(state: TeamState, days: int) -> int:
+            return sum(1 for played in state.dates if 0 < (day - played).days <= days)
+
+        def margin_volatility(state: TeamState) -> float:
+            margins = [game[2] - game[3] for game in state.games]
+            return pstdev(margins) if len(margins) >= 2 else 0.0
+
         features = {
             "elo_diff": home.elo - away.elo,
             "elo_home": home.elo,
@@ -219,6 +303,16 @@ def build_hockey_features(events: list[dict]) -> list[dict]:
             "month": float(day.month),
             "total_line": TOTAL_LINE,
         }
+        if include_advanced:
+            features.update(
+                {
+                    "games_last_7_diff": float(games_last(home, 7) - games_last(away, 7)),
+                    "games_last_14_diff": float(games_last(home, 14) - games_last(away, 14)),
+                    "win_streak_diff": float(home.streak - away.streak),
+                    "margin_volatility_diff": margin_volatility(home)
+                    - margin_volatility(away),
+                }
+            )
 
         record = {
             "event_id": ev["id"],
@@ -246,6 +340,10 @@ def build_hockey_features(events: list[dict]) -> list[dict]:
             home.games.append((day, home_won, home_goals, away_goals))
             away.games.append((day, 1 - home_won, away_goals, home_goals))
             home.last_date = away.last_date = day
+            home.dates.append(day)
+            away.dates.append(day)
+            home.streak = home.streak + 1 if home_won else 0
+            away.streak = away.streak + 1 if not home_won else 0
             home.season_games += 1
             away.season_games += 1
 
@@ -269,6 +367,13 @@ TEAM_FEATURES = [
     "away_cold",
 ]
 
+TEAM_ADVANCED_FEATURES = TEAM_FEATURES + [
+    "games_last_7_diff",
+    "games_last_14_diff",
+    "win_streak_diff",
+    "margin_volatility_diff",
+]
+
 TEAM_SETTINGS = {
     "volleyball": {"k": 24.0, "home_advantage": 40.0, "neutral": False, "total_default": 4.0},
     "esports": {"k": 24.0, "home_advantage": 0.0, "neutral": True, "total_default": 2.4},
@@ -289,11 +394,15 @@ class GenericTeamState:
     wins: deque = field(default_factory=lambda: deque(maxlen=10))
     totals: deque = field(default_factory=lambda: deque(maxlen=10))
     margins: deque = field(default_factory=lambda: deque(maxlen=10))
+    dates: deque = field(default_factory=lambda: deque(maxlen=20))
+    streak: int = 0
     last_date: date | None = None
     matches: int = 0
 
 
-def build_team_features(events: list[dict], sport: str) -> list[dict]:
+def build_team_features(
+    events: list[dict], sport: str, include_advanced: bool = False
+) -> list[dict]:
     """Causal Elo and form pass for sports with a simple home/away result."""
     settings = TEAM_SETTINGS[sport]
     k_factor = settings["k"]
@@ -328,6 +437,12 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
         def margin_avg(state: GenericTeamState) -> float:
             return sum(state.margins) / len(state.margins) if state.margins else 0.0
 
+        def games_last(state: GenericTeamState, days: int) -> int:
+            return sum(1 for played in state.dates if 0 < (day - played).days <= days)
+
+        def margin_volatility(state: GenericTeamState) -> float:
+            return pstdev(state.margins) if len(state.margins) >= 2 else 0.0
+
         neutral = default_neutral
         if ev.get("score_detail"):
             try:
@@ -354,6 +469,16 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             "total_avg": (total_avg(home) + total_avg(away)) / 2,
             "total_avg_diff": total_avg(home) - total_avg(away),
         }
+        if include_advanced:
+            features.update(
+                {
+                    "games_last_7_diff": float(games_last(home, 7) - games_last(away, 7)),
+                    "games_last_14_diff": float(games_last(home, 14) - games_last(away, 14)),
+                    "win_streak_diff": float(home.streak - away.streak),
+                    "margin_volatility_diff": margin_volatility(home)
+                    - margin_volatility(away),
+                }
+            )
 
         record = {
             "event_id": ev["id"],
@@ -383,6 +508,10 @@ def build_team_features(events: list[dict], sport: str) -> list[dict]:
             home.matches += 1
             away.matches += 1
             home.last_date = away.last_date = day
+            home.dates.append(day)
+            away.dates.append(day)
+            home.streak = home.streak + 1 if home_won else 0
+            away.streak = away.streak + 1 if not home_won else 0
 
         out.append(record)
     return out
