@@ -194,10 +194,10 @@ section[id] { scroll-margin-top: 84px; }
   border: 1px solid var(--line); border-radius: var(--radius-md);
   padding: var(--space-5) var(--space-5) var(--space-4);
   display: flex; flex-direction: column; gap: var(--space-4);
-  min-width: 0; height: 330px; overflow-y: auto; scrollbar-width: thin;
+  min-width: 0; height: 370px; overflow-y: auto; scrollbar-width: thin;
   transition: border-color 160ms ease, transform 160ms ease;
 }
-.game-card.expanded { height: auto; min-height: 330px; overflow: visible; }
+.game-card.expanded { height: auto; min-height: 370px; overflow: visible; }
 @media (max-width: 640px) { .game-card { height: auto; min-height: 340px; } }
 .game-card:hover { border-color: var(--line-strong); }
 
@@ -209,25 +209,24 @@ section[id] { scroll-margin-top: 84px; }
 .game-meta .time { color: var(--muted); }
 
 .matchup {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: var(--space-2);
+  display: flex; flex-direction: column; gap: 3px;
 }
-.team { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.team.away { justify-content: flex-start; }
-.team.home { justify-content: flex-end; text-align: right; }
+.team { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.team.away, .team.home { justify-content: flex-start; text-align: left; }
 .team .abbr {
   flex: 0 0 auto;
-  font-family: var(--font-mono); font-weight: 600; font-size: 13px;
+  font-family: var(--font-mono); font-weight: 600; font-size: 12px;
   background: var(--ink); border: 1px solid var(--line-strong);
-  padding: 5px 7px; border-radius: var(--radius-sm); letter-spacing: 0.04em;
+  padding: 4px 6px; border-radius: var(--radius-sm); letter-spacing: 0.04em;
 }
 .team .name {
-  min-width: 0; font-size: var(--text-md); color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0; font-size: 13.5px; line-height: 1.25; color: var(--muted);
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere;
 }
 .versus {
-  font-family: var(--font-mono); font-size: 11px; color: var(--dim);
-  padding: 0 2px;
+  font-family: var(--font-mono); font-size: 10px; color: var(--dim);
+  padding-left: 2px; text-transform: uppercase; letter-spacing: 0.08em;
 }
 
 .market { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -267,10 +266,17 @@ section[id] { scroll-margin-top: 84px; }
 }
 .pair b { color: var(--frost); font-family: var(--font-mono); font-weight: 500; }
 .market .pair {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2);
 }
-.market .pair span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.market .pair span:last-child { text-align: right; }
+.market .pair-side {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 6px; min-width: 0;
+}
+.market .pair-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.market .pair-side b { flex: 0 0 auto; }
+.market-label .pct { flex: 0 0 auto; }
 
 .card-foot {
   display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2);

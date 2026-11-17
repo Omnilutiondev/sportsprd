@@ -43,6 +43,18 @@ def run() -> int:
         if cards == 0:
             failures.append("no game cards rendered")
 
+        all_cards = page.locator(".game-card")
+        for card_index in range(all_cards.count()):
+            card = all_cards.nth(card_index)
+            names = card.locator(".team .name")
+            for name_index in range(names.count()):
+                name = names.nth(name_index)
+                if name.evaluate("el => el.scrollWidth > el.clientWidth + 1"):
+                    failures.append(f"team/player name is truncated: {name.inner_text().strip()}")
+            for value in card.locator(".market .pair b").all_inner_texts():
+                if "%" not in value.strip():
+                    failures.append(f"market percentage missing: {value!r}")
+
         body_text = page.locator("body").inner_text().lower()
         for term in FORBIDDEN:
             if term in body_text:
