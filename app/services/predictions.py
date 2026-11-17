@@ -10,7 +10,7 @@ import joblib
 
 from .. import db
 from ..adapters import subq
-from . import factors, prediction_diagnostics, reasoning
+from . import factors, live_calibration, prediction_diagnostics, reasoning
 from .common import parse_iso as _parse
 from ..config import settings
 from ..services import game
@@ -204,6 +204,13 @@ def generate(conn, horizon_days: int = 10) -> dict:
                     x = [[record["features"][f] for f in features]]
                     raw = float(payload["model"].predict_proba(x)[0, 1])
                     prob = float(min(0.98, max(0.02, payload["calibrator"].predict([raw])[0])))
+                    live_calibrator = live_calibration.load(
+                        conn, sport, market, model_row["version"]
+                    )
+                    if live_calibrator is not None:
+                        prob = float(
+                            min(0.98, max(0.02, live_calibrator.predict([prob])[0]))
+                        )
 
                     if market == "totals":
                         selection = "over" if prob >= 0.5 else "under"

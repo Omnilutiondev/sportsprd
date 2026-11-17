@@ -1,0 +1,234 @@
+{
+  "generated_at": "2026-11-17T13:49:42.365844Z",
+  "scope": "Glicko-2 rating shadow",
+  "sports": {
+    "esports": {
+      "baseline_estimator": "gbm",
+      "combined_estimator": "gbm",
+      "glicko_only_estimator": "logistic",
+      "n": {
+        "test": 335,
+        "train": 4755,
+        "val": 245
+      },
+      "variants": {
+        "base_plus_glicko": {
+          "accuracy": 0.58806,
+          "brier": 0.246196,
+          "calibration_intercept": 0.46512,
+          "calibration_slope": 0.047569,
+          "delta_log_loss": {
+            "delta": 0.050768,
+            "lower": -0.014587,
+            "samples": 2000,
+            "upper": 0.136844
+          },
+          "ece": 0.113686,
+          "log_loss": 0.72633,
+          "n": 335
+        },
+        "baseline": {
+          "accuracy": 0.576119,
+          "brier": 0.241482,
+          "calibration_intercept": 0.453184,
+          "calibration_slope": 0.089389,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.088637,
+          "log_loss": 0.675562,
+          "n": 335
+        },
+        "glicko_only": {
+          "accuracy": 0.662687,
+          "brier": 0.214534,
+          "calibration_intercept": 0.451583,
+          "calibration_slope": 0.223827,
+          "delta_log_loss": {
+            "delta": -0.057395,
+            "lower": -0.102888,
+            "samples": 2000,
+            "upper": -0.013701
+          },
+          "ece": 0.07623,
+          "log_loss": 0.618167,
+          "n": 335
+        }
+      }
+    },
+    "hockey": {
+      "baseline_estimator": "logistic",
+      "combined_estimator": "logistic",
+      "glicko_only_estimator": "logistic",
+      "n": {
+        "test": 1195,
+        "train": 9755,
+        "val": 2240
+      },
+      "variants": {
+        "base_plus_glicko": {
+          "accuracy": 0.58159,
+          "brier": 0.241427,
+          "calibration_intercept": 0.478681,
+          "calibration_slope": 0.289555,
+          "delta_log_loss": {
+            "delta": -0.001775,
+            "lower": -0.003917,
+            "samples": 2000,
+            "upper": 0.00041
+          },
+          "ece": 0.020942,
+          "log_loss": 0.675698,
+          "n": 1195
+        },
+        "baseline": {
+          "accuracy": 0.574895,
+          "brier": 0.242282,
+          "calibration_intercept": 0.483943,
+          "calibration_slope": 0.267141,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.015151,
+          "log_loss": 0.677473,
+          "n": 1195
+        },
+        "glicko_only": {
+          "accuracy": 0.574059,
+          "brier": 0.241687,
+          "calibration_intercept": 0.488814,
+          "calibration_slope": 0.196788,
+          "delta_log_loss": {
+            "delta": -0.001191,
+            "lower": -0.00723,
+            "samples": 2000,
+            "upper": 0.005334
+          },
+          "ece": 0.022779,
+          "log_loss": 0.676282,
+          "n": 1195
+        }
+      }
+    },
+    "tennis": {
+      "baseline_estimator": "gbm",
+      "combined_estimator": "logistic",
+      "glicko_only_estimator": "gbm",
+      "n": {
+        "test": 2541,
+        "train": 21088,
+        "val": 4933
+      },
+      "variants": {
+        "base_plus_glicko": {
+          "accuracy": 0.656434,
+          "brier": 0.214849,
+          "calibration_intercept": 0.496486,
+          "calibration_slope": 0.132775,
+          "delta_log_loss": {
+            "delta": -0.006787,
+            "lower": -0.015133,
+            "samples": 2000,
+            "upper": -0.000311
+          },
+          "ece": 0.020643,
+          "log_loss": 0.61706,
+          "n": 2541
+        },
+        "baseline": {
+          "accuracy": 0.650138,
+          "brier": 0.216398,
+          "calibration_intercept": 0.490629,
+          "calibration_slope": 0.112683,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.018422,
+          "log_loss": 0.623847,
+          "n": 2541
+        },
+        "glicko_only": {
+          "accuracy": 0.651712,
+          "brier": 0.216435,
+          "calibration_intercept": 0.495843,
+          "calibration_slope": 0.175206,
+          "delta_log_loss": {
+            "delta": -0.002921,
+            "lower": -0.011632,
+            "samples": 2000,
+            "upper": 0.00434
+          },
+          "ece": 0.028486,
+          "log_loss": 0.620927,
+          "n": 2541
+        }
+      }
+    },
+    "volleyball": {
+      "baseline_estimator": "logistic",
+      "combined_estimator": "logistic",
+      "glicko_only_estimator": "logistic",
+      "n": {
+        "test": 2393,
+        "train": 5394,
+        "val": 2289
+      },
+      "variants": {
+        "base_plus_glicko": {
+          "accuracy": 0.750104,
+          "brier": 0.167277,
+          "calibration_intercept": 0.49804,
+          "calibration_slope": 0.101696,
+          "delta_log_loss": {
+            "delta": -0.01114,
+            "lower": -0.026283,
+            "samples": 2000,
+            "upper": 0.00229
+          },
+          "ece": 0.017871,
+          "log_loss": 0.502333,
+          "n": 2393
+        },
+        "baseline": {
+          "accuracy": 0.753865,
+          "brier": 0.16482,
+          "calibration_intercept": 0.509675,
+          "calibration_slope": 0.083064,
+          "delta_log_loss": {
+            "delta": 0.0,
+            "lower": 0.0,
+            "samples": 2000,
+            "upper": 0.0
+          },
+          "ece": 0.036342,
+          "log_loss": 0.513473,
+          "n": 2393
+        },
+        "glicko_only": {
+          "accuracy": 0.752194,
+          "brier": 0.166043,
+          "calibration_intercept": 0.523246,
+          "calibration_slope": 0.080968,
+          "delta_log_loss": {
+            "delta": -0.007403,
+            "lower": -0.024798,
+            "samples": 2000,
+            "upper": 0.008835
+          },
+          "ece": 0.031076,
+          "log_loss": 0.50607,
+          "n": 2393
+        }
+      }
+    }
+  }
+}

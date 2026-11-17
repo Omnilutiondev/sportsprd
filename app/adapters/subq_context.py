@@ -14,32 +14,52 @@ from ..services import game
 
 log = logging.getLogger("sportsprd.subq_context")
 
+IMPACT_LEVELS = [
+    "strongly negative",
+    "negative",
+    "neutral",
+    "positive",
+    "strongly positive",
+]
 QUESTIONS = {
     "availability_impact": {
         "type": "score",
         "instructions": "How much does this text change the team's available-player strength?",
-        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+        "criteria": IMPACT_LEVELS,
     },
     "morale_impact": {
         "type": "score",
         "instructions": "How much does this text change team morale or internal stability?",
-        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+        "criteria": IMPACT_LEVELS,
     },
     "coaching_stability": {
         "type": "score",
         "instructions": "How much does this text change coaching or tactical stability?",
-        "levels": ["-1 strongly negative", "-0.5 negative", "0 neutral", "0.5 positive", "1 strongly positive"],
+        "criteria": IMPACT_LEVELS,
     },
     "travel_disruption": {
         "type": "score",
         "instructions": "How much does this text indicate travel or schedule disruption?",
-        "levels": ["-1 severe disruption", "-0.5 minor disruption", "0 neutral", "0.5 helpful", "1 strongly helpful"],
+        "criteria": [
+            "strongly helpful",
+            "helpful",
+            "neutral",
+            "minor disruption",
+            "severe disruption",
+        ],
     },
     "evidence_confidence": {
         "type": "score",
         "instructions": "How well does the supplied text support these judgments?",
-        "levels": ["0 no evidence", "0.25 weak", "0.5 mixed", "0.75 good", "1 strong"],
+        "criteria": ["no evidence", "weak", "mixed", "good", "strong"],
     },
+}
+SCORE_SCALES = {
+    "availability_impact": (-1.0, 0.5),
+    "morale_impact": (-1.0, 0.5),
+    "coaching_stability": (-1.0, 0.5),
+    "travel_disruption": (1.0, -0.5),
+    "evidence_confidence": (0.0, 0.25),
 }
 SIGNAL_RANGES = {
     "availability_impact": (-1.0, 1.0),
@@ -169,7 +189,9 @@ def extract(conn, text: str, source: str) -> dict | None:
             value = _parse_answer(answers.get(name))
             if value is None:
                 continue
-            signals[name] = round(max(low, min(high, float(value))), 4)
+            offset, step = SCORE_SCALES[name]
+            mapped = offset + step * float(value)
+            signals[name] = round(max(low, min(high, mapped)), 4)
     except Exception as exc:  # noqa: BLE001
         log.warning("subq_context_failed", extra={"status": "error", "detail": str(exc)[:160]})
         return None

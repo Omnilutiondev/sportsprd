@@ -51,6 +51,8 @@ TABLES = [
     "context_signals",
     "model_monitor_windows",
     "retraining_runs",
+    "live_calibrators",
+    "hockey_team_seasons",
 ]
 
 

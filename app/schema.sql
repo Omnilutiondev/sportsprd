@@ -61,6 +61,19 @@ CREATE TABLE IF NOT EXISTS research_requests (
     requested_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS hockey_team_seasons (
+    season INTEGER NOT NULL,
+    team TEXT NOT NULL,
+    xgoals_pct REAL,
+    corsi_pct REAL,
+    goals_for REAL,
+    goals_against REAL,
+    gsae REAL,
+    save_pct REAL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (season, team)
+);
+
 CREATE TABLE IF NOT EXISTS tennis_match_stats (
     event_id TEXT NOT NULL,
     player_id TEXT NOT NULL,
@@ -414,6 +427,20 @@ CREATE TABLE IF NOT EXISTS context_signals (
     UNIQUE(event_id, source, signal, content_hash)
 );
 CREATE INDEX IF NOT EXISTS idx_context_event ON context_signals (event_id, fetched_at);
+
+CREATE TABLE IF NOT EXISTS live_calibrators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sport TEXT NOT NULL,
+    market TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    method TEXT NOT NULL,
+    artifact_path TEXT NOT NULL,
+    n INTEGER NOT NULL,
+    trained_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    UNIQUE(sport, market, model_version)
+);
+CREATE INDEX IF NOT EXISTS idx_live_calibrator_model ON live_calibrators (sport, market, model_version);
 
 CREATE TABLE IF NOT EXISTS model_monitor_windows (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

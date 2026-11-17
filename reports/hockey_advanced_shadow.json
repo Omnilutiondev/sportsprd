@@ -1,0 +1,61 @@
+{
+  "estimators": {
+    "advanced": "logistic",
+    "baseline": "logistic",
+    "prior": "logistic"
+  },
+  "generated_at": "2026-11-17T13:56:10.276788Z",
+  "n": {
+    "test": 1195,
+    "train": 9755,
+    "val": 2240
+  },
+  "scope": "hockey prior-season advanced features shadow",
+  "variants": {
+    "baseline": {
+      "accuracy": 0.574895,
+      "brier": 0.242282,
+      "calibration_intercept": 0.483943,
+      "calibration_slope": 0.267141,
+      "delta_log_loss": {
+        "delta": 0.0,
+        "lower": 0.0,
+        "samples": 2000,
+        "upper": 0.0
+      },
+      "ece": 0.015151,
+      "log_loss": 0.677473,
+      "n": 1195
+    },
+    "prior_plus_schedule": {
+      "accuracy": 0.569038,
+      "brier": 0.242104,
+      "calibration_intercept": 0.498821,
+      "calibration_slope": 0.176423,
+      "delta_log_loss": {
+        "delta": -0.000533,
+        "lower": -0.003192,
+        "samples": 2000,
+        "upper": 0.002082
+      },
+      "ece": 0.01876,
+      "log_loss": 0.67694,
+      "n": 1195
+    },
+    "prior_season": {
+      "accuracy": 0.578243,
+      "brier": 0.241739,
+      "calibration_intercept": 0.484211,
+      "calibration_slope": 0.264905,
+      "delta_log_loss": {
+        "delta": -0.001103,
+        "lower": -0.002988,
+        "samples": 2000,
+        "upper": 0.000823
+      },
+      "ece": 0.023954,
+      "log_loss": 0.67637,
+      "n": 1195
+    }
+  }
+}

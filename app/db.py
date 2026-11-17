@@ -9,7 +9,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 5
 
 
 def utcnow() -> str:

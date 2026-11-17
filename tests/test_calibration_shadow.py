@@ -1,11 +1,21 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
 
 from app import db
-from app.services import calibration, ensemble, model_monitor, sport_profile, training
+from app.services import (
+    calibration,
+    ensemble,
+    live_calibration,
+    model_monitor,
+    sport_profile,
+    training,
+)
+from app.services.glicko import GLICKO_FEATURES, Glicko2, build_glicko_features
 
 
 def _predictions(conn, count: int, settled_at: str, probability: float = 0.6) -> None:
@@ -104,6 +114,27 @@ def test_fit_oof_pair_returns_bounded_development_and_served_calibrators():
         assert np.all((predicted >= 0) & (predicted <= 1))
 
 
+def test_glicko2_updates_winner_and_features_are_causal():
+    model = Glicko2()
+    before, _ = model.rating("home")
+    model.update("home", "away")
+    after, _ = model.rating("home")
+    assert after > before
+    events = [
+        {
+            "id": "e1",
+            "start_time_utc": "2026-01-01T00:00:00Z",
+            "home_team_id": "home",
+            "away_team_id": "away",
+            "is_final": 1,
+            "home_score": 2,
+            "away_score": 1,
+        }
+    ]
+    features = build_glicko_features(events)
+    assert set(GLICKO_FEATURES) <= set(features["e1"])
+
+
 def test_time_decay_weights_rank_recent_matches_higher():
     weights = training.time_decay_weights(
         ["2026-01-01", "2026-06-01", "2026-11-01"], 180.0
@@ -123,6 +154,75 @@ def test_blended_model_averages_probabilities():
     blended = ensemble.BlendedModel([Fixed(0.2), Fixed(0.8)], [0.75, 0.25])
     predicted = blended.predict_proba(np.zeros((4, 2)))
     assert predicted[:, 1] == pytest.approx([0.35] * 4)
+
+
+def _live_rows(conn, count: int = 160) -> None:
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, metrics_json, status) "
+            "VALUES ('v1','tennis','moneyline','x',?,?,'{}','active')",
+            ("0" * 64, now),
+        )
+        for index in range(count):
+            correct = 1 if index % 2 == 0 else 0
+            conn.execute(
+                "INSERT INTO predictions (id, event_id, sport, market, selection, probability, raw_probability, "
+                "confidence, model_version, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    f"p{index}",
+                    f"e{index}",
+                    "tennis",
+                    "moneyline",
+                    "home",
+                    0.6,
+                    0.6,
+                    0.6,
+                    "v1",
+                    "settled",
+                    now,
+                ),
+            )
+            conn.execute(
+                "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (f"p{index}", "home", correct, 0.16, 0.51, now),
+            )
+
+
+def test_live_calibration_shadow_stores_without_applying(conn, tmp_path, monkeypatch):
+    _live_rows(conn)
+    monkeypatch.setattr(
+        live_calibration,
+        "settings",
+        SimpleNamespace(
+            live_calibration_mode="shadow",
+            live_calibration_min_rows=100,
+            live_calibration_min_new=10,
+            model_dir=tmp_path,
+        ),
+    )
+    result = live_calibration.refresh(conn)
+    assert result["stored"][0]["status"] == "shadow"
+    assert live_calibration.load(conn, "tennis", "moneyline", "v1") is None
+
+
+def test_live_calibration_apply_returns_fitted_calibrator(conn, tmp_path, monkeypatch):
+    _live_rows(conn)
+    monkeypatch.setattr(
+        live_calibration,
+        "settings",
+        SimpleNamespace(
+            live_calibration_mode="apply",
+            live_calibration_min_rows=100,
+            live_calibration_min_new=0,
+            model_dir=tmp_path,
+        ),
+    )
+    live_calibration.refresh(conn)
+    calibrator = live_calibration.load(conn, "tennis", "moneyline", "v1")
+    assert calibrator is not None
+    assert 0.0 <= float(calibrator.predict([0.6])[0]) <= 1.0
 
 
 def test_given_no_new_settlements_when_monitor_runs_then_status_is_no_new_data(conn):
@@ -147,4 +247,4 @@ def test_given_settlements_after_training_when_monitor_runs_then_new_settled_is_
 def test_given_new_columns_when_schema_initialised_then_monitor_table_has_them(conn):
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(model_monitor_windows)")}
     assert {"new_settled", "log_loss_lower", "log_loss_upper", "significant"} <= columns
-    assert db.schema_version(conn) == 3
+    assert db.schema_version(conn) == db.SCHEMA_VERSION

@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-11-17T13:50:33.032985Z",
+  "scope": "Glicko-2 rolling-origin stability",
+  "sports": {
+    "esports": {
+      "aggregate": {
+        "baseline_log_loss": 0.696013,
+        "candidate_log_loss": 0.682991,
+        "delta": -0.013021,
+        "fold_count": 4,
+        "fold_wins": 2,
+        "lower": -0.037001,
+        "rows": 2668,
+        "stable": false,
+        "upper": 0.009648
+      },
+      "folds": [
+        {
+          "baseline_log_loss": 0.689222,
+          "candidate_log_loss": 0.694133,
+          "delta": 0.004911,
+          "fold": 1,
+          "test": 667,
+          "train": 2667
+        },
+        {
+          "baseline_log_loss": 0.689501,
+          "candidate_log_loss": 0.69919,
+          "delta": 0.009689,
+          "fold": 2,
+          "test": 667,
+          "train": 3334
+        },
+        {
+          "baseline_log_loss": 0.758427,
+          "candidate_log_loss": 0.701189,
+          "delta": -0.057238,
+          "fold": 3,
+          "test": 667,
+          "train": 4001
+        },
+        {
+          "baseline_log_loss": 0.6469,
+          "candidate_log_loss": 0.637455,
+          "delta": -0.009446,
+          "fold": 4,
+          "test": 667,
+          "train": 4668
+        }
+      ]
+    },
+    "tennis": {
+      "aggregate": {
+        "baseline_log_loss": 0.623555,
+        "candidate_log_loss": 0.623573,
+        "delta": 1.8e-05,
+        "fold_count": 4,
+        "fold_wins": 3,
+        "lower": -0.001902,
+        "rows": 14281,
+        "stable": false,
+        "upper": 0.002258
+      },
+      "folds": [
+        {
+          "baseline_log_loss": 0.62587,
+          "candidate_log_loss": 0.625488,
+          "delta": -0.000382,
+          "fold": 1,
+          "test": 3570,
+          "train": 14281
+        },
+        {
+          "baseline_log_loss": 0.619527,
+          "candidate_log_loss": 0.620669,
+          "delta": 0.001142,
+          "fold": 2,
+          "test": 3570,
+          "train": 17851
+        },
+        {
+          "baseline_log_loss": 0.626113,
+          "candidate_log_loss": 0.626068,
+          "delta": -4.6e-05,
+          "fold": 3,
+          "test": 3570,
+          "train": 21421
+        },
+        {
+          "baseline_log_loss": 0.622709,
+          "candidate_log_loss": 0.622068,
+          "delta": -0.000641,
+          "fold": 4,
+          "test": 3571,
+          "train": 24991
+        }
+      ]
+    }
+  }
+}

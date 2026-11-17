@@ -29,7 +29,14 @@ HOCKEY_FEATURES = [
     "total_line",
 ]
 
-HOCKEY_ADVANCED_FEATURES = HOCKEY_FEATURES + [
+HOCKEY_PRIOR_FEATURES = HOCKEY_FEATURES + [
+    "prev_xgoals_pct_diff",
+    "prev_corsi_pct_diff",
+    "prev_gsae_diff",
+    "prev_save_pct_diff",
+]
+
+HOCKEY_ADVANCED_FEATURES = HOCKEY_PRIOR_FEATURES + [
     "games_last_7_diff",
     "games_last_14_diff",
     "win_streak_diff",
@@ -233,13 +240,20 @@ def _expected(home_elo: float, away_elo: float, home_advantage: float) -> float:
     return 1.0 / (1.0 + 10 ** (-((home_elo + home_advantage) - away_elo) / 400.0))
 
 
-def build_hockey_features(events: list[dict], include_advanced: bool = False) -> list[dict]:
+def build_hockey_features(
+    events: list[dict],
+    include_advanced: bool = False,
+    team_codes: dict | None = None,
+    season_stats: dict | None = None,
+) -> list[dict]:
     """Chronological causal feature pass. Events must be sorted by start time."""
     states: dict[str, TeamState] = {}
     out: list[dict] = []
     seen: set[str] = set()
     k_factor = 6.0
     home_advantage = 60.0
+    codes = team_codes or {}
+    season_values = season_stats or {}
 
     for ev in events:
         if ev["id"] in seen:
@@ -304,6 +318,16 @@ def build_hockey_features(events: list[dict], include_advanced: bool = False) ->
             "total_line": TOTAL_LINE,
         }
         if include_advanced:
+            season_start = None
+            season_text = str(season or "")
+            if len(season_text) >= 4 and season_text[:4].isdigit():
+                season_start = int(season_text[:4])
+            prior = season_values.get(
+                (season_start - 1 if season_start else None, codes.get(home_id)), {}
+            )
+            prior_away = season_values.get(
+                (season_start - 1 if season_start else None, codes.get(away_id)), {}
+            )
             features.update(
                 {
                     "games_last_7_diff": float(games_last(home, 7) - games_last(away, 7)),
@@ -311,6 +335,14 @@ def build_hockey_features(events: list[dict], include_advanced: bool = False) ->
                     "win_streak_diff": float(home.streak - away.streak),
                     "margin_volatility_diff": margin_volatility(home)
                     - margin_volatility(away),
+                    "prev_xgoals_pct_diff": float(prior.get("xgoals_pct") or 0.5)
+                    - float(prior_away.get("xgoals_pct") or 0.5),
+                    "prev_corsi_pct_diff": float(prior.get("corsi_pct") or 0.5)
+                    - float(prior_away.get("corsi_pct") or 0.5),
+                    "prev_gsae_diff": float(prior.get("gsae") or 0.0)
+                    - float(prior_away.get("gsae") or 0.0),
+                    "prev_save_pct_diff": float(prior.get("save_pct") or 0.9)
+                    - float(prior_away.get("save_pct") or 0.9),
                 }
             )
 

@@ -1,0 +1,233 @@
+{
+  "generated_at": "2026-11-17T13:51:33.268625Z",
+  "scope": "segmented calibration shadow",
+  "sports": {
+    "esports": {
+      "delta_log_loss": {
+        "delta": 0.0,
+        "lower": 0.0,
+        "samples": 2000,
+        "upper": 0.0
+      },
+      "global": {
+        "accuracy": 0.576119,
+        "brier": 0.241482,
+        "calibration_intercept": 0.453184,
+        "calibration_slope": 0.089389,
+        "ece": 0.088637,
+        "log_loss": 0.675562,
+        "n": 335
+      },
+      "n": {
+        "test": 335,
+        "train": 4755,
+        "val": 245
+      },
+      "segmented": {
+        "accuracy": 0.576119,
+        "brier": 0.241482,
+        "calibration_intercept": 0.453184,
+        "calibration_slope": 0.089389,
+        "ece": 0.088637,
+        "log_loss": 0.675562,
+        "n": 335
+      },
+      "segments": [
+        {
+          "calibrated": false,
+          "global_log_loss": 0.679098,
+          "n": 29,
+          "segment": "1win Essence III",
+          "segmented_log_loss": 0.679098
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.832961,
+          "n": 3,
+          "segment": "1win Streamers League #3",
+          "segmented_log_loss": 0.832961
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.685166,
+          "n": 19,
+          "segment": "BETBOOM Streamers Battle Dota 15",
+          "segmented_log_loss": 0.685166
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.616011,
+          "n": 37,
+          "segment": "BLAST SLAM VIII",
+          "segmented_log_loss": 0.616011
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 1.098612,
+          "n": 1,
+          "segment": "Division 2 season 5 2026",
+          "segmented_log_loss": 1.098612
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.693147,
+          "n": 1,
+          "segment": "DreamLeague D2 S5 - Playoffs",
+          "segmented_log_loss": 0.693147
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.65433,
+          "n": 64,
+          "segment": "DreamLeague Division 2 Series 5",
+          "segmented_log_loss": 0.65433
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.629265,
+          "n": 41,
+          "segment": "DreamLeague Season 30 Qualifiers",
+          "segmented_log_loss": 0.629265
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.71868,
+          "n": 50,
+          "segment": "EPL Masters 2026",
+          "segmented_log_loss": 0.71868
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.660878,
+          "n": 2,
+          "segment": "NEXUS SERIES I",
+          "segmented_log_loss": 0.660878
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.915406,
+          "n": 8,
+          "segment": "NEXUS SERIES II",
+          "segmented_log_loss": 0.915406
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.655691,
+          "n": 32,
+          "segment": "PARI UNIVERSE by FISSURE",
+          "segmented_log_loss": 0.655691
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 1.00014,
+          "n": 3,
+          "segment": "PARI Universe by FISSURE Closed Qualifiers",
+          "segmented_log_loss": 1.00014
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.618892,
+          "n": 33,
+          "segment": "PGL Wallachia 2026 Season 9",
+          "segmented_log_loss": 0.618892
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.398783,
+          "n": 4,
+          "segment": "RES Unchained - A Blast Dota Slam IX Qualifier EU",
+          "segmented_log_loss": 0.398783
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 1.022058,
+          "n": 4,
+          "segment": "RES Unchained - A Blast Dota Slam IX Qualifier SEA",
+          "segmented_log_loss": 1.022058
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 1.043215,
+          "n": 4,
+          "segment": "Season 3 2026",
+          "segmented_log_loss": 1.043215
+        }
+      ]
+    },
+    "tennis": {
+      "delta_log_loss": {
+        "delta": 0.027551,
+        "lower": 0.011263,
+        "samples": 2000,
+        "upper": 0.047013
+      },
+      "global": {
+        "accuracy": 0.650138,
+        "brier": 0.216398,
+        "calibration_intercept": 0.490629,
+        "calibration_slope": 0.112683,
+        "ece": 0.018422,
+        "log_loss": 0.623847,
+        "n": 2541
+      },
+      "n": {
+        "test": 2541,
+        "train": 21088,
+        "val": 4933
+      },
+      "segmented": {
+        "accuracy": 0.645415,
+        "brier": 0.217011,
+        "calibration_intercept": 0.484526,
+        "calibration_slope": 0.069092,
+        "ece": 0.023822,
+        "log_loss": 0.651398,
+        "n": 2541
+      },
+      "segments": [
+        {
+          "calibrated": true,
+          "global_log_loss": 0.64653,
+          "n": 633,
+          "segment": "ATP:Clay",
+          "segmented_log_loss": 0.694253
+        },
+        {
+          "calibrated": true,
+          "global_log_loss": 0.619011,
+          "n": 676,
+          "segment": "ATP:Hard",
+          "segmented_log_loss": 0.622127
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.25357,
+          "n": 1,
+          "segment": "ATP:Unknown",
+          "segmented_log_loss": 0.25357
+        },
+        {
+          "calibrated": true,
+          "global_log_loss": 0.619599,
+          "n": 504,
+          "segment": "WTA:Clay",
+          "segmented_log_loss": 0.670323
+        },
+        {
+          "calibrated": true,
+          "global_log_loss": 0.611518,
+          "n": 708,
+          "segment": "WTA:Hard",
+          "segmented_log_loss": 0.628646
+        },
+        {
+          "calibrated": false,
+          "global_log_loss": 0.63184,
+          "n": 19,
+          "segment": "WTA:Unknown",
+          "segmented_log_loss": 0.63184
+        }
+      ]
+    }
+  }
+}

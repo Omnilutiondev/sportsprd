@@ -15,6 +15,12 @@ log = logging.getLogger("sportsprd.moneypuck")
 BASE = "https://moneypuck.com/moneypuck/playerData/seasonSummary/{season}/regular/{name}.csv"
 SOURCE = "moneypuck"
 LICENSE = "MoneyPuck open data"
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+    )
+}
 
 
 def season_year(day: date | None = None) -> int:
@@ -23,8 +29,12 @@ def season_year(day: date | None = None) -> int:
 
 
 def _rows(name: str, season: int) -> list[dict]:
-    resp = requests.get(BASE.format(season=season, name=name), timeout=30)
+    resp = requests.get(
+        BASE.format(season=season, name=name), headers=HEADERS, timeout=30
+    )
     resp.raise_for_status()
+    if "Data License" in resp.text[:500] or "<html" in resp.text[:200].lower():
+        raise RuntimeError("moneypuck returned the data-license page")
     return list(csv.DictReader(io.StringIO(resp.text)))
 
 
@@ -81,6 +91,50 @@ def goalie_stats(season: int) -> dict:
             "save_pct": round(1 - goals / ongoal, 4) if ongoal else None,
         }
     return by_team
+
+
+def refresh_history(conn, seasons: list[int] | None = None) -> dict:
+    """Backfill prior-season team and goalie quality for point-in-time features."""
+    target = seasons or list(range(2018, season_year()))
+    rows = []
+    loaded = []
+    for season in target:
+        try:
+            teams = team_stats(season)
+            goalies = goalie_stats(season)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("moneypuck_history_failed", extra={"season": season, "error": str(exc)[:120]})
+            continue
+        if not teams:
+            continue
+        loaded.append(season)
+        for team, stats in teams.items():
+            goalie = goalies.get(team) or {}
+            rows.append(
+                (
+                    season,
+                    team,
+                    stats.get("xgoals_pct"),
+                    stats.get("corsi_pct"),
+                    stats.get("goals_for"),
+                    stats.get("goals_against"),
+                    goalie.get("gsae"),
+                    goalie.get("save_pct"),
+                    db.utcnow(),
+                )
+            )
+    if not rows:
+        return {"seasons": [], "teams": 0, "error": "no historical rows"}
+    with db.tx(conn):
+        conn.executemany(
+            "INSERT OR REPLACE INTO hockey_team_seasons "
+            "(season, team, xgoals_pct, corsi_pct, goals_for, goals_against, gsae, save_pct, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            rows,
+        )
+    result = {"seasons": loaded, "teams": len(rows)}
+    game.set_fact(conn, "moneypuck_history", result)
+    return result
 
 
 def refresh(conn) -> dict:

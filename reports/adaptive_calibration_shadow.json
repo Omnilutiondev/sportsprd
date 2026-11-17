@@ -1,0 +1,334 @@
+{
+  "generated_at": "2026-11-17T13:58:05.988579Z",
+  "scope": "adaptive calibration shadow",
+  "sports": {
+    "esports": {
+      "aggregate": {
+        "adaptive_log_loss": 0.670337,
+        "delta": -0.005225,
+        "lower": -0.020321,
+        "n": 335,
+        "static_log_loss": 0.675562,
+        "upper": 0.008221
+      },
+      "blocks": [
+        {
+          "adaptive_log_loss": 0.648079,
+          "block": 1,
+          "delta": -0.009319,
+          "n": 33,
+          "static_log_loss": 0.657398
+        },
+        {
+          "adaptive_log_loss": 0.567153,
+          "block": 2,
+          "delta": 0.024348,
+          "n": 34,
+          "static_log_loss": 0.542804
+        },
+        {
+          "adaptive_log_loss": 0.753744,
+          "block": 3,
+          "delta": -0.000787,
+          "n": 33,
+          "static_log_loss": 0.754531
+        },
+        {
+          "adaptive_log_loss": 0.61009,
+          "block": 4,
+          "delta": 0.018712,
+          "n": 34,
+          "static_log_loss": 0.591378
+        },
+        {
+          "adaptive_log_loss": 0.680201,
+          "block": 5,
+          "delta": 0.005795,
+          "n": 33,
+          "static_log_loss": 0.674406
+        },
+        {
+          "adaptive_log_loss": 0.739693,
+          "block": 6,
+          "delta": -0.033811,
+          "n": 34,
+          "static_log_loss": 0.773504
+        },
+        {
+          "adaptive_log_loss": 0.6579,
+          "block": 7,
+          "delta": -0.068565,
+          "n": 33,
+          "static_log_loss": 0.726465
+        },
+        {
+          "adaptive_log_loss": 0.760039,
+          "block": 8,
+          "delta": -0.008083,
+          "n": 34,
+          "static_log_loss": 0.768122
+        },
+        {
+          "adaptive_log_loss": 0.623424,
+          "block": 9,
+          "delta": 0.03039,
+          "n": 33,
+          "static_log_loss": 0.593035
+        },
+        {
+          "adaptive_log_loss": 0.663391,
+          "block": 10,
+          "delta": -0.01141,
+          "n": 34,
+          "static_log_loss": 0.674801
+        }
+      ]
+    },
+    "hockey": {
+      "aggregate": {
+        "adaptive_log_loss": 0.676585,
+        "delta": -0.000888,
+        "lower": -0.003786,
+        "n": 1195,
+        "static_log_loss": 0.677473,
+        "upper": 0.00216
+      },
+      "blocks": [
+        {
+          "adaptive_log_loss": 0.699395,
+          "block": 1,
+          "delta": -0.002801,
+          "n": 119,
+          "static_log_loss": 0.702196
+        },
+        {
+          "adaptive_log_loss": 0.694534,
+          "block": 2,
+          "delta": 0.002339,
+          "n": 120,
+          "static_log_loss": 0.692195
+        },
+        {
+          "adaptive_log_loss": 0.666718,
+          "block": 3,
+          "delta": -0.003297,
+          "n": 119,
+          "static_log_loss": 0.670015
+        },
+        {
+          "adaptive_log_loss": 0.691655,
+          "block": 4,
+          "delta": -0.002352,
+          "n": 120,
+          "static_log_loss": 0.694007
+        },
+        {
+          "adaptive_log_loss": 0.686148,
+          "block": 5,
+          "delta": -0.002746,
+          "n": 119,
+          "static_log_loss": 0.688894
+        },
+        {
+          "adaptive_log_loss": 0.668572,
+          "block": 6,
+          "delta": -0.003191,
+          "n": 120,
+          "static_log_loss": 0.671763
+        },
+        {
+          "adaptive_log_loss": 0.672918,
+          "block": 7,
+          "delta": 0.001687,
+          "n": 119,
+          "static_log_loss": 0.671231
+        },
+        {
+          "adaptive_log_loss": 0.660822,
+          "block": 8,
+          "delta": 0.002298,
+          "n": 120,
+          "static_log_loss": 0.658524
+        },
+        {
+          "adaptive_log_loss": 0.656594,
+          "block": 9,
+          "delta": 0.005069,
+          "n": 119,
+          "static_log_loss": 0.651525
+        },
+        {
+          "adaptive_log_loss": 0.668485,
+          "block": 10,
+          "delta": -0.005867,
+          "n": 120,
+          "static_log_loss": 0.674352
+        }
+      ]
+    },
+    "tennis": {
+      "aggregate": {
+        "adaptive_log_loss": 0.617418,
+        "delta": -0.006429,
+        "lower": -0.014026,
+        "n": 2541,
+        "static_log_loss": 0.623847,
+        "upper": -0.001133
+      },
+      "blocks": [
+        {
+          "adaptive_log_loss": 0.640317,
+          "block": 1,
+          "delta": -0.005925,
+          "n": 254,
+          "static_log_loss": 0.646243
+        },
+        {
+          "adaptive_log_loss": 0.560144,
+          "block": 2,
+          "delta": 0.00481,
+          "n": 254,
+          "static_log_loss": 0.555334
+        },
+        {
+          "adaptive_log_loss": 0.640598,
+          "block": 3,
+          "delta": -0.006231,
+          "n": 254,
+          "static_log_loss": 0.646829
+        },
+        {
+          "adaptive_log_loss": 0.59977,
+          "block": 4,
+          "delta": -0.039561,
+          "n": 254,
+          "static_log_loss": 0.639331
+        },
+        {
+          "adaptive_log_loss": 0.585286,
+          "block": 5,
+          "delta": -0.000325,
+          "n": 254,
+          "static_log_loss": 0.585611
+        },
+        {
+          "adaptive_log_loss": 0.652323,
+          "block": 6,
+          "delta": 0.005509,
+          "n": 254,
+          "static_log_loss": 0.646813
+        },
+        {
+          "adaptive_log_loss": 0.602189,
+          "block": 7,
+          "delta": 0.000918,
+          "n": 254,
+          "static_log_loss": 0.601271
+        },
+        {
+          "adaptive_log_loss": 0.620636,
+          "block": 8,
+          "delta": -0.007817,
+          "n": 254,
+          "static_log_loss": 0.628453
+        },
+        {
+          "adaptive_log_loss": 0.650059,
+          "block": 9,
+          "delta": -0.010247,
+          "n": 254,
+          "static_log_loss": 0.660306
+        },
+        {
+          "adaptive_log_loss": 0.62284,
+          "block": 10,
+          "delta": -0.005426,
+          "n": 255,
+          "static_log_loss": 0.628266
+        }
+      ]
+    },
+    "volleyball": {
+      "aggregate": {
+        "adaptive_log_loss": 0.495179,
+        "delta": -0.018295,
+        "lower": -0.031121,
+        "n": 2393,
+        "static_log_loss": 0.513473,
+        "upper": -0.007367
+      },
+      "blocks": [
+        {
+          "adaptive_log_loss": 0.519616,
+          "block": 1,
+          "delta": 0.003497,
+          "n": 239,
+          "static_log_loss": 0.51612
+        },
+        {
+          "adaptive_log_loss": 0.517736,
+          "block": 2,
+          "delta": -0.015884,
+          "n": 239,
+          "static_log_loss": 0.53362
+        },
+        {
+          "adaptive_log_loss": 0.509308,
+          "block": 3,
+          "delta": -0.066753,
+          "n": 239,
+          "static_log_loss": 0.576061
+        },
+        {
+          "adaptive_log_loss": 0.521279,
+          "block": 4,
+          "delta": -0.012364,
+          "n": 240,
+          "static_log_loss": 0.533643
+        },
+        {
+          "adaptive_log_loss": 0.497111,
+          "block": 5,
+          "delta": -0.037835,
+          "n": 239,
+          "static_log_loss": 0.534946
+        },
+        {
+          "adaptive_log_loss": 0.521299,
+          "block": 6,
+          "delta": -0.02842,
+          "n": 239,
+          "static_log_loss": 0.549719
+        },
+        {
+          "adaptive_log_loss": 0.49717,
+          "block": 7,
+          "delta": -0.010499,
+          "n": 240,
+          "static_log_loss": 0.50767
+        },
+        {
+          "adaptive_log_loss": 0.454286,
+          "block": 8,
+          "delta": -0.018066,
+          "n": 239,
+          "static_log_loss": 0.472352
+        },
+        {
+          "adaptive_log_loss": 0.469136,
+          "block": 9,
+          "delta": -0.011829,
+          "n": 239,
+          "static_log_loss": 0.480965
+        },
+        {
+          "adaptive_log_loss": 0.444936,
+          "block": 10,
+          "delta": 0.015009,
+          "n": 240,
+          "static_log_loss": 0.429927
+        }
+      ]
+    }
+  }
+}

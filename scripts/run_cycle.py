@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
-from app.services import context_signals, game, journal, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
+from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -158,6 +158,17 @@ def _monitor_job(conn, payload):
     return {"windows": len(result["windows"]), "triggers": len(result["triggers"])}
 
 
+def _live_calibration_job(conn, payload):
+    if not _due(conn, "live_calibration", 24):
+        return {"skipped": True}
+    try:
+        result = live_calibration.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "live_calibration", result)
+    return {"stored": len(result.get("stored", [])), "skipped": len(result.get("skipped", []))}
+
+
 def _dailyfaceoff_job(conn, payload):
     if not _due(conn, "dailyfaceoff_goalies", 6):
         return {"skipped": True}
@@ -183,6 +194,8 @@ def _moneypuck_job(conn, payload):
         return {"skipped": True}
     try:
         result = moneypuck.refresh(conn)
+        if _due(conn, "moneypuck_history", 168):
+            result["history"] = moneypuck.refresh_history(conn)
     except Exception as exc:  # noqa: BLE001
         game.set_fact(conn, "moneypuck_stats", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
@@ -289,6 +302,7 @@ def main() -> int:
                 "tennis_surface",
                 "dailyfaceoff",
                 "monitor",
+                "live_calibration",
                 "closing_snapshot",
                 "context_signals",
                 "volleyball",
@@ -320,6 +334,7 @@ def main() -> int:
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),
                 "dailyfaceoff": handler("dailyfaceoff", _dailyfaceoff_job),
                 "monitor": handler("monitor", _monitor_job),
+                "live_calibration": handler("live_calibration", _live_calibration_job),
                 "closing_snapshot": handler("closing_snapshot", _closing_snapshot_job),
                 "context_signals": handler("context_signals", _context_signals_job),
                 "volleyball": handler("volleyball", _volleyball_job),

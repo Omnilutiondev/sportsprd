@@ -280,11 +280,11 @@ def test_given_subq_answers_when_context_extract_runs_then_scores_are_parsed(con
         def json(self):
             return {
                 "answers": {
-                    "availability_impact": {"score": -0.75},
-                    "morale_impact": {"score": -0.5},
-                    "coaching_stability": {"score": 0.0},
-                    "travel_disruption": {"score": -0.25},
-                    "evidence_confidence": {"score": 0.9},
+                    "availability_impact": {"score": 0.5},
+                    "morale_impact": {"score": 1.0},
+                    "coaching_stability": {"score": 2.0},
+                    "travel_disruption": {"score": 2.5},
+                    "evidence_confidence": {"score": 3.6},
                 }
             }
 

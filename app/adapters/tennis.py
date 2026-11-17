@@ -97,7 +97,9 @@ def _prepare_file(tour: str, path: Path, tour_hands: dict[int, str | None], now:
         start = date.strftime("%Y-%m-%dT12:00:00Z")
         home_score, away_score = (1, 0) if home == winner else (0, 1)
         surface = (
-            None if pd.isna(getattr(row, "surface", None)) else str(row.surface).strip()
+            None
+            if pd.isna(getattr(row, "surface", None))
+            else str(row.surface).strip().title()
         )
         minutes = getattr(row, "minutes", None)
         duration = None if pd.isna(minutes) else int(minutes)

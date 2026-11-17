@@ -164,6 +164,25 @@ Blocked or unusable at time of writing:
 - Monitor windows record `new_settled`, bootstrap `log_loss_lower`/`log_loss_upper`,
   and a `significant` flag. A window with enough total rows but too few fresh
   outcomes is stored as `no_new_data` and cannot trigger a retrain.
+- `live_calibrators` stores a beta recalibrator fitted on settled predictions for
+  each active model. The daily refresh starts after 150 settled rows and 25 new
+  rows. `LIVE_CALIBRATION_MODE=shadow` stores it without changing output;
+  `apply` serves it after the artifact calibrator. `scripts/adaptive_calibration_shadow.py`
+  estimated the effect on held-out blocks: tennis −0.0064 and volleyball −0.0183
+  log loss, with hockey and esports not significant.
+- `scripts/glicko_shadow.py` evaluates Glicko-2 rating features. Tennis showed a
+  significant single-holdout gain, but `scripts/glicko_rolling_shadow.py` did not
+  confirm it across expanding folds, so no live model uses Glicko yet.
+- `scripts/segmented_calibration_shadow.py` found that per-surface tennis
+  calibration overfits and is worse than global calibration; do not segment until
+  the segment samples are much larger.
+- `scripts/data_gap_report.py` records event coverage, missing fields, tennis
+  stats gaps, label anomalies and advanced-fact freshness. The current known gap is
+  tennis results after 2026-05-25: the upstream archive has not published newer
+  months, and TheRundown's historical endpoint returns 403 on the free tier.
+- MoneyPuck now sends a browser user agent and rejects its data-license page, so
+  current-season team/goalie facts populate correctly. Historical season summaries
+  are stored in `hockey_team_seasons` and refreshed weekly.
 - Context signals are extracted from vetted, non-internal evidence snippets through
   SubQ Snap into `availability_impact`, `morale_impact`, `coaching_stability`, and
   `travel_disruption`, each with an evidence-confidence score. They remain off until
