@@ -46,7 +46,10 @@ internal market name.
 Order: time/league → matchup → win estimate → total estimate → confidence/lean
 footer → optional details. Cards use `--space-5` padding, `--radius-md`, and
 `height: 100%`. Long team and player names truncate with an ellipsis and keep a
-`title` attribute for the full name.
+`title` attribute for the full name. Only one of Details, Factors or Reasoning
+may be open at a time; opening one closes the others and the active button says
+`Hide details`, `Hide factors` or `Hide reasoning`. The lean chip includes the
+lean confidence percentage.
 
 ### Filter bar
 Labels are mono uppercase; controls are pill-shaped with the same height. The
