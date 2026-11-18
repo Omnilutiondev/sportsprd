@@ -17,7 +17,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Database | SQLite WAL at `/var/lib/sports-prediction/sports.sqlite` |
 | Backups | daily + offsite timers |
 | Models | Hockey, tennis, volleyball and Dota 2 moneyline active |
-| Track record | 62 settled; 47 matched / 15 missed; Brier 0.1680; log loss 0.5048 |
+| Track record | 64 settled; 48 matched / 16 missed; Brier 0.1732; log loss 0.5163 |
 | Totals | Shadow only; no totals predictions are published |
 | Kaggle | Optional data/retraining upgrade; not a live dependency |
 | Auth / email / SMS / Bet Builder | Out of scope |
