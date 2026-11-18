@@ -50,6 +50,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Details, Factors and Reasoning remain exclusive per card.
 - Public copy uses neutral estimates language; no odds, prices, EV or pick language.
 - Australia: AVSL 2026 season plus the 21 November men's and women's finals are ingested and published; AIHL 2026 results are ingested; tennis odds regions include `au`; no Australian Dota 2 competition is exposed by the current sources.
+- The two AVSL finals carry an **experimental estimate** label because the active volleyball model is trained on NCAA women's data; no AVSL-specific calibration exists yet.
 
 ## Current data-integrity state
 
