@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -32,6 +32,19 @@ def _get(path: str, params: dict | None = None, timeout: int = 25) -> list[dict]
     resp.raise_for_status()
     data = resp.json()
     return data if isinstance(data, list) else []
+
+
+def _get_one(match_id: int, timeout: int = 25) -> dict:
+    resp = requests.get(
+        f"{BASE}/matches/{match_id}",
+        headers={"Authorization": f"Bearer {settings.pandascore_api_key}", "Accept": "application/json"},
+        timeout=timeout,
+    )
+    if resp.status_code == 404:
+        return {}
+    resp.raise_for_status()
+    data = resp.json()
+    return data if isinstance(data, dict) else {}
 
 
 def _slug(name: str) -> str:
@@ -116,6 +129,53 @@ def _find_event(conn, home_id: str, away_id: str, start: datetime, open_only: bo
     return matches[0] if matches else None
 
 
+def _result(match: dict, lookup: dict[str, str]):
+    home, away = _opponents(match)
+    if not home or not away:
+        return None
+    home_id = _resolve(lookup, home.get("name") or "")
+    away_id = _resolve(lookup, away.get("name") or "")
+    if not home_id or not away_id:
+        return None
+    scores = {str(item.get("team_id")): item.get("score") for item in match.get("results") or []}
+    try:
+        home_score = int(scores[str(home.get("id"))])
+        away_score = int(scores[str(away.get("id"))])
+    except (TypeError, ValueError):
+        return None
+    if home_score == away_score:
+        return None
+    return home_id, away_id, home_score, away_score
+
+
+def _write_result(conn, events, home_id: str, home_score: int, away_score: int, match: dict, now: str):
+    updated = 0
+    corrections: list[str] = []
+    for event in events:
+        if event["home_team_id"] == home_id:
+            event_home, event_away = home_score, away_score
+        else:
+            event_home, event_away = away_score, home_score
+        changed = event["home_score"] != event_home or event["away_score"] != event_away
+        if event["is_final"] and not changed:
+            continue
+        conn.execute(
+            "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
+            "score_detail = ?, updated_at = ? WHERE id = ?",
+            (
+                event_home,
+                event_away,
+                json.dumps({"source": SOURCE, "best_of": _best_of(match)}),
+                now,
+                event["id"],
+            ),
+        )
+        updated += 1
+        if event["is_final"] and changed:
+            corrections.append(event["id"])
+    return updated, corrections
+
+
 def refresh(conn) -> dict:
     """Upcoming Dota 2 fixtures and finished results, no prices."""
     if not configured():
@@ -181,43 +241,147 @@ def refresh(conn) -> dict:
     corrections: list[str] = []
     with db.tx(conn):
         for match in past:
-            home, away = _opponents(match)
+            result = _result(match, lookup)
             start = _start(match)
-            if not home or not away or not start:
+            if not result or not start:
                 continue
-            home_id = _resolve(lookup, home.get("name") or "")
-            away_id = _resolve(lookup, away.get("name") or "")
-            if not home_id or not away_id:
-                continue
+            home_id, away_id, home_score, away_score = result
             events = _find_events(conn, home_id, away_id, start)
             if not events:
                 continue
-            results = match.get("results") or []
-            scores = {str(item.get("team_id")): item.get("score") for item in results}
-            try:
-                fixture_home_score = int(scores.get(str(home.get("id"))))
-                fixture_away_score = int(scores.get(str(away.get("id"))))
-            except (TypeError, ValueError):
-                continue
-            if fixture_home_score == fixture_away_score:
-                continue
-            for event in events:
-                if event["home_team_id"] == home_id:
-                    home_score, away_score = fixture_home_score, fixture_away_score
-                else:
-                    home_score, away_score = fixture_away_score, fixture_home_score
-                changed = event["home_score"] != home_score or event["away_score"] != away_score
-                if event["is_final"] and not changed:
-                    continue
-                conn.execute(
-                    "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
-                    "score_detail = ?, updated_at = ? WHERE id = ?",
-                    (home_score, away_score, json.dumps({"source": SOURCE, "best_of": _best_of(match)}), now, event["id"]),
-                )
-                updated += 1
-                if event["is_final"] and changed:
-                    corrections.append(event["id"])
+            written, corrected = _write_result(conn, events, home_id, home_score, away_score, match, now)
+            updated += written
+            corrections.extend(corrected)
     for event_id in corrections:
         settlement.resettle_event(conn, event_id)
     log.info("pandascore_refresh", extra={"status": "ok", "event_id": str(inserted)})
     return {"inserted": inserted, "updated": updated, "skipped": skipped, "errors": errors[:3]}
+
+
+STALE_HOURS = 2
+
+
+def _pandascore_id(event) -> int | None:
+    detail = {}
+    if event["score_detail"]:
+        try:
+            detail = json.loads(event["score_detail"])
+        except (TypeError, ValueError):
+            detail = {}
+    value = detail.get("pandascore_id")
+    if value is not None:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+    prefix = "ps-dota-"
+    if event["id"].startswith(prefix):
+        try:
+            return int(event["id"][len(prefix):])
+        except ValueError:
+            return None
+    return None
+
+
+def _restore_published(conn, event_ids: list[str], now: str) -> int:
+    restored = 0
+    for event_id in event_ids:
+        cursor = conn.execute(
+            "UPDATE predictions SET status = 'published', abstain_reason = NULL "
+            "WHERE event_id = ? AND status = 'unresolved'",
+            (event_id,),
+        )
+        restored += cursor.rowcount
+    return restored
+
+
+def refresh_stale(conn, stale_hours: int = STALE_HOURS) -> dict:
+    """Resolve individual matches that list endpoints no longer return.
+
+    The past-matches list is capped at 50, so a fixture that started before the
+    page window stays open forever. The single-match route is not paginated, so
+    each stale fixture can be checked directly by its PandaScore id.
+    """
+    if not configured():
+        return {"skipped": "no api key"}
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=stale_hours)).isoformat().replace("+00:00", "Z")
+    rows = conn.execute(
+        "SELECT DISTINCT e.id, e.start_time_utc, e.home_team_id, e.away_team_id, e.score_detail, e.source "
+        "FROM events e JOIN predictions p ON p.event_id = e.id "
+        "WHERE e.sport = 'esports' AND e.is_final = 0 "
+        "AND p.status IN ('published', 'unresolved') AND e.start_time_utc < ? "
+        "AND (e.source = ? OR e.id LIKE 'ps-dota-%') "
+        "ORDER BY e.start_time_utc LIMIT 60",
+        (cutoff, SOURCE),
+    ).fetchall()
+    lookup = _team_lookup(conn)
+    now = db.utcnow()
+    checked = updated = rescheduled = restored = 0
+    errors: list[str] = []
+    for event in rows:
+        match_id = _pandascore_id(event)
+        if match_id is None:
+            continue
+        try:
+            match = _get_one(match_id)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{match_id}: {str(exc)[:120]}")
+            continue
+        if not match:
+            continue
+        checked += 1
+        status = (match.get("status") or "").lower()
+        try:
+            old_start = datetime.fromisoformat(event["start_time_utc"].replace("Z", "+00:00"))
+        except ValueError:
+            old_start = None
+
+        if status == "finished":
+            result = _result(match, lookup)
+            if not result or old_start is None:
+                continue
+            home_id, away_id, home_score, away_score = result
+            corrections: list[str] = []
+            with db.tx(conn):
+                events = _find_events(conn, home_id, away_id, old_start)
+                if not any(item["id"] == event["id"] for item in events):
+                    events.append(event)
+                written, corrections = _write_result(
+                    conn, events, home_id, home_score, away_score, match, now
+                )
+            updated += written
+            for event_id in corrections:
+                settlement.resettle_event(conn, event_id)
+        elif status in ("not_started", "postponed"):
+            new_start = _start(match)
+            if new_start is None:
+                continue
+            if old_start and abs((new_start - old_start).total_seconds()) < 300:
+                continue
+            new_start_s = new_start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            ids = {event["id"]}
+            if old_start is not None:
+                for item in _find_events(conn, event["home_team_id"], event["away_team_id"], old_start):
+                    ids.add(item["id"])
+            with db.tx(conn):
+                for event_id in ids:
+                    conn.execute(
+                        "UPDATE events SET start_time_utc = ?, status = 'scheduled', updated_at = ? "
+                        "WHERE id = ? AND is_final = 0",
+                        (new_start_s, now, event_id),
+                    )
+                rescheduled += len(ids)
+                if new_start > datetime.now(timezone.utc):
+                    restored += _restore_published(conn, sorted(ids), now)
+
+    log.info(
+        "pandascore_refresh_stale",
+        extra={"status": "ok", "event_id": str(checked)},
+    )
+    return {
+        "checked": checked,
+        "updated": updated,
+        "rescheduled": rescheduled,
+        "restored": restored,
+        "errors": errors[:3],
+    }

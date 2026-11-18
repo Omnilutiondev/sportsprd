@@ -48,7 +48,7 @@ def test_refresh_inserts_singles_and_skips_doubles(conn, monkeypatch):
     monkeypatch.setattr(therundown, "configured", lambda: True)
     monkeypatch.setattr(therundown, "_events", lambda sport_id, day: events if sport_id == 38 else [])
 
-    result = therundown.refresh(conn, days=0)
+    result = therundown.refresh(conn, days=0, days_back=0)
 
     assert result["inserted"] == 1
     assert result["skipped"] == 1
@@ -104,8 +104,37 @@ def test_refresh_skips_match_already_ingested_from_odds_feed(conn, monkeypatch):
         lambda sport_id, day: [_event("e1", "Jannik Sinner", "Carlos Alcaraz")] if sport_id == 38 else [],
     )
 
-    result = therundown.refresh(conn, days=0)
+    result = therundown.refresh(conn, days=0, days_back=0)
 
     assert result["inserted"] == 0
     assert result["skipped"] == 1
     assert conn.execute("SELECT COUNT(*) AS n FROM events WHERE sport = 'tennis'").fetchone()["n"] == 1
+
+
+def test_refresh_updates_prior_day_final(conn, monkeypatch):
+    _seed_players(conn)
+    now = db.utcnow()
+    start = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat().replace("+00:00", "Z")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('rundown-e9','tennis','ATP',?,'p1','p2','scheduled',0,'therundown',?,?)",
+            (start, now, now),
+        )
+    monkeypatch.setattr(therundown, "configured", lambda: True)
+    monkeypatch.setattr(
+        therundown,
+        "_events",
+        lambda sport_id, day: [
+            _event("e9", "Jannik Sinner", "Carlos Alcaraz", hours=-30, status="STATUS_FINAL", winner_home=1)
+        ]
+        if sport_id == 38
+        else [],
+    )
+
+    result = therundown.refresh(conn, days=0, days_back=1)
+
+    assert result["updated"] == 1
+    row = conn.execute("SELECT is_final, home_score, away_score FROM events WHERE id = 'rundown-e9'").fetchone()
+    assert row["is_final"] == 1
+    assert (row["home_score"], row["away_score"]) == (1, 0)

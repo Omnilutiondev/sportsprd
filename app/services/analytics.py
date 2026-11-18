@@ -283,6 +283,15 @@ def data_quality(conn) -> dict:
     ).fetchone()["n"]
     add("missing_scores", "ok" if missing == 0 else "fail", f"{missing} completed events without a score")
 
+    unresolved = conn.execute(
+        "SELECT COUNT(*) AS n FROM predictions WHERE status = 'unresolved'"
+    ).fetchone()["n"]
+    add(
+        "unresolved_results",
+        "ok" if unresolved == 0 else "warn",
+        f"{unresolved} predictions expired without a final result",
+    )
+
     from datetime import datetime, timedelta, timezone
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")

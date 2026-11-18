@@ -98,7 +98,7 @@ def settle(conn) -> dict:
         FROM predictions p
         JOIN events e ON e.id = p.event_id
         WHERE e.is_final = 1 AND e.home_score IS NOT NULL
-          AND p.status = 'published'
+          AND p.status IN ('published', 'unresolved')
           AND NOT EXISTS (SELECT 1 FROM settlements s WHERE s.prediction_id = p.id)
         """
     ).fetchall()

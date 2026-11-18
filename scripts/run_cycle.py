@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
-from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, settlement  # noqa: E402
+from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -157,6 +157,19 @@ def _classify_job(conn, payload):
     return {"classified": True}
 
 
+def _reconcile_job(conn, payload):
+    if not _due(conn, "reconcile_results", 1):
+        return {"skipped": True}
+    try:
+        result = reconciliation.expire_unresolved(conn)
+        result["clocks"] = reconciliation.close_orphan_clocks(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "reconcile_results", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "reconcile_results", result)
+    return result
+
+
 def _monitor_job(conn, payload):
     if not _due(conn, "model_monitor", 1):
         return {"skipped": True}
@@ -270,6 +283,7 @@ def _esports_job(conn, payload):
         result["results"] = {"error": str(exc)[:200]}
     try:
         result["pandascore"] = pandascore.refresh(conn)
+        result["pandascore_stale"] = pandascore.refresh_stale(conn)
     except Exception as exc:  # noqa: BLE001
         result["pandascore"] = {"error": str(exc)[:200]}
     game.set_fact(conn, "esports_fetch", result)
@@ -281,6 +295,9 @@ def _facts(conn) -> dict:
     row = conn.execute(
         "SELECT COUNT(*) AS n FROM predictions WHERE status = 'published'"
     ).fetchone()
+    unresolved = conn.execute(
+        "SELECT COUNT(*) AS n FROM predictions WHERE status = 'unresolved'"
+    ).fetchone()["n"]
     upcoming = conn.execute(
         "SELECT COUNT(*) AS n FROM events WHERE is_final = 0 AND start_time_utc >= ?", (now,)
     ).fetchone()["n"]
@@ -296,6 +313,7 @@ def _facts(conn) -> dict:
     linked = conn.execute("SELECT COUNT(*) AS n FROM evidence").fetchone()["n"]
     facts = {
         "open_predictions": row["n"],
+        "unresolved_predictions": unresolved,
         "upcoming_events": upcoming,
         "active_model": model["version"] if model else None,
         "data_freshness_seconds": freshness,
@@ -357,6 +375,7 @@ def main() -> int:
                 "search",
                 "classify",
                 "settle",
+                "reconcile",
                 "predict",
                 "evidence",
             ):
@@ -393,6 +412,7 @@ def main() -> int:
                 "search": handler("search", _search_job),
                 "classify": handler("classify", _classify_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),
+                "reconcile": handler("reconcile", _reconcile_job),
                 "predict": handler("predict", lambda c, p: predictions.generate(c)),
                 "evidence": handler("evidence", lambda c, p: evidence.refresh(c)),
             }

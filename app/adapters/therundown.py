@@ -9,6 +9,7 @@ import requests
 
 from .. import db
 from ..config import settings
+from ..services import settlement
 from ..services.common import parse_iso as _parse
 from .odds import _resolve_player
 
@@ -72,7 +73,7 @@ def _duplicate(conn, home_id: str, away_id: str, start: datetime) -> bool:
     return False
 
 
-def refresh(conn, days: int = 1) -> dict:
+def refresh(conn, days: int = 1, days_back: int = 2) -> dict:
     """Tennis singles fixtures and results. No prices are stored."""
     if not configured():
         return {"skipped": "no api key"}
@@ -82,7 +83,7 @@ def refresh(conn, days: int = 1) -> dict:
     payloads: list[tuple[str, list[dict]]] = []
     errors: list[str] = []
     for sport_id, league in LEAGUES.items():
-        for offset in range(days + 1):
+        for offset in range(-days_back, days + 1):
             day = (datetime.now(timezone.utc) + timedelta(days=offset)).strftime(
                 "%Y-%m-%d"
             )
@@ -93,7 +94,8 @@ def refresh(conn, days: int = 1) -> dict:
                 errors.append(f"{league} {day}: {str(exc)[:120]}")
 
     now = db.utcnow()
-    inserted = updated = skipped = 0
+    inserted = updated = skipped = rescheduled = restored = 0
+    corrections: list[str] = []
     with db.tx(conn):
         for league, events in payloads:
             for event in events:
@@ -130,10 +132,18 @@ def refresh(conn, days: int = 1) -> dict:
 
                 event_id = f"rundown-{event.get('event_id')}"
                 existing = conn.execute(
-                    "SELECT is_final FROM events WHERE id = ?", (event_id,)
+                    "SELECT is_final, home_score, away_score, start_time_utc FROM events WHERE id = ?",
+                    (event_id,),
                 ).fetchone()
                 if existing:
-                    if final and not existing["is_final"] and home_score is not None:
+                    if final and home_score is not None:
+                        changed = (
+                            existing["home_score"] != home_score
+                            or existing["away_score"] != away_score
+                        )
+                        if existing["is_final"] and not changed:
+                            skipped += 1
+                            continue
                         conn.execute(
                             "UPDATE events SET home_score = ?, away_score = ?, status = ?, is_final = 1, "
                             "score_detail = ?, updated_at = ? WHERE id = ?",
@@ -147,6 +157,29 @@ def refresh(conn, days: int = 1) -> dict:
                             ),
                         )
                         updated += 1
+                        if existing["is_final"]:
+                            corrections.append(event_id)
+                        continue
+                    if existing["is_final"]:
+                        skipped += 1
+                        continue
+                    try:
+                        stored_start = _parse(existing["start_time_utc"])
+                    except ValueError:
+                        stored_start = None
+                    if stored_start and abs((start - stored_start).total_seconds()) >= 300:
+                        conn.execute(
+                            "UPDATE events SET start_time_utc = ?, updated_at = ? WHERE id = ?",
+                            (start_raw, now, event_id),
+                        )
+                        rescheduled += 1
+                        if start > datetime.now(timezone.utc):
+                            cursor = conn.execute(
+                                "UPDATE predictions SET status = 'published', abstain_reason = NULL "
+                                "WHERE event_id = ? AND status = 'unresolved'",
+                                (event_id,),
+                            )
+                            restored += cursor.rowcount
                     else:
                         skipped += 1
                     continue
@@ -182,10 +215,14 @@ def refresh(conn, days: int = 1) -> dict:
                     ),
                 )
                 inserted += 1
+    for event_id in corrections:
+        settlement.resettle_event(conn, event_id)
     log.info("therundown_refresh", extra={"status": "ok", "event_id": str(inserted)})
     return {
         "inserted": inserted,
         "updated": updated,
         "skipped": skipped,
+        "rescheduled": rescheduled,
+        "restored": restored,
         "errors": errors[:3],
     }
