@@ -55,6 +55,51 @@ def _clip_total(probability: float) -> float:
     return round(min(1.0, max(0.0, probability)), 4)
 
 
+def _normal_at_least(threshold: float, mean: float, sigma: float) -> float:
+    if sigma <= 0:
+        return 1.0 if mean >= threshold else 0.0
+    z = (threshold - 0.5 - mean) / (sigma * math.sqrt(2))
+    return max(0.0, min(1.0, 0.5 * math.erfc(z)))
+
+
+def _shot_rates(conn, event) -> dict | None:
+    rows = conn.execute(
+        "SELECT e.home_team_id, e.away_team_id, s.home_shots, s.away_shots "
+        "FROM hockey_game_stats s JOIN events e ON e.id = s.event_id "
+        "WHERE e.sport = 'hockey' AND e.start_time_utc < ? "
+        "AND (e.home_team_id = ? OR e.away_team_id = ?) "
+        "AND s.home_shots IS NOT NULL AND s.away_shots IS NOT NULL "
+        "ORDER BY e.start_time_utc DESC LIMIT 20",
+        (event["start_time_utc"], event["home_team_id"], event["away_team_id"]),
+    ).fetchall()
+    if not rows:
+        return None
+    totals: dict[str, list[int]] = {}
+    against: dict[str, list[int]] = {}
+    for row in rows:
+        home_id = row["home_team_id"]
+        away_id = row["away_team_id"]
+        home_shots = int(row["home_shots"])
+        away_shots = int(row["away_shots"])
+        totals.setdefault(home_id, []).append(home_shots)
+        against.setdefault(home_id, []).append(away_shots)
+        totals.setdefault(away_id, []).append(away_shots)
+        against.setdefault(away_id, []).append(home_shots)
+
+    def average(values: list[int], fallback: float) -> float:
+        return sum(values) / len(values) if values else fallback
+
+    home_for = average(totals.get(event["home_team_id"], []), 30.5)
+    away_for = average(totals.get(event["away_team_id"], []), 30.5)
+    home_against = average(against.get(event["home_team_id"], []), 30.5)
+    away_against = average(against.get(event["away_team_id"], []), 30.5)
+    return {
+        "home": 0.5 * (home_for + away_against),
+        "away": 0.5 * (away_for + home_against),
+        "sigma": 8.5,
+    }
+
+
 def _actual_result(score, opp_score, wanted: str) -> bool | None:
     result = _result(score, opp_score)
     return None if result is None else result == wanted
@@ -77,14 +122,19 @@ def _tennis_set_counts(score_detail) -> tuple[int, int] | None:
     """Set wins for (home, away) parsed from a score string such as '6-2 7-6(4)'."""
     if not score_detail or not isinstance(score_detail, str):
         return None
+    set_summary = re.match(r"^\s*(\d+)-(\d+)\s+sets?\s*$", score_detail, re.IGNORECASE)
+    if set_summary:
+        return int(set_summary.group(1)), int(set_summary.group(2))
     home_sets = away_sets = 0
     found = False
     for token in score_detail.split():
         match = re.match(r"(\d+)-(\d+)", token)
         if not match:
             continue
-        found = True
         home_games, away_games = int(match.group(1)), int(match.group(2))
+        if max(home_games, away_games) < 6:
+            continue
+        found = True
         if home_games > away_games:
             home_sets += 1
         elif away_games > home_games:
@@ -111,6 +161,61 @@ def _volleyball_set_counts(event) -> tuple[int, int] | None:
     if home_sets is None or away_sets is None:
         return None
     return int(home_sets), int(away_sets)
+
+
+def _volleyball_linescores(event) -> tuple[list[int], list[int]] | None:
+    detail = event.get("score_detail")
+    if not detail:
+        return None
+    try:
+        parsed = json.loads(detail)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    lines = parsed.get("linescores")
+    if not isinstance(lines, dict):
+        return None
+    home_raw = lines.get("home") or []
+    away_raw = lines.get("away") or []
+    try:
+        home = [int(float(value)) for value in home_raw]
+        away = [int(float(value)) for value in away_raw]
+    except (TypeError, ValueError):
+        return None
+    if not home or len(home) != len(away):
+        return None
+    return home, away
+
+
+def _volleyball_point_profile(conn, event) -> dict[int, dict] | None:
+    rows = conn.execute(
+        "SELECT score_detail FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc < ? AND score_detail LIKE '%linescores%' "
+        "ORDER BY start_time_utc DESC LIMIT 800",
+        (event["start_time_utc"],),
+    ).fetchall()
+    buckets: dict[int, list[int]] = {3: [], 4: [], 5: []}
+    for row in rows:
+        try:
+            parsed = json.loads(row["score_detail"])
+            lines = parsed["linescores"]
+            home = [int(float(value)) for value in lines["home"]]
+            away = [int(float(value)) for value in lines["away"]]
+        except (TypeError, ValueError, KeyError):
+            continue
+        if len(home) != len(away) or len(home) not in buckets:
+            continue
+        buckets[len(home)].append(sum(home) + sum(away))
+    profile = {}
+    for sets, values in buckets.items():
+        if values:
+            profile[sets] = {
+                "n": len(values),
+                "mean": sum(values) / len(values),
+                "over": sum(value > 139.5 for value in values) / len(values),
+            }
+    return profile or None
 
 
 def _display_detail(value):
@@ -244,6 +349,24 @@ def _hockey_thresholds(conn, event) -> dict | None:
         if home_goals is None or away_goals is None
         else int(home_goals) + int(away_goals)
     )
+    stats = conn.execute(
+        "SELECT * FROM hockey_game_stats WHERE event_id = ?", (event["id"],)
+    ).fetchone()
+    period_scores: list[dict] = []
+    if stats and stats["period_scores"]:
+        try:
+            parsed = json.loads(stats["period_scores"])
+            if isinstance(parsed, list):
+                period_scores = parsed
+        except (TypeError, ValueError):
+            period_scores = []
+    first_period = next(
+        (p for p in period_scores if int(p.get("period") or 0) == 1),
+        {"home": 0, "away": 0},
+    )
+    first_goal = stats["first_goal_team_id"] if stats else None
+    regulation_home = stats["regulation_home_score"] if stats else None
+    regulation_away = stats["regulation_away_score"] if stats else None
     items = [
         {
             "label": f"{home} wins",
@@ -262,7 +385,10 @@ def _hockey_thresholds(conn, event) -> dict | None:
     ]
     payload = {
         "kind": "team_goals",
-        "note": "Home and away wins use the published estimate; other outcomes are derived from recent scoring rates (Poisson).",
+        "note": (
+            "Home and away wins use the published estimate; period, first-goal and shot "
+            "outcomes are derived from recent scoring and shot rates."
+        ),
         "items": items,
     }
     snapshot = None
@@ -295,13 +421,81 @@ def _hockey_thresholds(conn, event) -> dict | None:
         if home_goals is None or away_goals is None
         else int(away_goals) - int(home_goals) >= 2
     )
+    draw_actual = (
+        None
+        if regulation_home is None or regulation_away is None
+        else int(regulation_home) == int(regulation_away)
+    )
     over_probability = _poisson_total_over(5.5, lam_home, lam_away)
+    period_home = lam_home / 3.0
+    period_away = lam_away / 3.0
+    first_period_home = sum(
+        _poisson_pmf(h, period_home) * _poisson_pmf(a, period_away)
+        for h in range(POISSON_LIMIT)
+        for a in range(h + 1)
+        if h > a
+    )
+    first_period_away = sum(
+        _poisson_pmf(a, period_away) * _poisson_pmf(h, period_home)
+        for a in range(POISSON_LIMIT)
+        for h in range(a + 1)
+        if a > h
+    )
+    first_period_draw = _poisson_draw(period_home, period_away)
+    first_goal_home = (
+        lam_home / (lam_home + lam_away) if lam_home + lam_away > 0 else 0.5
+    )
+    shots = _shot_rates(conn, event)
+    shot_items = []
+    if shots:
+        shot_items = [
+            {
+                "label": f"{home} 30+ shots",
+                "probability": _clip(_normal_at_least(30, shots["home"], shots["sigma"])),
+                "actual": None if not stats or stats["home_shots"] is None else int(stats["home_shots"]) >= 30,
+                "subject": home,
+                "scope": "team",
+            },
+            {
+                "label": f"{away} 30+ shots",
+                "probability": _clip(_normal_at_least(30, shots["away"], shots["sigma"])),
+                "actual": None if not stats or stats["away_shots"] is None else int(stats["away_shots"]) >= 30,
+                "subject": away,
+                "scope": "team",
+            },
+            {
+                "label": "Total shots over 60.5",
+                "probability": _clip_total(
+                    _normal_at_least(60.5, shots["home"] + shots["away"], shots["sigma"] * math.sqrt(2))
+                ),
+                "actual": (
+                    None
+                    if not stats or stats["home_shots"] is None or stats["away_shots"] is None
+                    else int(stats["home_shots"]) + int(stats["away_shots"]) > 60.5
+                ),
+                "subject": None,
+                "scope": "match",
+            },
+            {
+                "label": "Total shots under 60.5",
+                "probability": _clip_total(
+                    1 - _normal_at_least(60.5, shots["home"] + shots["away"], shots["sigma"] * math.sqrt(2))
+                ),
+                "actual": (
+                    None
+                    if not stats or stats["home_shots"] is None or stats["away_shots"] is None
+                    else int(stats["home_shots"]) + int(stats["away_shots"]) < 60.5
+                ),
+                "subject": None,
+                "scope": "match",
+            },
+        ]
     items.extend(
         [
             {
                 "label": "Draw after 60 minutes",
                 "probability": _clip(_poisson_draw(lam_home, lam_away)),
-                "actual": None,
+                "actual": draw_actual,
                 "subject": None,
                 "scope": "match",
             },
@@ -370,9 +564,75 @@ def _hockey_thresholds(conn, event) -> dict | None:
                 "subject": away,
                 "scope": "team",
             },
+            {
+                "label": f"First period: {home}",
+                "probability": _clip(first_period_home),
+                "actual": None if not period_scores else int(first_period["home"]) > int(first_period["away"]),
+                "subject": home,
+                "scope": "team",
+            },
+            {
+                "label": f"First period: {away}",
+                "probability": _clip(first_period_away),
+                "actual": None if not period_scores else int(first_period["away"]) > int(first_period["home"]),
+                "subject": away,
+                "scope": "team",
+            },
+            {
+                "label": "First period draw",
+                "probability": _clip(first_period_draw),
+                "actual": None if not period_scores else int(first_period["home"]) == int(first_period["away"]),
+                "subject": None,
+                "scope": "match",
+            },
+            {
+                "label": "First period total over 1.5",
+                "probability": _clip_total(
+                    _poisson_total_over(1.5, period_home, period_away)
+                ),
+                "actual": (
+                    None
+                    if not period_scores
+                    else int(first_period["home"]) + int(first_period["away"]) > 1.5
+                ),
+                "subject": None,
+                "scope": "match",
+            },
+            {
+                "label": "First period total under 1.5",
+                "probability": _clip_total(
+                    1 - _poisson_total_over(1.5, period_home, period_away)
+                ),
+                "actual": (
+                    None
+                    if not period_scores
+                    else int(first_period["home"]) + int(first_period["away"]) < 1.5
+                ),
+                "subject": None,
+                "scope": "match",
+            },
+            {
+                "label": f"First goal: {home}",
+                "probability": _clip(first_goal_home),
+                "actual": None if first_goal is None else first_goal == event["home_team_id"],
+                "subject": home,
+                "scope": "team",
+            },
+            {
+                "label": f"First goal: {away}",
+                "probability": _clip(1 - first_goal_home),
+                "actual": None if first_goal is None else first_goal == event["away_team_id"],
+                "subject": away,
+                "scope": "team",
+            },
+            *shot_items,
         ]
     )
     payload["expected_goals"] = {"home": round(lam_home, 2), "away": round(lam_away, 2)}
+    if period_scores:
+        payload["period_scores"] = period_scores
+    if shots:
+        payload["expected_shots"] = {"home": round(shots["home"], 1), "away": round(shots["away"], 1)}
     return payload
 
 
@@ -491,9 +751,36 @@ def _volleyball_sets(conn, event) -> dict | None:
     total_sets = (
         None if home_sets is None or away_sets is None else home_sets + away_sets
     )
+    lines = _volleyball_linescores(event)
+    total_points = None if lines is None else sum(lines[0]) + sum(lines[1])
+    first_set_home = None if lines is None else lines[0][0] > lines[1][0]
+    first_set_away = None if lines is None else lines[1][0] > lines[0][0]
+    p4 = 3 * s**3 * (1 - s) + 3 * (1 - s) ** 3 * s
+    p5 = 6 * s**2 * (1 - s) ** 2
+    p3 = max(0.0, 1 - p4 - p5)
+    profile = _volleyball_point_profile(conn, event)
+    expected_sets = 3 + p4 + 2 * p5
+    expected_points = expected_sets * 45.5
+    points_over = (
+        p3 * _normal_at_least(139.5, 3 * 45.5, 10.0)
+        + p4 * _normal_at_least(139.5, 4 * 45.5, 11.0)
+        + p5 * _normal_at_least(139.5, 5 * 45.5, 12.0)
+    )
+    if profile:
+        total_n = sum(row["n"] for row in profile.values())
+        if total_n:
+            points_over = sum(
+                row["n"] / total_n * row["over"] for row in profile.values()
+            )
+            expected_points = sum(
+                row["n"] / total_n * row["mean"] for row in profile.values()
+            )
     return {
         "kind": "sets",
-        "note": "Derived from the match probability assuming independent sets, best of five.",
+        "note": (
+            "Derived from the match probability assuming independent sets, best of five; "
+            "point totals use historical set-count and point distributions."
+        ),
         "items": [
             {
                 "label": f"{home} wins",
@@ -553,16 +840,14 @@ def _volleyball_sets(conn, event) -> dict | None:
             },
             {
                 "label": "Match goes 4 sets",
-                "probability": _clip(
-                    3 * s**3 * (1 - s) + 3 * (1 - s) ** 3 * s
-                ),
+                "probability": _clip(p4),
                 "actual": None if total_sets is None else total_sets == 4,
                 "subject": None,
                 "scope": "match",
             },
             {
                 "label": "Match goes 5 sets",
-                "probability": _clip(6 * s**2 * (1 - s) ** 2),
+                "probability": _clip(p5),
                 "actual": None if total_sets is None else total_sets == 5,
                 "subject": None,
                 "scope": "match",
@@ -578,8 +863,37 @@ def _volleyball_sets(conn, event) -> dict | None:
                 "subject": None,
                 "scope": "match",
             },
+            {
+                "label": f"First set: {home}",
+                "probability": _clip(s),
+                "actual": first_set_home,
+                "subject": home,
+                "scope": "competitor",
+            },
+            {
+                "label": f"First set: {away}",
+                "probability": _clip(1 - s),
+                "actual": first_set_away,
+                "subject": away,
+                "scope": "competitor",
+            },
+            {
+                "label": "Total points over 139.5",
+                "probability": _clip_total(points_over),
+                "actual": None if total_points is None else total_points > 139.5,
+                "subject": None,
+                "scope": "match",
+            },
+            {
+                "label": "Total points under 139.5",
+                "probability": _clip_total(1 - points_over),
+                "actual": None if total_points is None else total_points < 139.5,
+                "subject": None,
+                "scope": "match",
+            },
         ],
         "set_probability": {"home": round(s, 4), "away": round(1 - s, 4)},
+        "expected_points": round(expected_points, 1),
     }
 
 

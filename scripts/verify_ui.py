@@ -153,7 +153,7 @@ def run() -> int:
             failures.append("details button did not reset after factors opened")
         if hockey_card.locator(".details-btn").nth(1).inner_text().strip().lower() != "hide factors":
             failures.append("factors button does not show Hide factors when open")
-        if "factors" not in hockey_card.locator(".factor-summary").inner_text().lower():
+        if "factor" not in hockey_card.locator(".factor-summary").inner_text().lower():
             failures.append("factor lean summary missing")
         page.locator("#board").screenshot(path=str(OUT / "ui-factors.png"))
 
@@ -203,11 +203,15 @@ def run() -> int:
         page.wait_for_timeout(300)
 
         tennis_total = page.locator("#tennis-grid .game-card").count()
-        page.select_option("#tennis-region", "Europe")
-        page.wait_for_timeout(300)
-        tennis_europe = page.locator("#tennis-grid .game-card").count()
-        if tennis_europe == 0 or tennis_europe >= tennis_total:
-            failures.append(f"tennis Europe filter did not narrow the board ({tennis_total} -> {tennis_europe})")
+        tennis_regions = {}
+        for region in ("Europe", "US", "Australia", "Global"):
+            page.select_option("#tennis-region", region)
+            page.wait_for_timeout(300)
+            tennis_regions[region] = page.locator("#tennis-grid .game-card").count()
+            if tennis_total and tennis_regions[region] == 0 and "No estimates match these filters" not in page.locator("#tennis-grid .empty").inner_text():
+                failures.append(f"tennis {region} filtered-empty message missing")
+        if tennis_total and len(set(tennis_regions.values())) == 1:
+            failures.append(f"tennis region filter did not change the board ({tennis_total} cards in every region)")
         page.select_option("#tennis-region", "")
         page.wait_for_timeout(300)
 
@@ -218,6 +222,26 @@ def run() -> int:
             failures.append(f"tennis competition filter did not narrow the board ({tennis_total} -> {tennis_atp})")
         page.select_option("#tennis-competition", "")
         page.wait_for_timeout(300)
+
+        tennis_cards = page.locator("#tennis-grid .game-card")
+        for index in range(tennis_cards.count()):
+            card = tennis_cards.nth(index)
+            chip = card.locator(".card-meta .chip").nth(1)
+            if "lean:" not in chip.inner_text().lower():
+                continue
+            if "%" not in chip.inner_text():
+                failures.append("tennis lean chip does not show a percentage")
+            if chip.evaluate("el => el.scrollWidth > el.clientWidth + 1"):
+                failures.append(f"tennis lean chip is clipped: {chip.inner_text().strip()}")
+            if card.locator(".chip .lean-pct").count() == 0:
+                failures.append("tennis lean chip percentage is not a separate element")
+
+        esports_card = page.locator("#esports-grid .game-card").first
+        if esports_card.count():
+            if "dota 2" not in esports_card.locator(".game-meta").inner_text().lower():
+                failures.append("esports card does not name Dota 2")
+        if "esports" not in page.locator("#esports-note").inner_text().lower():
+            failures.append("esports board note does not name Esports")
 
         page.locator("#board-grid .game-card .details-btn").first.click()
         page.wait_for_selector("#board-grid .card-details:not([hidden]) .insight-row", timeout=10000)

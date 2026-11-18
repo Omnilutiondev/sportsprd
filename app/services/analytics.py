@@ -209,6 +209,43 @@ def data_quality(conn) -> dict:
     ).fetchone()["n"]
     add("missing_scores", "ok" if missing == 0 else "fail", f"{missing} completed events without a score")
 
+    from datetime import datetime, timedelta, timezone
+
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
+    nhl_finals = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE sport = 'hockey' AND league = 'NHL' "
+        "AND is_final = 1 AND start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    nhl_stats = conn.execute(
+        "SELECT COUNT(*) AS n FROM hockey_game_stats s JOIN events e ON e.id = s.event_id "
+        "WHERE e.sport = 'hockey' AND e.league = 'NHL' AND e.is_final = 1 "
+        "AND e.start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    ratio = (nhl_stats / nhl_finals) if nhl_finals else 1.0
+    add(
+        "hockey_game_stats",
+        "ok" if ratio >= 0.8 else "warn",
+        f"{nhl_stats}/{nhl_finals} recent NHL finals with period, first-goal and shot detail",
+    )
+    vb_finals = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    vb_points = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc >= ? AND score_detail LIKE '%linescores%'",
+        (cutoff,),
+    ).fetchone()["n"]
+    vb_ratio = (vb_points / vb_finals) if vb_finals else 1.0
+    add(
+        "volleyball_linescores",
+        "ok" if vb_ratio >= 0.8 else "warn",
+        f"{vb_points}/{vb_finals} recent volleyball finals with per-set point detail",
+    )
+
     future_final = conn.execute(
         "SELECT COUNT(*) AS n FROM events WHERE is_final = 1 AND start_time_utc > ?", (db.utcnow(),)
     ).fetchone()["n"]

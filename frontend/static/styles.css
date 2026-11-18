@@ -288,7 +288,14 @@ section[id] { scroll-margin-top: 84px; }
   display: grid; grid-template-columns: auto minmax(0, 1fr);
   gap: 6px var(--space-2); align-items: center; min-width: 0; width: 100%;
 }
-.card-meta .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.card-meta .chip {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  min-width: 0; max-width: 100%;
+}
+.card-meta .chip .lean-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card-meta .chip .lean-pct { flex: 0 0 auto; font-weight: 500; }
 .card-meta .fresh { grid-column: 1 / -1; }
 .card-actions {
   display: inline-flex; align-items: stretch; margin-left: 0; align-self: flex-start;

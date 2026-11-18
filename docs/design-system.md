@@ -43,14 +43,17 @@ internal market name.
 `align-items: stretch`. Cards fill the row height.
 
 ### Game card
-Order: time/league → matchup → win estimate → total estimate → confidence/lean
+Order: time/game or tour → matchup → win estimate → total estimate → confidence/lean
 footer → optional details. Cards use `--space-5` padding, `--radius-md`, and
-`height: 100%`. Long team and player names truncate with an ellipsis and keep a
-`title` attribute for the full name. Only one of Details, Factors or Reasoning
-may be open at a time; opening one closes the others and the active button says
-`Hide details`, `Hide factors` or `Hide reasoning`. An open card expands so its
-content is visible; closed cards keep the shared fixed height. The lean chip
-includes the lean confidence percentage.
+`height: 100%`. Long team and player names wrap inside the card and keep a
+`title` attribute for the full name. The meta line names the competition or game:
+tennis shows ATP/WTA, and the esports board shows Dota 2 in the card while the
+category stays Esports. Only one of Details, Factors or Reasoning may be open at
+a time; opening one closes the others and the active button says `Hide details`,
+`Hide factors` or `Hide reasoning`. An open card expands so its content is
+visible; closed cards keep the shared fixed height. The lean chip includes the
+lean confidence percentage. The name may truncate, but the percentage is a
+separate non-shrinking element so it is always visible.
 
 ### Filter bar
 Labels are mono uppercase; controls are pill-shaped with the same height. The

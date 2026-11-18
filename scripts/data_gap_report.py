@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +41,37 @@ def _coverage(conn) -> dict:
                 "SELECT COUNT(*) n FROM events WHERE sport = 'tennis' AND is_final = 1 AND surface IS NULL"
             ).fetchone()["n"]
     return result
+
+
+def _phase1_coverage(conn) -> dict:
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
+    nhl_finals = conn.execute(
+        "SELECT COUNT(*) n FROM events WHERE sport = 'hockey' AND league = 'NHL' "
+        "AND is_final = 1 AND start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    nhl_stats = conn.execute(
+        "SELECT COUNT(*) n FROM hockey_game_stats s JOIN events e ON e.id = s.event_id "
+        "WHERE e.sport = 'hockey' AND e.league = 'NHL' AND e.is_final = 1 "
+        "AND e.start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    vb_finals = conn.execute(
+        "SELECT COUNT(*) n FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc >= ?",
+        (cutoff,),
+    ).fetchone()["n"]
+    vb_lines = conn.execute(
+        "SELECT COUNT(*) n FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc >= ? AND score_detail LIKE '%linescores%'",
+        (cutoff,),
+    ).fetchone()["n"]
+    return {
+        "nhl_finals": nhl_finals,
+        "nhl_with_game_stats": nhl_stats,
+        "volleyball_finals": vb_finals,
+        "volleyball_with_linescores": vb_lines,
+    }
 
 
 def _tennis_stats(conn) -> dict:
@@ -139,6 +170,10 @@ def _markdown(payload: dict) -> str:
             f"| {sport} | {row['n']} | {row['first']} | {row['last']} | "
             f"{row['missing_scores']} | {row['missing_detail']} |"
         )
+    lines.extend(["", "## Phase 1 detail coverage", ""])
+    phase1 = payload["phase1"]
+    lines.append(f"- NHL finals with period/first-goal/shot detail: {phase1['nhl_with_game_stats']}/{phase1['nhl_finals']}")
+    lines.append(f"- Volleyball finals with per-set point detail: {phase1['volleyball_with_linescores']}/{phase1['volleyball_finals']}")
     lines.extend(["", "## Tennis stats coverage", ""])
     for row in payload["tennis_stats"]["months"]:
         lines.append(
@@ -166,6 +201,7 @@ def main() -> int:
         payload = {
             "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "coverage": _coverage(conn),
+            "phase1": _phase1_coverage(conn),
             "tennis_stats": _tennis_stats(conn),
             "advanced_facts": _advanced_facts(conn),
             "labels": _labels(conn),

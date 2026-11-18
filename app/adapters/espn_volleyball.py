@@ -32,6 +32,15 @@ def _competitors(competition: dict) -> tuple[dict | None, dict | None]:
     return home, away
 
 
+def _linescores(competitor: dict) -> list[str]:
+    values = []
+    for row in competitor.get("linescores") or []:
+        value = row.get("displayValue", row.get("value"))
+        if value is not None:
+            values.append(str(value))
+    return values
+
+
 def _team(conn, competitor: dict, now: str) -> str:
     team = competitor.get("team") or {}
     team_id = f"espn-{team.get('id')}"
@@ -79,12 +88,19 @@ def ingest_day(conn, day: str) -> dict:
             start = event.get("date") or competition.get("date")
             season = str((event.get("season") or {}).get("year") or (start or "")[:4])
             venue = (competition.get("venue") or {}).get("fullName")
+            home_lines = _linescores(home)
+            away_lines = _linescores(away)
             detail = json.dumps(
                 {
                     "source": SOURCE,
                     "status": status.get("name"),
                     "neutral_site": bool(competition.get("neutralSite")),
                     "sets": [home.get("score"), away.get("score")] if final else None,
+                    "linescores": (
+                        {"home": home_lines, "away": away_lines}
+                        if home_lines or away_lines
+                        else None
+                    ),
                 }
             )
             existing = conn.execute("SELECT is_final, start_time_utc FROM events WHERE id = ?", (event_id,)).fetchone()

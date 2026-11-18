@@ -30,7 +30,7 @@ that file still apply.
 
 | Source | Used for | Access | Cadence | Public display |
 |---|---|---|---|---|
-| NHL public API (`api-web.nhle.com`) | schedules, results, team summaries | free, no key | 30 min ingest; 12 h stats | schedules, scores, team stats |
+| NHL public API (`api-web.nhle.com`) | schedules, results, team summaries, period scores, first goal, shots | free, no key | 30 min ingest; 6 h game stats; 12 h team stats | schedules, scores, period/first-goal/shot detail |
 | SHL, Liiga, DEL public APIs | European schedules, results, Liiga xG | free, no key | 24 h | schedules, scores, region filters |
 | MoneyPuck open data | 5v5 xG%, Corsi, goalie GSAE | free CSV | 24 h | xG and goalie-quality checks |
 | DailyFaceoff | projected lines, starting goalies, injuries | free web | 6 h | starter confirmation, top-line and availability checks |
@@ -43,7 +43,7 @@ that file still apply.
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
 | Flashscore | live scores, results and match stats | free web | on demand | source notes |
 | Ultimate Tennis Statistics | ratings, surface splits, H2H and match logs | free web | on demand | source notes |
-| ESPN public scoreboard | NCAA women's volleyball fixtures/results | free, no key | 6 h | fixtures, scores |
+| ESPN public scoreboard | NCAA women's volleyball fixtures/results, per-set point linescores | free, no key | 6 h | fixtures, scores, first-set and point-total detail |
 | NCAA API (henrygd mirror) | team and individual volleyball statistics, heights, positions | free, no key, 5 req/s | 24 h | setter, libero, height, serve, transition checks |
 | VolleyMetrics | advanced volleyball metrics via federation portals | free portals; direct access resets | on demand | future advanced checks |
 | OpenDota | Dota 2 match details, drafts, objectives, economy | free, no key | 24 h | side, patch, objective, economy and ban checks |

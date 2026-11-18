@@ -44,7 +44,21 @@ function modelVersionLabel(version) {
   const sport = match[1][0].toUpperCase() + match[1].slice(1);
   return `${sport} ${marketLabel(match[2]).toLowerCase()} · ${match[3].replace("T", " ")}`;
 }
-const shortTeam = (name, abbrev) => (abbrev ? String(abbrev).toUpperCase() : name || "—");
+function leanTeam(name, abbrev, sport) {
+  if (abbrev) return String(abbrev).toUpperCase();
+  const text = String(name || "").trim();
+  if (!text) return "—";
+  if (sport === "tennis") {
+    const parts = text.split(/\s+/);
+    return parts[parts.length - 1];
+  }
+  return text;
+}
+
+function gameLabel(event) {
+  if (event.sport === "esports") return "Dota 2";
+  return event.league || "—";
+}
 
 function displayName(name, abbrev) {
   const text = String(name || "").trim();
@@ -526,7 +540,10 @@ function gameCard(event, ml, totals) {
   return el("article", { class: "game-card" },
     el("div", { class: "game-meta" },
       el("span", { class: "time", text: when(event.start_time_utc) }),
-      el("span", { text: event.league || "—" }),
+      el("span", {
+        text: gameLabel(event),
+        title: event.sport === "esports" && event.league ? event.league : null,
+      }),
     ),
     el("div", { class: "matchup" },
       el("div", { class: `team away${lean === "away" ? " favoured" : ""}`, title: `Away: ${awayName || away}` },
@@ -561,10 +578,15 @@ function gameCard(event, ml, totals) {
           title: lean
             ? `${lean === "home" ? home : away}${leanConfidence !== null ? ` · ${pct(leanConfidence)} lean confidence` : ""}`
             : "No combined lean",
-          text: lean
-            ? `Lean: ${shortTeam(lean === "home" ? home : away, lean === "home" ? event.home_abbrev : event.away_abbrev)}${leanConfidence !== null ? ` · ${pct(leanConfidence)}` : ""}`
-            : "No lean",
-        }),
+        },
+          el("span", {
+            class: "lean-name",
+            text: lean
+              ? `Lean: ${leanTeam(lean === "home" ? home : away, lean === "home" ? event.home_abbrev : event.away_abbrev, event.sport)}`
+              : "No lean",
+          }),
+          lean && leanConfidence !== null ? el("b", { class: "lean-pct", text: pct(leanConfidence) }) : null,
+        ),
         el("span", { class: "fresh", text: `updated ${ago(event.freshness_seconds)}` }),
       ),
       el("div", { class: "card-actions", role: "group", "aria-label": "Event views" },
@@ -581,7 +603,7 @@ const BOARD_IDS = {
   hockey: { grid: "#board-grid", note: "#board-note", count: "#board-count", filters: "#board-filters", competition: "#board-competition", region: "#board-region", label: "Hockey" },
   tennis: { grid: "#tennis-grid", note: "#tennis-note", count: "#tennis-count", filters: "#tennis-filters", competition: "#tennis-competition", region: "#tennis-region", label: "Tennis" },
   volleyball: { grid: "#volleyball-grid", note: "#volleyball-note", count: "#volleyball-count", filters: "#volleyball-filters", competition: "#volleyball-competition", region: "#volleyball-region", label: "Volleyball" },
-  esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", competition: "#esports-competition", region: "#esports-region", label: "Dota 2" },
+  esports: { grid: "#esports-grid", note: "#esports-note", count: "#esports-count", filters: "#esports-filters", competition: "#esports-competition", region: "#esports-region", label: "Esports" },
 };
 const BOARDS = {};
 
@@ -712,7 +734,8 @@ function renderBoard(sport) {
     return;
   }
 
-  $(ids.note).textContent = `${ids.label} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean`;
+  const game = sport === "esports" ? " · Dota 2" : "";
+  $(ids.note).textContent = `${ids.label}${game} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean`;
   for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
     const fresh = m.data_freshness_seconds;
     const card = gameCard(event, m, t);

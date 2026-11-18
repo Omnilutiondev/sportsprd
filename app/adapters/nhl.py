@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 from datetime import date, timedelta
@@ -200,3 +201,117 @@ def backfill(conn, start: date, end: date | None = None, client: NHLClient | Non
 def fetch_upcoming(conn, client: NHLClient | None = None) -> dict:
     client = client or NHLClient()
     return backfill(conn, date.today() - timedelta(days=2), date.today() + timedelta(days=14), client)
+
+
+def _period_scores(plays: list[dict], home_id: int | None, away_id: int | None):
+    periods: dict[int, dict[str, int]] = {}
+    first_goal = None
+    for play in plays:
+        if play.get("typeDescKey") != "goal":
+            continue
+        descriptor = play.get("periodDescriptor") or {}
+        if descriptor.get("periodType") == "SO":
+            continue
+        period = int(descriptor.get("number") or 0)
+        details = play.get("details") or {}
+        team_id = details.get("eventOwnerTeamId")
+        if period <= 0 or team_id is None:
+            continue
+        if first_goal is None:
+            first_goal = f"nhl-{team_id}"
+        row = periods.setdefault(period, {"home": 0, "away": 0})
+        if home_id is not None and int(team_id) == int(home_id):
+            row["home"] += 1
+        elif away_id is not None and int(team_id) == int(away_id):
+            row["away"] += 1
+    ordered = [
+        {"period": period, "home": values["home"], "away": values["away"]}
+        for period, values in sorted(periods.items())
+    ]
+    return ordered, first_goal
+
+
+def fetch_game_stats(conn, event_id: str, client: NHLClient | None = None) -> dict | None:
+    client = client or NHLClient()
+    game_id = event_id.removeprefix("nhl-")
+    box = client._get(f"/v1/gamecenter/{game_id}/boxscore")
+    play_by_play = client._get(f"/v1/gamecenter/{game_id}/play-by-play")
+    home = box.get("homeTeam") or {}
+    away = box.get("awayTeam") or {}
+    periods, first_goal = _period_scores(
+        play_by_play.get("plays") or [], home.get("id"), away.get("id")
+    )
+    regulation_home = sum(row["home"] for row in periods if row["period"] <= 3)
+    regulation_away = sum(row["away"] for row in periods if row["period"] <= 3)
+    last_period_type = (box.get("gameOutcome") or {}).get("lastPeriodType") or (
+        play_by_play.get("gameOutcome") or {}
+    ).get("lastPeriodType")
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO hockey_game_stats "
+            "(event_id, period_scores, first_goal_team_id, home_shots, away_shots, "
+            "regulation_home_score, regulation_away_score, last_period_type, source, source_url, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET "
+            "period_scores = excluded.period_scores, first_goal_team_id = excluded.first_goal_team_id, "
+            "home_shots = excluded.home_shots, away_shots = excluded.away_shots, "
+            "regulation_home_score = excluded.regulation_home_score, "
+            "regulation_away_score = excluded.regulation_away_score, "
+            "last_period_type = excluded.last_period_type, updated_at = excluded.updated_at",
+            (
+                event_id,
+                json.dumps(periods),
+                first_goal,
+                home.get("sog"),
+                away.get("sog"),
+                regulation_home,
+                regulation_away,
+                last_period_type,
+                SOURCE,
+                f"https://api-web.nhle.com/v1/gamecenter/{game_id}/boxscore",
+                now,
+            ),
+        )
+    return {
+        "event_id": event_id,
+        "periods": len(periods),
+        "first_goal_team_id": first_goal,
+        "home_shots": home.get("sog"),
+        "away_shots": away.get("sog"),
+        "regulation": [regulation_home, regulation_away],
+        "last_period_type": last_period_type,
+    }
+
+
+def refresh_game_stats(
+    conn,
+    days_back: int = 14,
+    limit: int = 500,
+    force: bool = False,
+    client: NHLClient | None = None,
+) -> dict:
+    client = client or NHLClient()
+    client.on_attempt = lambda operation, status, latency_ms, detail=None: journal.record_provider_attempt(
+        conn, "nhl-api", operation, status, latency_ms, detail
+    )
+    since = (date.today() - timedelta(days=days_back)).isoformat()
+    clause = "" if force else " AND NOT EXISTS (SELECT 1 FROM hockey_game_stats s WHERE s.event_id = e.id)"
+    rows = conn.execute(
+        "SELECT e.id FROM events e WHERE e.sport = 'hockey' AND e.league = 'NHL' "
+        "AND e.is_final = 1 AND e.start_time_utc >= ?"
+        f"{clause} ORDER BY e.start_time_utc DESC LIMIT ?",
+        (f"{since}T00:00:00Z", limit),
+    ).fetchall()
+    fetched = failed = 0
+    errors: list[str] = []
+    for row in rows:
+        try:
+            fetch_game_stats(conn, row["id"], client)
+            fetched += 1
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            if len(errors) < 3:
+                errors.append(f"{row['id']}: {str(exc)[:120]}")
+        time.sleep(client.pause)
+    log.info("nhl_game_stats", extra={"status": "ok", "event_id": str(fetched)})
+    return {"candidates": len(rows), "fetched": fetched, "failed": failed, "errors": errors}

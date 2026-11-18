@@ -55,6 +55,7 @@ TABLES = [
     "retraining_runs",
     "live_calibrators",
     "hockey_team_seasons",
+    "hockey_game_stats",
 ]
 
 

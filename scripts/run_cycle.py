@@ -94,6 +94,18 @@ def _nhl_stats_job(conn, payload):
     return result
 
 
+def _nhl_game_stats_job(conn, payload):
+    if not _due(conn, "nhl_game_stats", 6):
+        return {"skipped": True}
+    try:
+        result = nhl.refresh_game_stats(conn, days_back=10, limit=300)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "nhl_game_stats", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "nhl_game_stats", result)
+    return result
+
+
 def _ncaa_volleyball_job(conn, payload):
     if not _due(conn, "ncaa_volleyball_stats", 24):
         return {"skipped": True}
@@ -326,6 +338,7 @@ def main() -> int:
                 "tennis_fixtures",
                 "rundown",
                 "nhl_stats",
+                "nhl_game_stats",
                 "moneypuck",
                 "europe_hockey",
                 "ncaa_volleyball",
@@ -361,6 +374,7 @@ def main() -> int:
                 "tennis_fixtures": handler("tennis_fixtures", _tennis_fixtures_job),
                 "rundown": handler("rundown", _rundown_job),
                 "nhl_stats": handler("nhl_stats", _nhl_stats_job),
+                "nhl_game_stats": handler("nhl_game_stats", _nhl_game_stats_job),
                 "moneypuck": handler("moneypuck", _moneypuck_job),
                 "europe_hockey": handler("europe_hockey", _europe_hockey_job),
                 "ncaa_volleyball": handler("ncaa_volleyball", _ncaa_volleyball_job),

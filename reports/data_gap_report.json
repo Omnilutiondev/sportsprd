@@ -5,14 +5,14 @@
         "games": 11
       },
       "present": true,
-      "updated_at": "2026-11-17T13:35:34Z"
+      "updated_at": "2026-11-18T01:37:27Z"
     },
     "dailyfaceoff_lines": {
       "counts": {
         "teams": 32
       },
       "present": true,
-      "updated_at": "2026-11-17T13:35:34Z"
+      "updated_at": "2026-11-18T01:37:27Z"
     },
     "moneypuck_goalie_stats": {
       "counts": {
@@ -20,7 +20,7 @@
         "season": 2026
       },
       "present": true,
-      "updated_at": "2026-11-17T13:56:26Z"
+      "updated_at": "2026-11-18T06:40:00Z"
     },
     "moneypuck_history": {
       "counts": {},
@@ -33,80 +33,88 @@
         "teams": 32
       },
       "present": true,
-      "updated_at": "2026-11-17T13:56:26Z"
+      "updated_at": "2026-11-18T06:40:00Z"
     },
     "ncaa_volleyball_players": {
       "counts": {
         "teams": 331
       },
       "present": true,
-      "updated_at": "2026-11-17T05:02:06Z"
+      "updated_at": "2026-11-18T05:10:36Z"
     },
     "ncaa_volleyball_stats": {
       "counts": {
         "teams": 343
       },
       "present": true,
-      "updated_at": "2026-11-17T05:02:06Z"
+      "updated_at": "2026-11-18T05:10:36Z"
     },
     "opendota_profiles": {
       "counts": {
-        "profiles": 29
+        "profiles": 32
       },
       "present": true,
-      "updated_at": "2026-11-17T05:04:53Z"
+      "updated_at": "2026-11-18T05:15:12Z"
     },
     "tennis_surface_speed": {
       "counts": {
         "events": 62
       },
       "present": true,
-      "updated_at": "2026-11-17T05:04:55Z"
+      "updated_at": "2026-11-18T05:15:14Z"
     }
   },
   "coverage": {
     "esports": {
       "first": "2025-12-02T02:22:52Z",
-      "last": "2026-11-17T10:00:00Z",
+      "last": "2026-11-17T19:00:00Z",
       "missing_detail": 0,
       "missing_scores": 0,
-      "n": 8250
+      "n": 8261
     },
     "hockey": {
       "first": "2017-09-16T21:00:00Z",
-      "last": "2026-11-17T02:30:00Z",
-      "missing_detail": 13190,
+      "last": "2026-11-18T03:00:00Z",
+      "missing_detail": 13201,
       "missing_scores": 0,
-      "n": 13190
+      "n": 18803
     },
     "tennis": {
       "first": "2020-01-06T12:00:00Z",
-      "last": "2026-11-16T15:30:00Z",
+      "last": "2026-11-17T13:10:00Z",
       "missing_detail": 0,
       "missing_scores": 0,
-      "missing_surface": 174,
-      "n": 33629
+      "missing_surface": 179,
+      "n": 34370
     },
     "volleyball": {
       "first": "2024-08-27T23:00Z",
-      "last": "2026-11-17T02:00Z",
+      "last": "2026-11-18T03:30Z",
       "missing_detail": 0,
       "missing_scores": 0,
-      "n": 11321
+      "n": 11342
     }
   },
-  "generated_at": "2026-11-17T13:57:18.960661Z",
+  "generated_at": "2026-11-18T07:01:18.862057Z",
   "labels": {
     "esports_detail": [
       {
         "label": "other",
-        "n": 8250
+        "n": 8261
       }
     ],
     "hockey_detail": [
       {
+        "label": "OT",
+        "n": 3753
+      },
+      {
+        "label": "SO",
+        "n": 1849
+      },
+      {
         "label": "other",
-        "n": 13190
+        "n": 13201
       }
     ],
     "tennis_retirements": 1171,
@@ -124,30 +132,49 @@
         "surface": "Grass"
       },
       {
-        "n": 195,
+        "n": 388,
+        "surface": "hard"
+      },
+      {
+        "n": 211,
+        "surface": "grass"
+      },
+      {
+        "n": 205,
         "surface": null
+      },
+      {
+        "n": 137,
+        "surface": "clay"
       }
     ]
   },
+  "phase1": {
+    "nhl_finals": 408,
+    "nhl_with_game_stats": 408,
+    "volleyball_finals": 4694,
+    "volleyball_with_linescores": 4220
+  },
   "tennis_stats": {
     "events_with_stats": 33623,
-    "gap_months": [],
+    "gap_months": [
+      {
+        "events": 260,
+        "month": "2026-06",
+        "with_stats": 0
+      },
+      {
+        "events": 270,
+        "month": "2026-10",
+        "with_stats": 0
+      },
+      {
+        "events": 123,
+        "month": "2026-11",
+        "with_stats": 0
+      }
+    ],
     "months": [
-      {
-        "events": 519,
-        "month": "2025-01",
-        "with_stats": 519
-      },
-      {
-        "events": 613,
-        "month": "2025-02",
-        "with_stats": 613
-      },
-      {
-        "events": 539,
-        "month": "2025-03",
-        "with_stats": 539
-      },
       {
         "events": 401,
         "month": "2025-04",
@@ -214,12 +241,27 @@
         "with_stats": 414
       },
       {
-        "events": 560,
+        "events": 648,
         "month": "2026-05",
         "with_stats": 560
       },
       {
+        "events": 260,
+        "month": "2026-06",
+        "with_stats": 0
+      },
+      {
         "events": 6,
+        "month": "2026-08",
+        "with_stats": 0
+      },
+      {
+        "events": 270,
+        "month": "2026-10",
+        "with_stats": 0
+      },
+      {
+        "events": 123,
         "month": "2026-11",
         "with_stats": 0
       }

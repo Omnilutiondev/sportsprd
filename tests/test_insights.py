@@ -140,6 +140,69 @@ def test_hockey_without_feature_snapshot_keeps_published_wins(conn):
     assert "expected_goals" not in derived
 
 
+def test_hockey_period_first_goal_and_shot_outcomes(conn):
+    _seed_hockey(conn)
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE events SET is_final = 1, status = 'final', home_score = 4, away_score = 1 WHERE id = 'f1'"
+        )
+        conn.execute(
+            "INSERT INTO hockey_game_stats "
+            "(event_id, period_scores, first_goal_team_id, home_shots, away_shots, "
+            "regulation_home_score, regulation_away_score, last_period_type, source, updated_at) "
+            "VALUES ('f1', ?, 'A', 32, 24, 4, 1, 'REG', 'nhl-api', ?)",
+            (
+                json.dumps(
+                    [
+                        {"period": 1, "home": 2, "away": 0},
+                        {"period": 2, "home": 1, "away": 1},
+                        {"period": 3, "home": 1, "away": 0},
+                    ]
+                ),
+                now,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO hockey_game_stats "
+            "(event_id, period_scores, first_goal_team_id, home_shots, away_shots, "
+            "regulation_home_score, regulation_away_score, last_period_type, source, updated_at) "
+            "VALUES ('h1', '[]', 'A', 30, 28, 4, 2, 'REG', 'nhl-api', ?)",
+            (now,),
+        )
+    derived = insights.derived_insights(conn, "f1")
+    items = {item["label"]: item for item in derived["items"]}
+    expected = {
+        "First period: Bruins",
+        "First period: Rangers",
+        "First period draw",
+        "First period total over 1.5",
+        "First period total under 1.5",
+        "First goal: Bruins",
+        "First goal: Rangers",
+        "Bruins 30+ shots",
+        "Rangers 30+ shots",
+        "Total shots over 60.5",
+        "Total shots under 60.5",
+    }
+    assert expected <= set(items)
+    assert items["First period: Bruins"]["actual"] is True
+    assert items["First period: Rangers"]["actual"] is False
+    assert items["First period draw"]["actual"] is False
+    assert items["First period total over 1.5"]["actual"] is True
+    assert items["First period total under 1.5"]["actual"] is False
+    assert items["First goal: Bruins"]["actual"] is True
+    assert items["First goal: Rangers"]["actual"] is False
+    assert items["Draw after 60 minutes"]["actual"] is False
+    assert items["Bruins 30+ shots"]["actual"] is True
+    assert items["Rangers 30+ shots"]["actual"] is False
+    assert items["Total shots over 60.5"]["actual"] is False
+    assert items["Total shots under 60.5"]["actual"] is True
+    assert derived["period_scores"][0] == {"period": 1, "home": 2, "away": 0}
+    assert derived["expected_shots"]["home"] > 0
+    _assert_sorted(derived["items"])
+
+
 def _seed_tennis(conn, score_detail="6-2 7-6(4)", home_score=0, away_score=1, lean="home", confidence=0.4):
     now = db.utcnow()
     future = _future()
@@ -201,6 +264,7 @@ def test_tennis_set_counts_parse_score_detail():
     assert insights._tennis_set_counts("6-2 7-6(4)") == (2, 0)
     assert insights._tennis_set_counts("6-2 3-6 7-5") == (2, 1)
     assert insights._tennis_set_counts("6-7(4) 6-4 6-3") == (2, 1)
+    assert insights._tennis_set_counts("2-0 sets") == (2, 0)
     assert insights._tennis_set_counts("W/O") is None
     assert insights._tennis_set_counts(None) is None
 
@@ -260,6 +324,33 @@ def test_volleyball_expanded_set_markets(conn):
     assert items["Falcons wins"]["lean_aligned"] is True
     assert items["Eagles wins"]["lean_aligned"] is False
     assert items["Match goes 4 sets"]["lean_aligned"] is False
+
+
+def test_volleyball_point_linescores_drive_first_set_and_totals(conn):
+    _seed_volleyball(conn)
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE events SET score_detail = ? WHERE id = 'v1'",
+            (
+                json.dumps(
+                    {
+                        "sets": [3, 1],
+                        "linescores": {
+                            "home": ["25", "22", "25", "25"],
+                            "away": ["20", "25", "20", "18"],
+                        },
+                    }
+                ),
+            ),
+        )
+    derived = insights.derived_insights(conn, "v1")
+    items = {item["label"]: item for item in derived["items"]}
+    assert items["First set: Falcons"]["actual"] is True
+    assert items["First set: Eagles"]["actual"] is False
+    assert items["Total points over 139.5"]["actual"] is True
+    assert items["Total points under 139.5"]["actual"] is False
+    assert derived["expected_points"] > 139.5
+    _assert_sorted(derived["items"])
 
 
 def _seed_esports(conn, best_of="Bo3", home_maps=2, away_maps=1, lean="away", confidence=0.25):

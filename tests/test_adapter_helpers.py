@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from app.adapters import moneypuck, ncaa_volleyball, pandascore, tennis
+from app.adapters import espn_volleyball, moneypuck, ncaa_volleyball, nhl, pandascore, tennis
 from app.services import poisson
 
 
@@ -107,6 +108,100 @@ def test_tennis_event_id_and_int_helper():
     assert tennis._event_id("atp", row) == "tennis-atp-2024-001-7-20240115"
     assert tennis._int(3.0) == 3
     assert tennis._int(float("nan")) is None
+
+
+def test_nhl_period_scores_skip_shootout():
+    plays = [
+        {"typeDescKey": "goal", "periodDescriptor": {"number": 1, "periodType": "REG"}, "details": {"eventOwnerTeamId": 1}},
+        {"typeDescKey": "goal", "periodDescriptor": {"number": 1, "periodType": "REG"}, "details": {"eventOwnerTeamId": 1}},
+        {"typeDescKey": "goal", "periodDescriptor": {"number": 2, "periodType": "REG"}, "details": {"eventOwnerTeamId": 2}},
+        {"typeDescKey": "goal", "periodDescriptor": {"number": 5, "periodType": "SO"}, "details": {"eventOwnerTeamId": 2}},
+    ]
+    periods, first_goal = nhl._period_scores(plays, 1, 2)
+    assert first_goal == "nhl-1"
+    assert periods == [
+        {"period": 1, "home": 2, "away": 0},
+        {"period": 2, "home": 0, "away": 1},
+    ]
+
+
+def test_nhl_fetch_game_stats_stores_periods_first_goal_and_shots(conn):
+    class FakeClient:
+        def _get(self, path):
+            if path.endswith("/boxscore"):
+                return {
+                    "homeTeam": {"id": 1, "sog": 31},
+                    "awayTeam": {"id": 2, "sog": 24},
+                    "gameOutcome": {"lastPeriodType": "REG"},
+                }
+            return {
+                "plays": [
+                    {"typeDescKey": "goal", "periodDescriptor": {"number": 1, "periodType": "REG"}, "details": {"eventOwnerTeamId": 1}},
+                    {"typeDescKey": "goal", "periodDescriptor": {"number": 2, "periodType": "REG"}, "details": {"eventOwnerTeamId": 2}},
+                    {"typeDescKey": "goal", "periodDescriptor": {"number": 3, "periodType": "REG"}, "details": {"eventOwnerTeamId": 1}},
+                ]
+            }
+
+    result = nhl.fetch_game_stats(conn, "nhl-123", FakeClient())
+    assert result["periods"] == 3
+    assert result["first_goal_team_id"] == "nhl-1"
+    assert result["regulation"] == [2, 1]
+    row = conn.execute("SELECT * FROM hockey_game_stats WHERE event_id = 'nhl-123'").fetchone()
+    assert row["home_shots"] == 31
+    assert row["away_shots"] == 24
+    assert row["last_period_type"] == "REG"
+
+
+def test_espn_volleyball_ingest_keeps_point_linescores(conn, monkeypatch):
+    monkeypatch.setattr(
+        espn_volleyball,
+        "_get",
+        lambda day: {
+            "events": [
+                {
+                    "id": "401",
+                    "date": "2026-11-16T17:00Z",
+                    "season": {"year": 2026},
+                    "competitions": [
+                        {
+                            "status": {"type": {"completed": True, "state": "post", "name": "STATUS_FINAL"}},
+                            "venue": {"fullName": "Test Hall"},
+                            "competitors": [
+                                {
+                                    "homeAway": "home",
+                                    "team": {"id": "1", "displayName": "Falcons", "abbreviation": "FAL"},
+                                    "score": "3",
+                                    "linescores": [
+                                        {"displayValue": "25"},
+                                        {"displayValue": "22"},
+                                        {"displayValue": "25"},
+                                        {"displayValue": "25"},
+                                    ],
+                                },
+                                {
+                                    "homeAway": "away",
+                                    "team": {"id": "2", "displayName": "Eagles", "abbreviation": "EAG"},
+                                    "score": "1",
+                                    "linescores": [
+                                        {"displayValue": "20"},
+                                        {"displayValue": "25"},
+                                        {"displayValue": "20"},
+                                        {"displayValue": "18"},
+                                    ],
+                                },
+                            ],
+                        }
+                    ],
+                }
+            ]
+        },
+    )
+    result = espn_volleyball.ingest_day(conn, "20261116")
+    assert result["inserted"] == 1
+    row = conn.execute("SELECT score_detail FROM events WHERE id = 'espn-vb-401'").fetchone()
+    detail = json.loads(row["score_detail"])
+    assert detail["linescores"]["home"] == ["25", "22", "25", "25"]
+    assert detail["linescores"]["away"] == ["20", "25", "20", "18"]
 
 
 def test_poisson_cdf_and_model_output_shape():

@@ -1,6 +1,6 @@
 # sportsprd
 
-Calibrated statistical estimates for hockey, tennis, NCAA women's volleyball and Dota 2, published before the result and scored after it. No odds, no picks, no recommendations.
+Calibrated statistical estimates for hockey, tennis, NCAA women's volleyball and esports (Dota 2), published before the result and scored after it. No odds, no picks, no recommendations.
 
 Live at https://omnilutioncorp.clodhost.com/sportsprd/
 
