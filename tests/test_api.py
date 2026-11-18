@@ -135,6 +135,14 @@ def test_predictions_flag_uncalibrated_competitions(client, conn):
     assert body["predictions"][0]["warning"]
 
 
+def test_status_counts_only_upcoming_published(client, conn):
+    _seed(conn)
+    assert client.get("/api/v1/status").json()["published_predictions"] == 1
+    with db.tx(conn):
+        conn.execute("UPDATE events SET start_time_utc = '2020-01-01T00:00:00Z' WHERE id = 'e1'")
+    assert client.get("/api/v1/status").json()["published_predictions"] == 0
+
+
 def test_models_endpoint(client, conn):
     _seed(conn)
     body = client.get("/api/v1/models").json()

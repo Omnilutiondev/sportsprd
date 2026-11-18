@@ -339,6 +339,25 @@ def data_quality(conn) -> dict:
     ).fetchone()["n"]
     add("duplicate_predictions", "ok" if dupes == 0 else "warn", f"{dupes} event/market pairs with more than one open prediction")
 
+    from . import event_merge
+
+    repeats = event_merge.summary(conn)
+    add(
+        "merged_events",
+        "ok" if repeats["published_pairs"] == 0 else "fail",
+        f"{repeats['published_pairs']} repeated fixture pairs still published",
+    )
+    add(
+        "repeat_fixtures",
+        "ok" if repeats["repeat_groups"] == 0 else "warn",
+        f"{repeats['repeat_groups']} upcoming fixture groups with more than one event",
+    )
+    add(
+        "placeholder_events",
+        "ok" if repeats["placeholder_events"] == 0 else "warn",
+        f"{repeats['placeholder_events']} upcoming events still have TBD teams",
+    )
+
     models = conn.execute(
         "SELECT * FROM ("
         "  SELECT *, ROW_NUMBER() OVER (PARTITION BY sport, market ORDER BY trained_at DESC) AS rn"
@@ -367,17 +386,27 @@ def data_quality(conn) -> dict:
 
 
 def coverage(conn) -> dict:
+    clean = (
+        "e.merged_into IS NULL "
+        "AND (th.name IS NULL OR th.name NOT LIKE 'TBD%') "
+        "AND (ta.name IS NULL OR ta.name NOT LIKE 'TBD%')"
+    )
     sports = [
         dict(r)
         for r in conn.execute(
-            "SELECT sport, COUNT(*) AS events, SUM(is_final) AS finals, MIN(start_time_utc) AS first_event, "
-            "MAX(start_time_utc) AS last_event FROM events GROUP BY sport ORDER BY sport"
+            "SELECT e.sport, COUNT(*) AS events, SUM(e.is_final) AS finals, "
+            "MIN(e.start_time_utc) AS first_event, MAX(e.start_time_utc) AS last_event "
+            "FROM events e LEFT JOIN teams th ON th.id = e.home_team_id "
+            "LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            f"WHERE {clean} GROUP BY e.sport ORDER BY e.sport"
         ).fetchall()
     ]
     upcoming = [
         dict(r)
         for r in conn.execute(
-            "SELECT sport, COUNT(*) AS n FROM events WHERE is_final = 0 AND start_time_utc >= ? GROUP BY sport",
+            "SELECT e.sport, COUNT(*) AS n FROM events e "
+            "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            f"WHERE {clean} AND e.is_final = 0 AND e.start_time_utc >= ? GROUP BY e.sport",
             (db.utcnow(),),
         ).fetchall()
     ]
@@ -388,6 +417,8 @@ def coverage(conn) -> dict:
             "COUNT(*) AS events, SUM(e.is_final) AS finals, MIN(e.start_time_utc) AS first_event, "
             "MAX(e.start_time_utc) AS last_event "
             "FROM events e LEFT JOIN competitions c ON c.id = e.competition_id "
+            "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            f"WHERE {clean} "
             "GROUP BY e.sport, e.competition_id, e.region, e.country "
             "ORDER BY e.sport, e.region, e.competition_id"
         ).fetchall()
@@ -395,9 +426,11 @@ def coverage(conn) -> dict:
     by_region = [
         dict(r)
         for r in conn.execute(
-            "SELECT sport, COALESCE(region, 'Global') AS region, COUNT(*) AS events, "
-            "SUM(is_final) AS finals FROM events GROUP BY sport, COALESCE(region, 'Global') "
-            "ORDER BY sport, region"
+            "SELECT e.sport, COALESCE(e.region, 'Global') AS region, COUNT(*) AS events, "
+            "SUM(e.is_final) AS finals FROM events e "
+            "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
+            f"WHERE {clean} GROUP BY e.sport, COALESCE(e.region, 'Global') "
+            "ORDER BY e.sport, region"
         ).fetchall()
     ]
     return {

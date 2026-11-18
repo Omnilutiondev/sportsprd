@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import aihl, dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown, volleyball_australia  # noqa: E402
-from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, settlement  # noqa: E402
+from app.services import context_signals, event_merge, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -167,6 +167,18 @@ def _reconcile_job(conn, payload):
         game.set_fact(conn, "reconcile_results", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
     game.set_fact(conn, "reconcile_results", result)
+    return result
+
+
+def _merge_job(conn, payload):
+    if not _due(conn, "merge_events", 1):
+        return {"skipped": True}
+    try:
+        result = event_merge.merge_repeated_events(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "merge_events", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "merge_events", result)
     return result
 
 
@@ -402,6 +414,7 @@ def main() -> int:
                 "classify",
                 "settle",
                 "reconcile",
+                "merge_events",
                 "predict",
                 "evidence",
             ):
@@ -441,6 +454,7 @@ def main() -> int:
                 "classify": handler("classify", _classify_job),
                 "settle": handler("settle", lambda c, p: settlement.settle(c)),
                 "reconcile": handler("reconcile", _reconcile_job),
+                "merge_events": handler("merge_events", _merge_job),
                 "predict": handler("predict", lambda c, p: predictions.generate(c)),
                 "evidence": handler("evidence", lambda c, p: evidence.refresh(c)),
             }

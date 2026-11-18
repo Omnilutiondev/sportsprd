@@ -181,7 +181,14 @@ def generate(conn, horizon_days: int = 10) -> dict:
         events = [
             dict(r)
             for r in conn.execute(
-                "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+                "SELECT e.* FROM events e "
+                "LEFT JOIN teams th ON th.id = e.home_team_id "
+                "LEFT JOIN teams ta ON ta.id = e.away_team_id "
+                "WHERE e.sport = ? AND e.merged_into IS NULL "
+                "AND (th.name IS NULL OR th.name NOT LIKE 'TBD%') "
+                "AND (ta.name IS NULL OR ta.name NOT LIKE 'TBD%') "
+                "ORDER BY e.start_time_utc",
+                (sport,),
             ).fetchall()
         ]
         event_by_id = {e["id"]: e for e in events}

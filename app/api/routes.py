@@ -50,7 +50,9 @@ def competitions(
         rows = conn.execute(
             "SELECT c.*, COUNT(e.id) AS events, "
             "SUM(CASE WHEN e.is_final = 1 THEN 1 ELSE 0 END) AS finals "
-            "FROM competitions c LEFT JOIN events e ON e.competition_id = c.id "
+            "FROM competitions c LEFT JOIN events e ON e.competition_id = c.id AND e.merged_into IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM teams th WHERE th.id = e.home_team_id AND th.name LIKE 'TBD%') "
+            "AND NOT EXISTS (SELECT 1 FROM teams ta WHERE ta.id = e.away_team_id AND ta.name LIKE 'TBD%') "
             f"WHERE {' AND '.join(clauses)} "
             "GROUP BY c.id ORDER BY c.sport, c.region, c.name",
             params,
@@ -70,7 +72,7 @@ def events(
     limit: int = Query(50, ge=1, le=200),
 ):
     now = _iso(datetime.now(timezone.utc))
-    clauses = ["e.sport = ?"]
+    clauses = ["e.sport = ?", "e.merged_into IS NULL"]
     params: list = [sport]
     if competition:
         clauses.append("e.competition_id = ?")
@@ -82,9 +84,15 @@ def events(
         clauses.append("e.country = ?")
         params.append(country)
     if status == "upcoming":
-        clauses.append("is_final = 0 AND start_time_utc >= ?")
+        clauses.append("e.is_final = 0 AND e.start_time_utc >= ?")
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM teams th WHERE th.id = e.home_team_id AND th.name LIKE 'TBD%')"
+        )
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM teams ta WHERE ta.id = e.away_team_id AND ta.name LIKE 'TBD%')"
+        )
         params.append(now)
-        order = "start_time_utc ASC"
+        order = "e.start_time_utc ASC"
     elif status == "recent":
         clauses.append("is_final = 1")
         order = "start_time_utc DESC"
@@ -115,7 +123,7 @@ def predictions(
     limit: int = Query(60, ge=1, le=200),
 ):
     now = _iso(datetime.now(timezone.utc))
-    clauses = ["p.sport = ?"]
+    clauses = ["p.sport = ?", "e.merged_into IS NULL"]
     params: list = [sport]
     if competition:
         clauses.append("e.competition_id = ?")
@@ -453,13 +461,19 @@ def status():
         row = conn.execute(
             "SELECT MAX(updated_at) AS last_ingest FROM events WHERE is_final = 1"
         ).fetchone()
+        now = db.utcnow()
         published = conn.execute(
-            "SELECT COUNT(*) AS n FROM predictions WHERE status = 'published'"
+            "SELECT COUNT(*) AS n FROM predictions p JOIN events e ON e.id = p.event_id "
+            "WHERE p.status = 'published' AND e.start_time_utc >= ? AND e.merged_into IS NULL",
+            (now,),
         ).fetchone()["n"]
         settled = conn.execute("SELECT COUNT(*) AS n FROM settlements").fetchone()["n"]
         upcoming = conn.execute(
-            "SELECT COUNT(*) AS n FROM events WHERE is_final = 0 AND start_time_utc >= ?",
-            (db.utcnow(),),
+            "SELECT COUNT(*) AS n FROM events e "
+            "JOIN teams th ON th.id = e.home_team_id JOIN teams ta ON ta.id = e.away_team_id "
+            "WHERE e.is_final = 0 AND e.start_time_utc >= ? AND e.merged_into IS NULL "
+            "AND th.name NOT LIKE 'TBD%' AND ta.name NOT LIKE 'TBD%'",
+            (now,),
         ).fetchone()["n"]
         return {
             "last_ingest": row["last_ingest"],

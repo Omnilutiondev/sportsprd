@@ -663,6 +663,8 @@ def _tennis_sets(conn, event) -> dict | None:
     home = event["home_name"] or "Player A"
     away = event["away_name"] or "Player B"
     counts = _tennis_set_counts(event.get("score_detail"))
+    if counts is None and event.get("home_score") is not None and event.get("away_score") is not None:
+        counts = (int(event["home_score"]), int(event["away_score"]))
     if (
         counts is not None
         and event.get("home_score") is not None

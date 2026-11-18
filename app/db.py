@@ -10,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 def utcnow() -> str:
@@ -224,6 +224,7 @@ def init_db(path: Path | None = None) -> None:
                 ("competition_id", "TEXT"),
                 ("region", "TEXT"),
                 ("country", "TEXT"),
+                ("merged_into", "TEXT"),
             ):
                 if column not in event_columns:
                     conn.execute(f"ALTER TABLE events ADD COLUMN {column} {kind}")

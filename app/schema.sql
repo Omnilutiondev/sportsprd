@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS events (
     round TEXT,
     home_entry TEXT,
     away_entry TEXT,
+    merged_into TEXT,
     source TEXT NOT NULL,
     source_url TEXT,
     license TEXT,
