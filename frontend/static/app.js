@@ -147,10 +147,18 @@ function initGate() {
     gate.hidden = true;
     document.body.style.overflow = "";
   });
+  const leave = gate.querySelector("a.btn");
+  const focusables = [enter, leave].filter(Boolean);
   gate.addEventListener("keydown", (ev) => {
-    if (ev.key === "Tab") {
+    if (ev.key !== "Tab" || focusables.length < 2) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (ev.shiftKey && document.activeElement === first) {
       ev.preventDefault();
-      enter.focus();
+      last.focus();
+    } else if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault();
+      first.focus();
     }
   });
 }
@@ -168,8 +176,10 @@ async function loadStatus() {
     dot.className = "status-dot";
     if (freshness === null || freshness > 21600) dot.classList.add("stale");
     $("#status-text").textContent = freshness === null ? "No data yet" : `Data live · ${ago(freshness)}`;
-    const ml = models.models.find((m) => m.sport === "hockey" && m.market === "moneyline");
-    $("#status-model").textContent = ml ? modelVersionLabel(ml.version) : "—";
+    const active = (models.models || []).filter((m) => m.status === "active" && m.market === "moneyline");
+    const modelNode = $("#status-model");
+    modelNode.textContent = active.length ? `${active.length} active` : "—";
+    modelNode.title = active.map((m) => `${m.sport}: ${m.version}`).join("\n");
     $("#status-fresh").textContent = ago(freshness);
     $("#status-open").textContent = String(status.published_predictions);
     $("#status-settled").textContent = String(status.settled_predictions);
@@ -383,6 +393,11 @@ function factorRows(data) {
       : `No clear ${sport.toLowerCase()} factor lean`;
   wrap.append(el("p", { class: `factor-summary${data.lean ? " favoured" : ""}`, text: leanText }));
   wrap.append(el("p", { class: "insight-note", text: "Statistical lean, not a recommendation. The card highlight refreshes every 30 minutes; this panel is live." }));
+  const items = data.sections.reduce((all, section) => all.concat(section.items || []), []);
+  const available = items.filter((item) => item.status !== "unavailable").length;
+  if (!available) {
+    wrap.append(el("p", { class: "insight-note", text: `No factor signals are available for this ${sport.toLowerCase()} event yet. The rows below are data gaps, not neutral signals.` }));
+  }
   data.sections.forEach((section, index) => {
     const checked = section.items.filter((item) => item.status !== "unavailable").length;
     const details = el("details", { class: "acc" },
@@ -573,7 +588,7 @@ function gameCard(event, ml, totals) {
     el("div", { class: "card-foot" },
       el("div", { class: "card-meta" },
         ml.warning ? el("span", { class: "chip warn", title: ml.warning, text: "Experimental estimate" }) : null,
-        el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
+        el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `margin ${pct(confidence)}` }),
         el("span", {
           class: `chip${lean ? " lean" : ""}`,
           title: lean
@@ -652,10 +667,27 @@ function populateCompetitionSelect(sport) {
   select.disabled = options.length === 0;
 }
 
+function populateRegionSelect(sport) {
+  const select = $(BOARD_IDS[sport].region);
+  if (!select) return;
+  const state = boardState(sport);
+  const regions = [...new Set((BOARDS[sport]?.cards || []).map((entry) => entry.event.region).filter(Boolean))].sort();
+  select.replaceChildren(
+    el("option", { value: "", text: "All" }),
+    ...regions.map((region) => el("option", { value: region, text: region })),
+  );
+  if (!regions.includes(state.region)) {
+    state.region = "";
+    saveBoardState(sport, state);
+  }
+  select.value = state.region;
+}
+
 function wireBoardFilters(sport) {
   const ids = BOARD_IDS[sport];
   const bar = $(ids.filters);
-  if (!bar) return;
+  if (!bar || bar.dataset.wired === "1") return;
+  bar.dataset.wired = "1";
   const state = boardState(sport);
   const sync = () => {
     bar.querySelectorAll("[data-min]").forEach((b) => {
@@ -674,6 +706,7 @@ function wireBoardFilters(sport) {
     if (!btn) return;
     if (btn.dataset.min !== undefined) state.min = Number(btn.dataset.min);
     else if (btn.dataset.sort) state.sort = btn.dataset.sort;
+    if (BOARDS[sport]) BOARDS[sport].visible = 24;
     saveBoardState(sport, state);
     sync();
     renderBoard(sport);
@@ -682,6 +715,7 @@ function wireBoardFilters(sport) {
   if (competition) {
     competition.addEventListener("change", () => {
       state.competition = competition.value;
+      if (BOARDS[sport]) BOARDS[sport].visible = 24;
       saveBoardState(sport, state);
       renderBoard(sport);
     });
@@ -691,6 +725,7 @@ function wireBoardFilters(sport) {
     region.addEventListener("change", () => {
       state.region = region.value;
       state.competition = "";
+      if (BOARDS[sport]) BOARDS[sport].visible = 24;
       saveBoardState(sport, state);
       populateCompetitionSelect(sport);
       sync();
@@ -736,13 +771,26 @@ function renderBoard(sport) {
   }
 
   const game = sport === "esports" ? " · Dota 2" : "";
-  $(ids.note).textContent = `${ids.label}${game} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(24, cards.length)} · green name = combined lean`;
-  for (const { event, ml: m, totals: t } of cards.slice(0, 24)) {
+  const visible = board.visible || 24;
+  $(ids.note).textContent = `${ids.label}${game} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(visible, cards.length)} of ${cards.length} · green name = combined lean`;
+  for (const { event, ml: m, totals: t } of cards.slice(0, visible)) {
     const fresh = m.data_freshness_seconds;
     const card = gameCard(event, m, t);
     const foot = card.querySelector(".card-foot .fresh");
     if (foot && fresh !== null) foot.textContent = `updated ${ago(fresh)}`;
     board.grid.append(card);
+  }
+  if (cards.length > visible) {
+    const more = el("button", {
+      class: "filter-btn board-more",
+      type: "button",
+      text: `Show ${Math.min(24, cards.length - visible)} more`,
+    });
+    more.addEventListener("click", () => {
+      board.visible = visible + 24;
+      renderBoard(sport);
+    });
+    board.grid.append(more);
   }
 }
 
@@ -761,11 +809,16 @@ async function loadSportBoard(sport) {
       const entry = byEvent.get(row.event_id);
       if (entry) entry.totals = row;
     }
+    const cards = [...byEvent.values()].filter((e) => e.ml);
+    const cardCompetitions = new Set(cards.map((entry) => entry.event.competition_id));
+    const previous = BOARDS[sport]?.visible || 24;
     BOARDS[sport] = {
-      cards: [...byEvent.values()].filter((e) => e.ml),
-      competitions: competitions.competitions || [],
+      cards,
+      competitions: (competitions.competitions || []).filter((c) => cardCompetitions.has(c.id)),
       grid,
+      visible: previous,
     };
+    populateRegionSelect(sport);
     populateCompetitionSelect(sport);
     renderBoard(sport);
   } catch {
@@ -795,7 +848,15 @@ function reliabilityChart(bins) {
   svg.setAttribute("viewBox", "0 0 320 250");
   svg.setAttribute("class", "cal-chart");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Reliability diagram: predicted probability against observed frequency");
+  const described = bins
+    .filter((bin) => bin.n && bin.mean_pred !== null)
+    .map((bin) => `${pct(bin.mean_pred)} predicted, ${pct(bin.observed)} observed, ${bin.n} settled`)
+    .join("; ");
+  const label = `Reliability diagram: predicted probability against observed frequency. ${described || "No completed estimates yet."}`;
+  svg.setAttribute("aria-label", label);
+  const desc = document.createElementNS(ns, "desc");
+  desc.textContent = label;
+  svg.append(desc);
 
   const m = { l: 34, r: 12, t: 12, b: 30 };
   const w = 320 - m.l - m.r;
@@ -865,7 +926,8 @@ async function loadRecord() {
       getJSON(`${API}/calibration?market=moneyline`),
       getJSON(`${API}/models`),
     ]);
-    const active = (models.models || []).find((m) => m.market === "moneyline");
+    const active = (models.models || []).find((m) => m.sport === "hockey" && m.market === "moneyline")
+      || (models.models || []).find((m) => m.market === "moneyline");
     const backtest = active && active.metrics && active.metrics.test_calibrated;
     const baseline = active && active.metrics && active.metrics.baselines && active.metrics.baselines.base_rate;
     const backtestCopy = backtest
@@ -892,7 +954,7 @@ async function loadRecord() {
     } else {
       const table = el("table", { class: "data" },
         el("thead", {}, el("tr", {},
-          el("th", { text: "Confidence" }),
+          el("th", { text: "Margin" }),
           el("th", { class: "num", text: "n" }),
           el("th", { class: "num", text: "Accuracy" }),
           el("th", { class: "num", text: "Log loss" }),
@@ -968,7 +1030,7 @@ async function loadCoverage() {
           el("th", { text: "Latest" }),
         )),
         el("tbody", {}, ...rows.map((r) => el("tr", {},
-          el("td", { text: r.sport }),
+          el("td", { text: r.sport ? r.sport[0].toUpperCase() + r.sport.slice(1) : "—" }),
           el("td", { class: "num", text: String(r.events) }),
           el("td", { class: "num", text: String(r.finals ?? 0) }),
           el("td", { text: (r.first_event || "").slice(0, 10) }),
@@ -1148,15 +1210,18 @@ function settledRange() {
 }
 
 function settledRow(row) {
+  const likelihoods = likelihoodCell(row);
+  likelihoods.setAttribute("data-label", "Outcome likelihoods");
+  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Esports" })[row.sport] || row.sport;
   return el("tr", {},
-    el("td", { text: when(row.start_time_utc) }),
-    el("td", { text: row.sport }),
-    el("td", { text: `${row.away_name} at ${row.home_name}` }),
-    likelihoodCell(row),
-    el("td", { class: "num", text: pct(row.actual_probability) }),
-    el("td", { class: "num", text: row.score }),
-    el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
-    el("td", { class: "num", text: fixed(row.brier_component, 3) }),
+    el("td", { "data-label": "Played", text: when(row.start_time_utc) }),
+    el("td", { "data-label": "Sport", text: sport }),
+    el("td", { "data-label": "Event", text: `${row.away_name} at ${row.home_name}` }),
+    likelihoods,
+    el("td", { class: "num", "data-label": "Actual likelihood", text: pct(row.actual_probability) }),
+    el("td", { class: "num", "data-label": "Score", text: row.score }),
+    el("td", { "data-label": "Result" }, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
+    el("td", { class: "num", "data-label": "Brier", text: fixed(row.brier_component, 3) }),
   );
 }
 
@@ -1210,9 +1275,12 @@ function settledShell(summary) {
   return target.querySelector("tbody");
 }
 
+let settledRequest = 0;
+
 async function loadSettled(reset = true) {
   const target = $("#settled-table");
   if (!target) return;
+  const request = ++settledRequest;
   if (reset) {
     settledState.offset = 0;
     settledState.loaded = 0;
@@ -1228,6 +1296,7 @@ async function loadSettled(reset = true) {
   if (range.end) params.set("end", range.end);
   try {
     const data = await getJSON(`${API}/settled?${params.toString()}`);
+    if (request !== settledRequest) return;
     const rows = data.events || [];
     settledState.total = data.total ?? 0;
     if (!rows.length && reset) {
@@ -1243,7 +1312,9 @@ async function loadSettled(reset = true) {
     settledState.offset += rows.length;
     updateSettledFooter(data);
   } catch {
-    target.replaceChildren(errorState("Completed events", () => loadSettled(true)));
+    if (request === settledRequest) {
+      target.replaceChildren(errorState("Completed events", () => loadSettled(true)));
+    }
   }
 }
 
@@ -1284,6 +1355,10 @@ async function loadQuality() {
   if (!target) return;
   try {
     const data = await getJSON(`${API}/data-quality`);
+    const label = (value) => String(value)
+      .replace(/_/g, " ")
+      .replace(/:/g, " · ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
     target.replaceChildren(el("table", { class: "data" },
       el("thead", {}, el("tr", {},
         el("th", { text: "Check" }),
@@ -1291,7 +1366,7 @@ async function loadQuality() {
         el("th", { text: "Detail" }),
       )),
       el("tbody", {}, ...data.checks.map((c) => el("tr", {},
-        el("td", { text: c.check }),
+        el("td", { text: label(c.check) }),
         el("td", {}, el("span", { class: `chip ${c.status}`, text: c.status })),
         el("td", { text: c.detail }),
       ))),
@@ -1409,6 +1484,38 @@ async function loadOps() {
   }
 }
 
+let refreshing = false;
+
+async function refreshAll() {
+  if (refreshing) return;
+  refreshing = true;
+  const button = $("#refresh-data");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+  }
+  try {
+    await Promise.all([
+      loadStatus(),
+      loadBoard(),
+      loadRecord(),
+      loadSettled(true),
+      loadBacktest(),
+      loadModels(),
+      loadCoverage(),
+      loadQuality(),
+      loadOps(),
+      loadEvidence(),
+    ]);
+  } finally {
+    refreshing = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Refresh";
+    }
+  }
+}
+
 wireNav();
 initGate();
 loadStatus();
@@ -1422,3 +1529,6 @@ loadCoverage();
 loadQuality();
 loadOps();
 loadEvidence();
+$("#refresh-data")?.addEventListener("click", refreshAll);
+setInterval(() => { if (!document.hidden) refreshAll(); }, 90000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });

@@ -32,7 +32,7 @@
   <div class="wrap head-inner">
     <a class="wordmark" href="#top">sportsprd</a>
     <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="head-nav" aria-label="Open menu">
-      <span></span><span></span><span></span>
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
     </button>
     <nav class="head-nav" id="head-nav" aria-label="Sections">
       <a href="#board">Hockey</a>
@@ -54,10 +54,11 @@
       <p class="lede">Every number here is a calibrated model estimate for a real fixture, published before the result and scored after it. No odds, no picks, no recommendations — just the probability and the record of how close it has run.</p>
       <div class="status-strip" id="status-strip" aria-live="polite">
         <span><span class="status-dot" id="status-dot"></span><span id="status-text">Connecting…</span></span>
-        <span>Model <b id="status-model">—</b></span>
+        <span>Models <b id="status-model">—</b></span>
         <span>Data age <b id="status-fresh">—</b></span>
         <span>Open estimates <b id="status-open">—</b></span>
         <span>Completed <b id="status-settled">—</b></span>
+        <button class="filter-btn status-refresh" id="refresh-data" type="button" title="Refresh all boards">Refresh</button>
       </div>
     </section>
   </div>
@@ -66,7 +67,7 @@
     <section id="board" aria-labelledby="board-title">
       <div class="section-head">
         <h2 id="board-title">Hockey board</h2>
-        <p class="note" id="board-note">NHL, SHL, Liiga and DEL · win estimates · published before puck drop</p>
+        <p class="note" id="board-note">NHL, SHL, Liiga, DEL and AIHL · win estimates · published before puck drop</p>
       </div>
       <div class="filters" id="board-filters" role="group" aria-label="Hockey board filters">
         <label class="filter-select">
@@ -79,18 +80,14 @@
           <span class="filter-label">Location</span>
           <select id="board-region" data-region aria-label="Filter hockey by location">
             <option value="">All</option>
-            <option value="US">US</option>
-            <option value="Europe">Europe</option>
-            <option value="Australia">Australia</option>
-            <option value="Global">Global</option>
           </select>
         </label>
         <span class="filter-sep" aria-hidden="true"></span>
-        <span class="filter-label">Confidence</span>
+        <span class="filter-label">Margin</span>
         <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
-        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
-        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
-        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false" title="Margin 20% or more (60%+ probability)">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false" title="Margin 30% or more (65%+ probability)">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false" title="Margin 40% or more (70%+ probability)">40%+</button>
         <span class="filter-sep" aria-hidden="true"></span>
         <span class="filter-label">Sort</span>
         <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
@@ -118,18 +115,14 @@
           <span class="filter-label">Location</span>
           <select id="tennis-region" data-region aria-label="Filter tennis by location">
             <option value="">All</option>
-            <option value="US">US</option>
-            <option value="Europe">Europe</option>
-            <option value="Australia">Australia</option>
-            <option value="Global">Global</option>
           </select>
         </label>
         <span class="filter-sep" aria-hidden="true"></span>
-        <span class="filter-label">Confidence</span>
+        <span class="filter-label">Margin</span>
         <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
-        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
-        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
-        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false" title="Margin 20% or more (60%+ probability)">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false" title="Margin 30% or more (65%+ probability)">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false" title="Margin 40% or more (70%+ probability)">40%+</button>
         <span class="filter-sep" aria-hidden="true"></span>
         <span class="filter-label">Sort</span>
         <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
@@ -144,7 +137,7 @@
     <section id="volleyball" aria-labelledby="volleyball-title">
       <div class="section-head">
         <h2 id="volleyball-title">Volleyball board</h2>
-        <p class="note" id="volleyball-note">NCAA women's volleyball · win estimates · published before the first serve</p>
+        <p class="note" id="volleyball-note">NCAA women's and AVSL · win estimates · published before the first serve</p>
       </div>
       <div class="filters" id="volleyball-filters" role="group" aria-label="Volleyball board filters">
         <label class="filter-select">
@@ -157,18 +150,14 @@
           <span class="filter-label">Location</span>
           <select id="volleyball-region" data-region aria-label="Filter volleyball by location">
             <option value="">All</option>
-            <option value="US">US</option>
-            <option value="Europe">Europe</option>
-            <option value="Australia">Australia</option>
-            <option value="Global">Global</option>
           </select>
         </label>
         <span class="filter-sep" aria-hidden="true"></span>
-        <span class="filter-label">Confidence</span>
+        <span class="filter-label">Margin</span>
         <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
-        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
-        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
-        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false" title="Margin 20% or more (60%+ probability)">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false" title="Margin 30% or more (65%+ probability)">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false" title="Margin 40% or more (70%+ probability)">40%+</button>
         <span class="filter-sep" aria-hidden="true"></span>
         <span class="filter-label">Sort</span>
         <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
@@ -196,18 +185,14 @@
           <span class="filter-label">Location</span>
           <select id="esports-region" data-region aria-label="Filter esports by location">
             <option value="">All</option>
-            <option value="US">US</option>
-            <option value="Europe">Europe</option>
-            <option value="Australia">Australia</option>
-            <option value="Global">Global</option>
           </select>
         </label>
         <span class="filter-sep" aria-hidden="true"></span>
-        <span class="filter-label">Confidence</span>
+        <span class="filter-label">Margin</span>
         <button class="filter-btn" type="button" data-min="0" aria-pressed="true">All</button>
-        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false">20%+</button>
-        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false">30%+</button>
-        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false">40%+</button>
+        <button class="filter-btn" type="button" data-min="0.2" aria-pressed="false" title="Margin 20% or more (60%+ probability)">20%+</button>
+        <button class="filter-btn" type="button" data-min="0.3" aria-pressed="false" title="Margin 30% or more (65%+ probability)">30%+</button>
+        <button class="filter-btn" type="button" data-min="0.4" aria-pressed="false" title="Margin 40% or more (70%+ probability)">40%+</button>
         <span class="filter-sep" aria-hidden="true"></span>
         <span class="filter-label">Sort</span>
         <button class="filter-btn" type="button" data-sort="time" aria-pressed="true">Soonest</button>
@@ -235,8 +220,8 @@
         </div>
         <div class="panel">
           <div class="section-head" style="margin-bottom:14px">
-            <h2 style="font-size:18px">By confidence</h2>
-            <p class="note">How the record holds as the model gets bolder</p>
+            <h2 style="font-size:18px">By estimate margin</h2>
+            <p class="note">How the record holds as the estimate moves further from 50/50</p>
           </div>
           <div id="record-buckets"></div>
         </div>
@@ -303,9 +288,9 @@
           <p>A published estimate is settled against the final score and scored with Brier and log loss. Reliability compares the predicted probability with the observed frequency in each decile.</p>
           <h3>Sources</h3>
           <ul>
-            <li>Hockey: NHL, SHL, Liiga and DEL public APIs — schedules, scores, venues; MoneyPuck for NHL advanced stats.</li>
-            <li>Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus TheRundown and Live Tennis API fixtures and results.</li>
-            <li>Volleyball: ESPN NCAA scoreboard and NCAA statistics.</li>
+            <li>Hockey: NHL, SHL, Liiga, DEL and AIHL public sources — schedules, scores, venues; MoneyPuck for NHL advanced stats.</li>
+            <li>Tennis: Sackmann archive, CC BY-NC-SA 4.0, plus TheRundown and Live Tennis API fixtures and results, including Australian tournaments.</li>
+            <li>Volleyball: ESPN NCAA scoreboard and NCAA statistics, plus the official AVSL season feed.</li>
             <li>Esports: PandaScore, OpenDota and Liquipedia for Dota 2.</li>
             <li>Odds and prices are never used as model inputs and never displayed.</li>
           </ul>
@@ -318,13 +303,13 @@
         </div>
         <div id="quality-panel"></div>
       </div>
-      <div class="panel" style="margin-top:18px">
-        <div class="section-head" style="margin-bottom:12px">
-          <h2 style="font-size:18px">Operations</h2>
-          <p class="note">Board facts, open clocks, job queue and recent runs</p>
-        </div>
+      <details class="panel technical" style="margin-top:18px">
+        <summary class="technical-summary">
+          <span>Technical details</span>
+          <span class="acc-count">source fetches, queue, clocks and recent runs</span>
+        </summary>
         <div id="ops-panel"></div>
-      </div>
+      </details>
       <div class="panel" style="margin-top:18px">
         <div class="section-head" style="margin-bottom:12px">
           <h2 style="font-size:18px">Recent reports</h2>
