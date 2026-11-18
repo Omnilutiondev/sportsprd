@@ -56,7 +56,7 @@ def test_hockey_back_to_back_is_flagged(conn):
     item = _item(data, "b2b")
     assert item["status"] == "flag"
     assert "played yesterday" in item["detail"]
-    assert data["summary"]["unavailable"] == 6
+    assert data["summary"]["unavailable"] == 7
 
 
 def test_tennis_h2h_flags_underdog_leader(conn):
@@ -155,6 +155,38 @@ def test_volleyball_serve_and_block_use_ncaa_stats(conn):
     assert "Aces per set" in serve["detail"]
     assert block["status"] == "flag"
     assert block["lean"] == "home"
+
+
+def test_tennis_fatigue_is_unavailable_when_last_match_is_stale(conn):
+    _team(conn, "p1", "Player One", "tennis", "ATP")
+    _team(conn, "p2", "Player Two", "tennis", "ATP")
+    _event(conn, "old", "tennis", _iso(-200), "p1", "p2", True, 2, 0)
+    _event(conn, "next", "tennis", _iso(1), "p1", "p2")
+    data = reasoning.build(conn, "next")
+    item = _item(data, "match_fatigue")
+    assert item["status"] == "unavailable"
+    assert "No recent match" in item["detail"]
+
+
+def test_defending_points_matches_tournament_alias(conn):
+    _team(conn, "p1", "Champion", "tennis", "ATP")
+    _team(conn, "p2", "Challenger", "tennis", "ATP")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, venue, status, is_final, "
+            "home_score, away_score, round, source, ingested_at, updated_at) VALUES "
+            "('old','tennis','ATP',?, 'p1','p2','Tour Finals','final',1,1,0,'F','test',?,?)",
+            (_iso(-365), db.utcnow(), db.utcnow()),
+        )
+    _event(conn, "next", "tennis", _iso(1), "p1", "p2")
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE events SET venue = 'Nitto ATP Finals - Group Stage - Inalpi Arena' WHERE id = 'next'"
+        )
+    data = reasoning.build(conn, "next", selection="home")
+    item = _item(data, "defending_points")
+    assert item["status"] == "clear"
+    assert "won the title" in item["detail"]
 
 
 def test_missing_prior_game_is_unavailable(conn):

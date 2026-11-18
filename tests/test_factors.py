@@ -69,6 +69,28 @@ def test_market_drift_favours_moving_side(conn):
     assert "Away Team" in item["detail"]
 
 
+def test_sub_threshold_market_drift_does_not_score(conn):
+    _team(conn, "h1", "Home Team", "hockey", "NHL", "NJD")
+    _team(conn, "a1", "Away Team", "hockey", "NHL", "NYR")
+    _event(conn, "e1", "hockey", _iso(1), "h1", "a1")
+    with db.tx(conn):
+        for captured, home_price, away_price in (
+            ("2026-01-01T00:00:00Z", 1.95, 1.95),
+            ("2026-01-02T00:00:00Z", 1.85, 2.05),
+        ):
+            for side, price in (("Home Team", home_price), ("Away Team", away_price)):
+                conn.execute(
+                    "INSERT INTO odds_normalized (event_id, provider, market, side, line, decimal_odds, captured_at) "
+                    "VALUES ('e1','test','h2h',?,NULL,?,?)",
+                    (side, price, captured),
+                )
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "market_drift")
+    assert item["status"] == "neutral"
+    assert item["lean"] is None
+    assert data["score"] == 0
+
+
 def test_road_trip_flags_long_away_stretch(conn):
     _team(conn, "h1", "Home Team", "hockey", "NHL", "NJD")
     _team(conn, "a1", "Away Team", "hockey", "NHL", "NYR")
@@ -145,6 +167,33 @@ def test_volleyball_reports_unavailable_without_lean(conn):
     data = factors.build(conn, "e1", None)
     assert data["lean"] is None
     assert data["summary"]["unavailable"] == 7
+
+
+def test_defending_champion_matches_tournament_alias(conn):
+    _team(conn, "p1", "Champion", "tennis", "ATP")
+    _team(conn, "p2", "Challenger", "tennis", "ATP")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, venue, status, is_final, "
+            "home_score, away_score, round, source, ingested_at, updated_at) VALUES "
+            "('old','tennis','ATP',?, 'p1','p2','Tour Finals','final',1,1,0,'F','test',?,?)",
+            (_iso(-365), db.utcnow(), db.utcnow()),
+        )
+    _event(conn, "e1", "tennis", _iso(1), "p1", "p2", venue="Nitto ATP Finals - Group Stage - Inalpi Arena")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "defending_champion")
+    assert item["status"] == "favours_home"
+    assert "defending the title" in item["detail"]
+
+
+def test_jet_lag_is_unavailable_without_timezone_data(conn):
+    _team(conn, "h1", "Home", "hockey", "Liiga", "JYP")
+    _team(conn, "a1", "Away", "hockey", "Liiga", "SPO")
+    _event(conn, "old", "hockey", _iso(-1), "h1", "a1", True, 3, 2)
+    _event(conn, "e1", "hockey", _iso(1), "h1", "a1")
+    data = factors.build(conn, "e1", "home")
+    item = _item(data, "jet_lag")
+    assert item["status"] == "unavailable"
 
 
 def test_defending_champion_tolerates_missing_away_score(conn):

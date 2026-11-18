@@ -8,6 +8,8 @@ from .common import fact as _fact
 from .common import parse_iso as _parse
 from .common import same_team as _same
 from .common import slug as _slug
+from .common import venue_keys as _venue_keys
+from .common import venue_matches as _venue_matches
 
 TEAM_TZ = {
     "BOS": -5, "NYR": -5, "NYI": -5, "NJD": -5, "PHI": -5, "PIT": -5, "WSH": -5,
@@ -24,7 +26,7 @@ ALTITUDE = {
 
 UNAVAILABLE = {
     "market_drift": "No market feed for this sport yet.",
-    "puck_line": "No puck-line feed for this sport.",
+    "puck_line": "No margin feed for this sport.",
     "jet_lag": "Team travel and time zones are only modelled for the NHL.",
     "road_trip": "Road-trip length is only modelled for the NHL.",
     "altitude": "Altitude is not known for this venue.",
@@ -98,7 +100,7 @@ def _market_drift(conn, event, selection):
             side,
         )
     if abs(move) >= 0.02:
-        return "neutral", f"Slight market move toward {label}; below the material threshold.", side
+        return "neutral", f"Slight market move toward {label}; below the material threshold.", None
     return "neutral", "No material market move since the first snapshot.", None
 
 
@@ -124,7 +126,7 @@ def _puck_line(conn, event, selection):
         return None
     favourite = selection if selection in ("home", "away") else None
     if not favourite:
-        return "neutral", "No model favourite to compare against the spread.", None
+        return "neutral", "No model favourite to compare against the margin.", None
     fav_name = event["home_name"] if favourite == "home" else event["away_name"]
     dog_name = event["away_name"] if favourite == "home" else event["home_name"]
     fav_prob = next((prob for name, prob in implied.items() if _same(name, fav_name)), None)
@@ -134,10 +136,10 @@ def _puck_line(conn, event, selection):
     fav_line = next((row["line"] for row in rows if _same(row["side"], fav_name) and row.get("line") is not None), None)
     dog_line = next((row["line"] for row in rows if _same(row["side"], dog_name) and row.get("line") is not None), None)
     if fav_prob >= 0.55 and fav_line is not None and fav_line < 0:
-        return "favours_home" if favourite == "home" else "favours_away", "Spread pricing supports the favourite giving the handicap.", favourite
+        return "favours_home" if favourite == "home" else "favours_away", "Market positioning supports the favourite by a small margin.", favourite
     if dog_prob >= 0.55 and dog_line is not None and dog_line > 0:
-        return "favours_away" if favourite == "home" else "favours_home", "Spread pricing implies a tight, low-margin game.", "away" if favourite == "home" else "home"
-    return "neutral", "Spread pricing is close to a coin flip.", None
+        return "favours_away" if favourite == "home" else "favours_home", "Market positioning implies a tight, low-margin game.", "away" if favourite == "home" else "home"
+    return "neutral", "Market positioning is close to a coin flip.", None
 
 
 def _conditions(conn, event):
@@ -207,6 +209,7 @@ def _jet_lag(conn, event):
         return None
     start = _parse(event["start_time_utc"])
     flags = []
+    assessed = 0
     for side, team_id, own_tz in (
         ("home", event["home_team_id"], _tz(event["home_abbrev"])),
         ("away", event["away_team_id"], _tz(event["away_abbrev"])),
@@ -219,13 +222,15 @@ def _jet_lag(conn, event):
         current_tz = own_tz if side == "home" else _tz(event["home_abbrev"])
         if previous_tz is None or current_tz is None:
             continue
+        assessed += 1
         local_hour = (start.hour + current_tz) % 24
         if current_tz - previous_tz >= 2 and local_hour <= 16:
             flags.append((side, event["home_name"] if side == "home" else event["away_name"], previous_tz, current_tz))
     if not flags:
-        previous = [_previous_game(conn, event, event["home_team_id"]), _previous_game(conn, event, event["away_team_id"])]
-        if not any(previous):
+        if assessed == 0:
             return None
+        if assessed < 2:
+            return "neutral", "Time-zone data is unavailable for one side; no clear travel edge.", None
         return "clear", "No west-to-east early-start travel pattern detected.", None
     parts = [
         f"{name} travelled {abs(prev - curr)} time zones east for a {(start.hour + curr) % 24:02d}:00 local start"
@@ -270,24 +275,28 @@ def _altitude(conn, event):
 def _defending_champion(conn, event):
     if event["sport"] != "tennis":
         return None
-    venue = (event["venue"] or "").strip()
-    if not venue:
+    keys = _venue_keys(event["venue"])
+    if not keys:
         return None
     start = _parse(event["start_time_utc"]).date()
     since = (start - timedelta(days=430)).isoformat()
     until = (start - timedelta(days=300)).isoformat()
     champions = []
     for team_id, label in ((event["home_team_id"], event["home_name"]), (event["away_team_id"], event["away_name"])):
-        row = conn.execute(
-            "SELECT home_team_id, home_score, away_score FROM events WHERE sport = 'tennis' AND is_final = 1 "
-            "AND lower(venue) = lower(?) AND round = 'F' AND start_time_utc >= ? AND start_time_utc <= ? "
-            "AND (home_team_id = ? OR away_team_id = ?)",
-            (venue, since, until, team_id, team_id),
-        ).fetchone()
-        if not row or row["home_score"] is None or row["away_score"] is None:
-            continue
-        won = (row["home_score"] > row["away_score"]) == (row["home_team_id"] == team_id)
-        if won:
+        rows = conn.execute(
+            "SELECT home_team_id, home_score, away_score, round, venue FROM events WHERE sport = 'tennis' AND is_final = 1 "
+            "AND start_time_utc >= ? AND start_time_utc <= ? AND (home_team_id = ? OR away_team_id = ?)",
+            (since, until, team_id, team_id),
+        ).fetchall()
+        won_title = any(
+            (row["round"] or "").upper() == "F"
+            and _venue_matches(row["venue"], keys)
+            and row["home_score"] is not None
+            and row["away_score"] is not None
+            and (row["home_score"] > row["away_score"]) == (row["home_team_id"] == team_id)
+            for row in rows
+        )
+        if won_title:
             champions.append((team_id, label))
     if len(champions) == 1:
         team_id, label = champions[0]
@@ -314,11 +323,23 @@ def _qualifier_fatigue(conn, event):
         return "flag", f"{event['home_name']} has played {home} matches in six days; {event['away_name']} has {away}.", "away"
     if away >= 4 and home <= 2:
         return "flag", f"{event['away_name']} has played {away} matches in six days; {event['home_name']} has {home}.", "home"
+    if home == 0 and away == 0:
+        recent = 0
+        for team_id in (event["home_team_id"], event["away_team_id"]):
+            row = conn.execute(
+                "SELECT MAX(start_time_utc) AS ts FROM events WHERE sport = 'tennis' AND is_final = 1 "
+                "AND start_time_utc < ? AND (home_team_id = ? OR away_team_id = ?)",
+                (event["start_time_utc"], team_id, team_id),
+            ).fetchone()
+            if row and row["ts"] and (start - _parse(row["ts"]).date()).days <= 45:
+                recent += 1
+        if recent == 0:
+            return None
     return "clear", f"Six-day match load: {event['home_name']} {home}, {event['away_name']} {away}.", None
 
 
 def _trade_deadline(conn, event):
-    if event["sport"] != "hockey":
+    if event["sport"] != "hockey" or (event["league"] or "").upper() != "NHL":
         return None
     day = _parse(event["start_time_utc"]).date()
     if (day.month, day.day) >= (2, 20) and (day.month, day.day) <= (3, 10):
@@ -327,9 +348,11 @@ def _trade_deadline(conn, event):
 
 
 def _clinch(conn, event):
-    if event["sport"] != "hockey":
+    if event["sport"] != "hockey" or (event["league"] or "").upper() != "NHL":
         return None
     stats = _fact(conn, "nhl_team_stats").get("teams") or {}
+    if not stats:
+        return None
     day = _parse(event["start_time_utc"]).date()
     if day.month < 3 or day.month > 5:
         return "clear", "Not in the late-season clinch window.", None
@@ -398,8 +421,8 @@ def _item(conn, event, selection, item_id: str, label: str, weight: int, reason:
 CHECKLISTS = {
     "hockey": [
         ("Market mechanics", [
-            ("market_drift", "Line drift before puck drop", 2, "No market snapshots yet."),
-            ("puck_line", "Puck-line asymmetry", 2, "No puck-line feed."),
+            ("market_drift", "Market movement before puck drop", 2, "No market snapshots yet."),
+            ("puck_line", "Expected-margin asymmetry", 2, "No margin feed."),
         ]),
         ("Travel and environment", [
             ("jet_lag", "Time-zone jet lag", 1, "Travel data is unavailable."),
@@ -410,13 +433,13 @@ CHECKLISTS = {
             ("trade_deadline", "Trade-deadline distraction", 1, "Roster data is unavailable."),
         ]),
         ("Hype and regression", [
-            ("goalie_quality", "Hot goalie over-correction", 1, "Goalie data is unavailable."),
+            ("goalie_quality", "Primary goalie quality gap", 1, "Goalie data is unavailable."),
         ]),
     ],
     "tennis": [
         ("Market mechanics", [
-            ("market_drift", "Inverted favourite drift", 2, "No market snapshots yet."),
-            ("puck_line", "Handicap divergence", 2, "No handicap feed."),
+            ("market_drift", "Favourite drift against the model", 2, "No market snapshots yet."),
+            ("puck_line", "Expected-margin divergence", 2, "No margin feed."),
         ]),
         ("Travel and environment", [
             ("altitude", "Altitude and ball physics", 1, "Venue altitude is unknown."),
@@ -432,8 +455,8 @@ CHECKLISTS = {
     ],
     "volleyball": [
         ("Market mechanics", [
-            ("market_drift", "Total-points line compression", 2, "No volleyball odds feed."),
-            ("puck_line", "Set-handicap drift", 2, "No volleyball handicap feed."),
+            ("market_drift", "Total-points market compression", 2, "No market feed for this sport."),
+            ("puck_line", "Set-margin drift", 2, "No set-margin feed."),
         ]),
         ("Travel and environment", [
             ("conditions", "Ceiling height and depth perception", 1, "Arena geometry is not ingested."),
@@ -449,8 +472,8 @@ CHECKLISTS = {
     ],
     "esports": [
         ("Market mechanics", [
-            ("market_drift", "Scrim-rumour odds collapse", 2, "No esports odds feed."),
-            ("puck_line", "Map/hero handicap discrepancy", 2, "No map or handicap feed."),
+            ("market_drift", "Scrim-rumour market collapse", 2, "No market feed for this sport."),
+            ("puck_line", "Map/hero market discrepancy", 2, "No map-margin feed."),
         ]),
         ("Travel and environment", [
             ("conditions", "Server location and ping tax", 1, "Server and latency data are not ingested."),

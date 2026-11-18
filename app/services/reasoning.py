@@ -9,6 +9,8 @@ from .common import court_speed as _court_speed
 from .common import event as _event
 from .common import fact as _fact
 from .common import parse_iso as _parse
+from .common import venue_keys as _venue_keys
+from .common import venue_matches as _venue_matches
 
 CHECKLISTS = {
     "hockey": [
@@ -68,15 +70,15 @@ CHECKLISTS = {
             "title": "Roster mechanics & core distribution",
             "items": [
                 ("setter", "Starting setter availability"),
-                ("libero", "Libero reception rating"),
-                ("height_block", "Height and block disparity at the net"),
+                ("libero", "Libero and back-row digs"),
+                ("height_block", "Block and height profile at the net"),
             ],
         },
         {
             "title": "Team metrics & rotational trends",
             "items": [
-                ("serve_error", "Serve-to-error efficiency"),
-                ("transition", "Transition scoring efficiency"),
+                ("serve_error", "Serve pressure (aces per set)"),
+                ("transition", "Attack and opponent-hitting efficiency"),
                 ("home_away", "Home and away performance splits"),
             ],
         },
@@ -109,12 +111,12 @@ CHECKLISTS = {
 }
 
 UNAVAILABLE = {
-    "goalie_starter": "Starting lineups are not ingested.",
+    "goalie_starter": "No starting-lineup source for this league; DailyFaceoff covers the NHL only.",
     "goalie_history": "Goalie split statistics are not ingested.",
-    "top_line": "Line combinations and injury reports are not ingested.",
-    "look_ahead": "Future schedule stakes are not modelled.",
-    "pp_pk": "Special-teams percentages are not ingested.",
-    "pace_sog": "Corsi and shot-volume statistics are not ingested.",
+    "top_line": "Line combinations are not ingested for this league.",
+    "look_ahead": "Future schedule stakes are modelled for the NHL only.",
+    "pp_pk": "NHL team statistics are unavailable for this event.",
+    "pace_sog": "NHL shot-volume statistics are unavailable for this event.",
     "xg": "Expected-goals data is unavailable for this event.",
     "surface_winrate": "Surface is not known for this fixture.",
     "surface_elo": "Surface is not known for this fixture.",
@@ -205,33 +207,18 @@ def _home_away_splits(conn, event) -> dict[str, dict]:
     return out
 
 
-SURFACE_ALIASES = {
-    "atp finals": ("tour finals",),
-    "wta finals": ("riyadh finals",),
-}
-
-
 def _surface_for(conn, event) -> str | None:
     if event["surface"]:
         return event["surface"]
-    venue = (event["venue"] or "").strip().lower()
-    if not venue:
+    keys = _venue_keys(event["venue"])
+    if not keys:
         return None
-    venue = venue.removeprefix("nitto ").strip()
-    candidates = [venue]
-    for key, aliases in SURFACE_ALIASES.items():
-        if key in venue:
-            candidates.extend(aliases)
     rows = conn.execute(
         "SELECT DISTINCT venue, surface FROM events WHERE sport = 'tennis' AND surface IS NOT NULL AND venue IS NOT NULL"
     ).fetchall()
     for row in rows:
-        known = (row["venue"] or "").strip().lower()
-        if not known or len(known) < 4:
-            continue
-        for candidate in candidates:
-            if known == candidate or known in candidate or candidate in known:
-                return row["surface"]
+        if _venue_matches(row["venue"], keys):
+            return row["surface"]
     return None
 
 
@@ -646,6 +633,8 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         lean = "away" if flagged_home and not flagged_away else "home" if flagged_away and not flagged_home else None
         if flagged_home or flagged_away:
             return "flag", detail + " Possible look-ahead spot.", lean
+        if not (stats.get(event["home_team_id"]) or stats.get(event["away_team_id"])):
+            return "unavailable", detail + " Standings are unavailable for these teams, so stakes cannot be assessed.", None
         return "clear", detail, None
 
     if item_id == "match_fatigue":
@@ -653,6 +642,14 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
             "home": _last_match(conn, event, event["home_team_id"]),
             "away": _last_match(conn, event, event["away_team_id"]),
         }
+        stale = [
+            (event[f"{side}_name"], last[side]["days"])
+            for side in ("home", "away")
+            if last[side] and last[side]["days"] > 45
+        ]
+        if stale:
+            detail = "; ".join(f"{name} last match {days}d before this fixture" for name, days in stale)
+            return "unavailable", f"No recent match in the dataset ({detail}); fatigue cannot be assessed.", None
         parts = []
         tired_home = tired_away = False
         for side, label in (("home", event["home_name"]), ("away", event["away_name"])):
@@ -770,8 +767,8 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         return "clear", detail, None
 
     if item_id == "defending_points":
-        venue = (event["venue"] or "").strip()
-        if not venue:
+        keys = _venue_keys(event["venue"])
+        if not keys:
             return None
         start = _parse(event["start_time_utc"]).date()
         since = (start - timedelta(days=430)).isoformat()
@@ -779,11 +776,11 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
         parts = []
         for team_id, label in ((event["home_team_id"], event["home_name"]), (event["away_team_id"], event["away_name"])):
             rows = conn.execute(
-                "SELECT home_team_id, home_score, away_score, round FROM events WHERE sport = 'tennis' AND is_final = 1 "
-                "AND lower(venue) = lower(?) AND start_time_utc >= ? AND start_time_utc <= ? "
-                "AND (home_team_id = ? OR away_team_id = ?)",
-                (venue, since, until, team_id, team_id),
+                "SELECT home_team_id, home_score, away_score, round, venue FROM events WHERE sport = 'tennis' AND is_final = 1 "
+                "AND start_time_utc >= ? AND start_time_utc <= ? AND (home_team_id = ? OR away_team_id = ?)",
+                (since, until, team_id, team_id),
             ).fetchall()
+            rows = [row for row in rows if _venue_matches(row["venue"], keys)]
             if not rows:
                 parts.append(f"{label} did not play this event last year")
                 continue
@@ -852,12 +849,12 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
 
         def side_rate(profile, side):
             row = profile[side]
-            return f"{row['wins']}/{row['games']}" if row["games"] else "no sample"
+            return f"{row['wins']}-{row['games'] - row['wins']}" if row["games"] else "no sample"
 
         detail = (
-            f"Radiant/Dire record: {event['home_name']} "
-            f"{side_rate(home, 'radiant')}/{side_rate(home, 'dire')}, "
-            f"{event['away_name']} {side_rate(away, 'radiant')}/{side_rate(away, 'dire')}."
+            f"Radiant/Dire records: {event['home_name']} R {side_rate(home, 'radiant')}, "
+            f"D {side_rate(home, 'dire')}; {event['away_name']} R {side_rate(away, 'radiant')}, "
+            f"D {side_rate(away, 'dire')}."
         )
         return "clear", detail, None
 
@@ -942,6 +939,9 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 f"Team {field.replace('_', ' ')}: {event['home_name']} {home_rate:.2f}, "
                 f"{event['away_name']} {away_rate:.2f}. Individual leader not in the published top 30."
             )
+            if slot == "libero":
+                detail = f"Team digs per set (libero proxy): {event['home_name']} {home_rate:.2f}, "
+                detail += f"{event['away_name']} {away_rate:.2f}. Individual leader not in the published top 30."
         floor = 8.0 if slot == "setter" else 3.0
         gap = 2.0 if slot == "setter" else 1.0
         if min(home_rate, away_rate) < floor or abs(home_rate - away_rate) >= gap:
@@ -995,7 +995,7 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
             return None
         home_height = _height_label(_ncaa_player(conn, event, "home", "blocker"))
         away_height = _height_label(_ncaa_player(conn, event, "away", "blocker"))
-        height_detail = ""
+        height_detail = " Heights are not published for both lead blockers."
         if home_height and away_height:
             height_detail = f" Lead blockers listed at {home_height} and {away_height}."
         detail = (

@@ -6,6 +6,11 @@ from datetime import datetime
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
+TOURNAMENT_ALIASES = {
+    "atp finals": ("tour finals",),
+    "wta finals": ("riyadh finals",),
+}
+
 
 def parse_iso(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -49,6 +54,33 @@ def court_speed(conn, venue: str | None) -> dict | None:
     if matches:
         return max(matches, key=lambda pair: len(pair[0]))[1]
     return None
+
+
+def venue_keys(venue: str | None) -> set[str]:
+    value = (venue or "").strip().lower()
+    if not value:
+        return set()
+    value = value.removeprefix("nitto ").strip()
+    keys = {value}
+    head = value.split(" - ")[0].strip()
+    if head:
+        keys.add(head)
+    for key, aliases in TOURNAMENT_ALIASES.items():
+        if key in value:
+            keys.update(aliases)
+    return keys
+
+
+def venue_matches(stored: str | None, keys: set[str]) -> bool:
+    value = (stored or "").strip().lower()
+    if not value:
+        return False
+    for key in keys:
+        if value == key:
+            return True
+        if len(key) > 4 and (key in value or value in key):
+            return True
+    return False
 
 
 def event(conn, event_id: str):

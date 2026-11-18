@@ -59,6 +59,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - The cycle now re-checks stale fixtures by source id: PandaScore's single-match route for Dota 2 and TheRundown's prior-day events for tennis.
 - Rescheduled fixtures get their start time corrected; predictions return to `published` when the new start is still in the future.
 - Settle clocks with no prediction waiting are closed automatically.
+- Factors and reasoning were audited across every published event: tournament-venue matching, stale-match and league-scope guards, and public copy that avoids betting jargon.
 - Current unresolved rows are visible in data quality and ops facts.
 - Duplicate PandaScore/OpenDota series events still exist; result updates now write to every matching event, but event deduplication is not built.
 

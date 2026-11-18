@@ -22,6 +22,21 @@ def _get(day: str) -> dict:
     return resp.json()
 
 
+def _iso(value: str | None) -> str | None:
+    if not value:
+        return value
+    try:
+        return (
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            .astimezone(timezone.utc)
+            .replace(microsecond=0)
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
+    except ValueError:
+        return value
+
+
 def _competitors(competition: dict) -> tuple[dict | None, dict | None]:
     home = away = None
     for competitor in competition.get("competitors") or []:
@@ -85,7 +100,7 @@ def ingest_day(conn, day: str) -> dict:
                 except (TypeError, ValueError):
                     home_score = away_score = None
             event_id = f"espn-vb-{event.get('id')}"
-            start = event.get("date") or competition.get("date")
+            start = _iso(event.get("date") or competition.get("date"))
             season = str((event.get("season") or {}).get("year") or (start or "")[:4])
             venue = (competition.get("venue") or {}).get("fullName")
             home_lines = _linescores(home)
