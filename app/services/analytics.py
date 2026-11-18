@@ -78,6 +78,82 @@ def calibration(conn, sport: str, market: str) -> dict:
     return {"sport": sport, "market": market, "n": len(rows), "bins": _bins(rows)}
 
 
+def _settled_where(
+    sport: str | None = None,
+    competition: str | None = None,
+    region: str | None = None,
+    country: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    result: str | None = None,
+) -> tuple[str, list]:
+    clauses = ["1=1"]
+    params: list = []
+    if sport:
+        clauses.append("p.sport = ?")
+        params.append(sport)
+    if competition:
+        clauses.append("e.competition_id = ?")
+        params.append(competition)
+    if region:
+        clauses.append("e.region = ?")
+        params.append(region)
+    if country:
+        clauses.append("e.country = ?")
+        params.append(country)
+    if start:
+        clauses.append("e.start_time_utc >= ?")
+        params.append(start)
+    if end:
+        clauses.append("e.start_time_utc < ?")
+        params.append(end)
+    if result == "matched":
+        clauses.append("s.correct = 1")
+    elif result == "missed":
+        clauses.append("s.correct = 0")
+    return " AND ".join(clauses), params
+
+
+def settled_summary(
+    conn,
+    sport: str | None = None,
+    competition: str | None = None,
+    region: str | None = None,
+    country: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    result: str | None = None,
+) -> dict:
+    where, params = _settled_where(
+        sport, competition, region, country, start, end, result
+    )
+    row = conn.execute(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(s.correct), 0) AS matched, "
+        "COALESCE(SUM(1 - s.correct), 0) AS missed, "
+        "AVG(CASE WHEN s.correct = 1 THEN "
+        "CASE WHEN s.outcome = p.selection THEN p.probability ELSE 1 - p.probability END END) "
+        "AS matched_avg_likelihood, "
+        "AVG(CASE WHEN s.correct = 0 THEN "
+        "CASE WHEN s.outcome = p.selection THEN p.probability ELSE 1 - p.probability END END) "
+        "AS missed_avg_likelihood "
+        "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+        "JOIN events e ON e.id = p.event_id "
+        f"WHERE {where}",
+        params,
+    ).fetchone()
+    return {
+        "n": int(row["n"] or 0),
+        "matched": int(row["matched"] or 0),
+        "missed": int(row["missed"] or 0),
+        "matched_avg_likelihood": None
+        if row["matched_avg_likelihood"] is None
+        else round(float(row["matched_avg_likelihood"]), 4),
+        "missed_avg_likelihood": None
+        if row["missed_avg_likelihood"] is None
+        else round(float(row["missed_avg_likelihood"]), 4),
+    }
+
+
 def settled_events(
     conn,
     limit: int = 25,
@@ -85,7 +161,14 @@ def settled_events(
     competition: str | None = None,
     region: str | None = None,
     country: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    result: str | None = None,
+    offset: int = 0,
 ) -> list[dict]:
+    where, params = _settled_where(
+        sport, competition, region, country, start, end, result
+    )
     query = (
         "SELECT p.id, p.event_id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
         "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
@@ -94,23 +177,9 @@ def settled_events(
         "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
         "JOIN events e ON e.id = p.event_id "
         "LEFT JOIN teams th ON th.id = e.home_team_id LEFT JOIN teams ta ON ta.id = e.away_team_id "
-        "WHERE 1=1"
+        f"WHERE {where} ORDER BY s.settled_at DESC, p.id LIMIT ? OFFSET ?"
     )
-    params: list = []
-    if sport:
-        query += " AND p.sport = ?"
-        params.append(sport)
-    if competition:
-        query += " AND e.competition_id = ?"
-        params.append(competition)
-    if region:
-        query += " AND e.region = ?"
-        params.append(region)
-    if country:
-        query += " AND e.country = ?"
-        params.append(country)
-    query += " ORDER BY s.settled_at DESC, p.id LIMIT ?"
-    params.append(limit)
+    params.extend([limit, offset])
     out = []
     for row in conn.execute(query, params).fetchall():
         item = dict(row)

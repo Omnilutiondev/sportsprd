@@ -79,6 +79,23 @@ def run() -> int:
                 if first.locator(".derived-item").count() == 0:
                     failures.append("settled model-derived detail did not expand")
                 first.locator("summary").click()
+        if page.locator("#settled-filters").count() == 0:
+            failures.append("settled filters missing")
+        for day in ("1", "2", "3"):
+            if page.locator(f'#settled-filters [data-day="{day}"]').count() == 0:
+                failures.append(f"settled day filter missing: {day}D")
+        if page.locator("#settled-sport option").count() < 5:
+            failures.append("settled sport filter options missing")
+        page.click('#settled-filters [data-day="1"]')
+        page.wait_for_timeout(400)
+        if page.locator('#settled-filters [data-day="1"]').get_attribute("aria-pressed") != "true":
+            failures.append("settled 1D filter did not activate")
+        if page.locator("#settled-table table, #settled-table .empty").count() == 0:
+            failures.append("settled 1D filter rendered nothing")
+        if not page.locator("#settled-count").inner_text().strip():
+            failures.append("settled filter count missing")
+        page.click('#settled-filters [data-day="all"]')
+        page.wait_for_timeout(400)
         if page.locator("#backtest-panels .panel").count() < 4:
             failures.append("backtest panels missing")
         backtest_titles = " ".join(page.locator("#backtest-panels h2").all_inner_texts()).lower()

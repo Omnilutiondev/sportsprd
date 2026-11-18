@@ -522,6 +522,12 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--fon
 table.data tr:last-child td { border-bottom: none; }
 .settled-summary { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .settled-summary b { color: var(--frost); font-weight: 600; }
+.settled-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.settled-footer-text { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+.settled-footer .filter-btn[hidden] { display: none; }
 .likelihoods { display: flex; flex-direction: column; gap: 3px; }
 .likelihood { color: var(--muted); white-space: nowrap; }
 .likelihood.actual { color: var(--frost); }

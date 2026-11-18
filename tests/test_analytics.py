@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -132,6 +133,22 @@ def test_settled_events_filter_by_sport(conn):
     _settled_fixture(conn)
     assert analytics.settled_events(conn, 10, "hockey")
     assert analytics.settled_events(conn, 10, "tennis") == []
+
+
+def test_settled_events_filter_by_day_and_result(conn):
+    _settled_fixture(conn)
+    now = datetime.now(timezone.utc)
+    start = (now - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    end = (now + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    later = (now + timedelta(days=1)).isoformat().replace("+00:00", "Z")
+    assert len(analytics.settled_events(conn, 10, start=start, end=end)) == 1
+    assert analytics.settled_events(conn, 10, start=end, end=later) == []
+    assert len(analytics.settled_events(conn, 10, result="matched")) == 1
+    assert analytics.settled_events(conn, 10, result="missed") == []
+    summary = analytics.settled_summary(conn, start=start, end=end)
+    assert summary["n"] == 1
+    assert summary["matched"] == 1
+    assert summary["missed"] == 0
 
 
 def test_data_quality_flags_missing_artifact(conn):

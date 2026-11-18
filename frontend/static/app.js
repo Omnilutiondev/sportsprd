@@ -1126,51 +1126,156 @@ function likelihoodCell(row) {
   return cell;
 }
 
-async function loadSettled() {
+const settledState = {
+  day: "all",
+  sport: "",
+  result: "all",
+  limit: 100,
+  offset: 0,
+  total: 0,
+  loaded: 0,
+};
+
+function settledRange() {
+  if (settledState.day === "all") return {};
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - Number(settledState.day));
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+function settledRow(row) {
+  return el("tr", {},
+    el("td", { text: when(row.start_time_utc) }),
+    el("td", { text: row.sport }),
+    el("td", { text: `${row.away_name} at ${row.home_name}` }),
+    likelihoodCell(row),
+    el("td", { class: "num", text: pct(row.actual_probability) }),
+    el("td", { class: "num", text: row.score }),
+    el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
+    el("td", { class: "num", text: fixed(row.brier_component, 3) }),
+  );
+}
+
+function settledFooter() {
+  return el("div", { class: "settled-footer" },
+    el("span", { class: "settled-footer-text" }),
+    el("button", { class: "filter-btn", type: "button", text: "Load more", hidden: "" }),
+  );
+}
+
+function updateSettledFooter(data) {
+  const target = $("#settled-table");
+  const count = $("#settled-count");
+  if (count) count.textContent = `${data.total ?? settledState.total} event${(data.total ?? settledState.total) === 1 ? "" : "s"}`;
+  const footer = target.querySelector(".settled-footer");
+  if (!footer) return;
+  footer.querySelector(".settled-footer-text").textContent =
+    `Showing ${settledState.loaded} of ${settledState.total}`;
+  const more = footer.querySelector("button");
+  more.hidden = !data.has_more;
+  more.onclick = () => loadSettled(false);
+}
+
+function settledShell(summary) {
+  const target = $("#settled-table");
+  const summaryLine = el("p", { class: "settled-summary" },
+    el("b", { text: `${summary.n ?? 0} completed` }),
+    " · ",
+    el("b", { text: `${summary.matched ?? 0} matched` }),
+    summary.matched_avg_likelihood !== null && summary.matched_avg_likelihood !== undefined
+      ? ` (avg ${pct(summary.matched_avg_likelihood)} likelihood)` : "",
+    " · ",
+    el("b", { text: `${summary.missed ?? 0} missed` }),
+    summary.missed_avg_likelihood !== null && summary.missed_avg_likelihood !== undefined
+      ? ` (avg ${pct(summary.missed_avg_likelihood)} likelihood)` : "",
+  );
+  const footer = settledFooter();
+  target.replaceChildren(summaryLine, el("table", { class: "data" },
+    el("thead", {}, el("tr", {},
+      el("th", { text: "Played" }),
+      el("th", { text: "Sport" }),
+      el("th", { text: "Event" }),
+      el("th", { text: "Outcome likelihoods" }),
+      el("th", { class: "num", text: "Actual likelihood" }),
+      el("th", { class: "num", text: "Score" }),
+      el("th", { text: "Result" }),
+      el("th", { class: "num", text: "Brier" }),
+    )),
+    el("tbody"),
+  ), footer);
+  return target.querySelector("tbody");
+}
+
+async function loadSettled(reset = true) {
   const target = $("#settled-table");
   if (!target) return;
+  if (reset) {
+    settledState.offset = 0;
+    settledState.loaded = 0;
+  }
+  const params = new URLSearchParams({
+    limit: String(settledState.limit),
+    offset: String(settledState.offset),
+  });
+  if (settledState.sport) params.set("sport", settledState.sport);
+  if (settledState.result !== "all") params.set("result", settledState.result);
+  const range = settledRange();
+  if (range.start) params.set("start", range.start);
+  if (range.end) params.set("end", range.end);
   try {
-    const data = await getJSON(`${API}/settled?limit=25`);
+    const data = await getJSON(`${API}/settled?${params.toString()}`);
     const rows = data.events || [];
-    if (!rows.length) {
-      target.replaceChildren(el("div", { class: "empty", text: "No completed events yet. Estimates appear here after the final score is ingested." }));
+    settledState.total = data.total ?? 0;
+    if (!rows.length && reset) {
+      target.replaceChildren(el("div", { class: "empty", text: "No completed events match these filters. Try another day or clear a filter." }));
+      const count = $("#settled-count");
+      if (count) count.textContent = "0 events";
       return;
     }
-    const summary = data.summary || {};
-    const summaryLine = el("p", { class: "settled-summary" },
-      el("b", { text: `${summary.matched ?? 0} matched` }),
-      summary.matched_avg_likelihood !== null && summary.matched_avg_likelihood !== undefined
-        ? ` (avg ${pct(summary.matched_avg_likelihood)} likelihood)` : "",
-      " · ",
-      el("b", { text: `${summary.missed ?? 0} missed` }),
-      summary.missed_avg_likelihood !== null && summary.missed_avg_likelihood !== undefined
-        ? ` (avg ${pct(summary.missed_avg_likelihood)} likelihood)` : "",
-    );
-    target.replaceChildren(summaryLine, el("table", { class: "data" },
-      el("thead", {}, el("tr", {},
-        el("th", { text: "Completed" }),
-        el("th", { text: "Sport" }),
-        el("th", { text: "Event" }),
-        el("th", { text: "Outcome likelihoods" }),
-        el("th", { class: "num", text: "Actual likelihood" }),
-        el("th", { class: "num", text: "Score" }),
-        el("th", { text: "Result" }),
-        el("th", { class: "num", text: "Brier" }),
-      )),
-      el("tbody", {}, ...rows.map((row) => el("tr", {},
-        el("td", { text: when(row.settled_at || row.start_time_utc) }),
-        el("td", { text: row.sport }),
-        el("td", { text: `${row.away_name} at ${row.home_name}` }),
-        likelihoodCell(row),
-        el("td", { class: "num", text: pct(row.actual_probability) }),
-        el("td", { class: "num", text: row.score }),
-        el("td", {}, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
-        el("td", { class: "num", text: fixed(row.brier_component, 3) }),
-      ))),
-    ));
+    const tbody = reset ? settledShell(data.summary || {}) : target.querySelector("tbody");
+    if (!tbody) return;
+    tbody.append(...rows.map(settledRow));
+    settledState.loaded += rows.length;
+    settledState.offset += rows.length;
+    updateSettledFooter(data);
   } catch {
-    target.replaceChildren(errorState("Completed events", loadSettled));
+    target.replaceChildren(errorState("Completed events", () => loadSettled(true)));
   }
+}
+
+function wireSettledFilters() {
+  const bar = $("#settled-filters");
+  if (!bar) return;
+  const sync = () => {
+    bar.querySelectorAll("[data-day]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.day === settledState.day));
+    });
+    bar.querySelectorAll("[data-result]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.result === settledState.result));
+    });
+    const sport = $("#settled-sport");
+    if (sport) sport.value = settledState.sport;
+  };
+  bar.addEventListener("click", (ev) => {
+    const button = ev.target.closest("button");
+    if (!button) return;
+    if (button.dataset.day !== undefined) settledState.day = button.dataset.day;
+    else if (button.dataset.result !== undefined) settledState.result = button.dataset.result;
+    else return;
+    sync();
+    loadSettled(true);
+  });
+  const sport = $("#settled-sport");
+  if (sport) {
+    sport.addEventListener("change", () => {
+      settledState.sport = sport.value;
+      loadSettled(true);
+    });
+  }
+  sync();
 }
 
 async function loadQuality() {
@@ -1308,6 +1413,7 @@ initGate();
 loadStatus();
 loadBoard();
 loadRecord();
+wireSettledFilters();
 loadSettled();
 loadBacktest();
 loadModels();

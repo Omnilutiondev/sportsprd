@@ -66,6 +66,30 @@ def test_settled_endpoint_includes_matched_and_missed_likelihoods(client, conn):
     assert row["likelihoods"][0]["selected"] is True
 
 
+def test_settled_endpoint_filters_by_day_and_result(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p1','away',0,0.3844,0.9676,?)",
+            (db.utcnow(),),
+        )
+    inside = client.get(
+        "/api/v1/settled", params={"start": "2098-01-01T00:00:00Z", "end": "2100-01-01T00:00:00Z"}
+    ).json()
+    assert inside["total"] == 1
+    assert inside["summary"]["missed"] == 1
+    outside = client.get(
+        "/api/v1/settled", params={"start": "2100-01-01T00:00:00Z", "end": "2101-01-01T00:00:00Z"}
+    ).json()
+    assert outside["total"] == 0
+    missed = client.get("/api/v1/settled", params={"result": "missed"}).json()
+    assert missed["total"] == 1
+    matched = client.get("/api/v1/settled", params={"result": "matched"}).json()
+    assert matched["total"] == 0
+    assert client.get("/api/v1/settled", params={"start": "not-a-date"}).status_code == 400
+
+
 def test_predictions_endpoint(client, conn):
     _seed(conn)
     with db.tx(conn):

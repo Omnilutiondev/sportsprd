@@ -20,9 +20,16 @@ def _iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def _avg_likelihood(rows: list[dict]) -> float | None:
-    values = [row["actual_probability"] for row in rows if row["actual_probability"] is not None]
-    return sum(values) / len(values) if values else None
+def _ts_bound(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="invalid date range") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return _iso(parsed)
 
 
 @router.get("/competitions")
@@ -294,24 +301,46 @@ def settled(
     competition: str | None = Query(None, max_length=120),
     region: str | None = Query(None, pattern="^(US|Europe|Australia|Global)$"),
     country: str | None = Query(None, max_length=12),
-    limit: int = Query(25, ge=1, le=100),
+    start: str | None = Query(None, max_length=40),
+    end: str | None = Query(None, max_length=40),
+    result: str | None = Query(None, pattern="^(matched|missed)$"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ):
+    start_bound = _ts_bound(start)
+    end_bound = _ts_bound(end)
     conn = _conn()
     try:
         events = analytics.settled_events(
-            conn, limit, sport, competition=competition, region=region, country=country
+            conn,
+            limit,
+            sport,
+            competition=competition,
+            region=region,
+            country=country,
+            start=start_bound,
+            end=end_bound,
+            result=result,
+            offset=offset,
         )
-        matched = [e for e in events if e["correct"]]
-        missed = [e for e in events if not e["correct"]]
+        summary = analytics.settled_summary(
+            conn,
+            sport,
+            competition=competition,
+            region=region,
+            country=country,
+            start=start_bound,
+            end=end_bound,
+            result=result,
+        )
+        total = summary["n"]
         return {
             "events": events,
-            "summary": {
-                "n": len(events),
-                "matched": len(matched),
-                "missed": len(missed),
-                "matched_avg_likelihood": _avg_likelihood(matched),
-                "missed_avg_likelihood": _avg_likelihood(missed),
-            },
+            "summary": summary,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + len(events) < total,
         }
     finally:
         conn.close()
