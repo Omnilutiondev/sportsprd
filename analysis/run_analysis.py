@@ -99,7 +99,7 @@ def build_tennis_frame() -> pd.DataFrame:
         TENNIS_DIR.glob("**/wta_matches_*.csv")
     )
     for path in files:
-        tour = "ATP" if "/atp/" in str(path) else "WTA"
+        tour = "ATP" if path.name.startswith("atp_matches_") else "WTA"
         df = pd.read_csv(path, low_memory=False)
         df["tour"] = tour
         df["date"] = pd.to_datetime(df["tourney_date"].astype(str), format="%Y%m%d", errors="coerce")
