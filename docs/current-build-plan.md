@@ -36,7 +36,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 | Sport | Completed events | Notes |
 |---|---:|---:|---|
-| Hockey | 18,909 | NHL + SHL/Liiga/DEL + AIHL; NHL period/first-goal/shot stats backfilled |
+| Hockey | 18,957 | NHL + SHL/Liiga/DEL + AIHL; NHL period/first-goal/shot stats backfilled |
 | Tennis | 34,378 | Sackmann archive; recent fixtures/results from TheRundown; AU regions enabled |
 | Volleyball | 11,376 | NCAA women's + AVSL men/women; 4,220 NCAA finals have per-set point linescores |
 | Esports | 8,268 | Dota 2 only; PandaScore + OpenDota + Liquipedia |

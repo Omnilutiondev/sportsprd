@@ -36,6 +36,15 @@ def fetch_rows(timeout: int = 60000) -> list[dict]:
         page = context.new_page()
         page.goto(PAGE_URL, wait_until="networkidle", timeout=timeout)
         page.wait_for_timeout(2500)
+        for _ in range(15):
+            more = page.locator("text=Show more matches")
+            if more.count() == 0:
+                break
+            try:
+                more.first.click(timeout=2000)
+            except Exception:
+                break
+            page.wait_for_timeout(1200)
         rows = page.evaluate(
             """() => Array.from(document.querySelectorAll('.event__match')).map(el => ({
                 date: (el.querySelector('.event__stageTime') || {}).innerText || '',
