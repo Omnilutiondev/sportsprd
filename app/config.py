@@ -45,7 +45,7 @@ class Settings:
     nhl_api_base: str = os.environ.get("NHL_API_BASE", "https://api-web.nhle.com")
     odds_api_key: str = os.environ.get("ODDS_API_KEY", "")
     odds_api_base: str = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4")
-    odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us")
+    odds_regions: str = os.environ.get("ODDS_API_REGIONS", "us,eu,au")
     odds_markets: str = os.environ.get("ODDS_API_MARKETS", "h2h,spreads,totals")
     therundown_api_key: str = os.environ.get("THERUNDOWN_API_KEY", "")
     livetennis_api_key: str = os.environ.get("LIVETENNIS_API_KEY", "")

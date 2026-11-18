@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.adapters import dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown  # noqa: E402
+from app.adapters import aihl, dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown, volleyball_australia  # noqa: E402
 from app.services import context_signals, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, settlement  # noqa: E402
 
 
@@ -62,7 +62,7 @@ def _tennis_odds_job(conn, payload):
     if not _due(conn, "tennis_odds_fetch", 12):
         return {"skipped": True}
     try:
-        result = odds.ingest_tennis(conn, max_tournaments=1)
+        result = odds.ingest_tennis(conn, max_tournaments=4)
     except Exception as exc:  # noqa: BLE001
         game.set_fact(conn, "tennis_odds_fetch", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
@@ -244,6 +244,18 @@ def _europe_hockey_job(conn, payload):
     return result
 
 
+def _aihl_job(conn, payload):
+    if not _due(conn, "aihl_fetch", 24):
+        return {"skipped": True}
+    try:
+        result = aihl.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "aihl_fetch", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "aihl_fetch", result)
+    return result
+
+
 def _moneypuck_job(conn, payload):
     if not _due(conn, "moneypuck_stats", 24):
         return {"skipped": True}
@@ -266,6 +278,18 @@ def _volleyball_job(conn, payload):
         game.set_fact(conn, "volleyball_fetch", {"error": str(exc)[:200]})
         return {"error": str(exc)[:200]}
     game.set_fact(conn, "volleyball_fetch", result)
+    return result
+
+
+def _volleyball_australia_job(conn, payload):
+    if not _due(conn, "volleyball_australia_fetch", 6):
+        return {"skipped": True}
+    try:
+        result = volleyball_australia.refresh(conn)
+    except Exception as exc:  # noqa: BLE001
+        game.set_fact(conn, "volleyball_australia_fetch", {"error": str(exc)[:200]})
+        return {"error": str(exc)[:200]}
+    game.set_fact(conn, "volleyball_australia_fetch", result)
     return result
 
 
@@ -359,6 +383,7 @@ def main() -> int:
                 "nhl_game_stats",
                 "moneypuck",
                 "europe_hockey",
+                "aihl",
                 "ncaa_volleyball",
                 "opendota",
                 "tennis_surface",
@@ -369,6 +394,7 @@ def main() -> int:
                 "closing_snapshot",
                 "context_signals",
                 "volleyball",
+                "volleyball_australia",
                 "esports",
                 "odds",
                 "tennis_odds",
@@ -396,6 +422,7 @@ def main() -> int:
                 "nhl_game_stats": handler("nhl_game_stats", _nhl_game_stats_job),
                 "moneypuck": handler("moneypuck", _moneypuck_job),
                 "europe_hockey": handler("europe_hockey", _europe_hockey_job),
+                "aihl": handler("aihl", _aihl_job),
                 "ncaa_volleyball": handler("ncaa_volleyball", _ncaa_volleyball_job),
                 "opendota": handler("opendota", _opendota_job),
                 "tennis_surface": handler("tennis_surface", _tennis_surface_job),
@@ -406,6 +433,7 @@ def main() -> int:
                 "closing_snapshot": handler("closing_snapshot", _closing_snapshot_job),
                 "context_signals": handler("context_signals", _context_signals_job),
                 "volleyball": handler("volleyball", _volleyball_job),
+                "volleyball_australia": handler("volleyball_australia", _volleyball_australia_job),
                 "esports": handler("esports", _esports_job),
                 "odds": handler("odds", _odds_job),
                 "tennis_odds": handler("tennis_odds", _tennis_odds_job),

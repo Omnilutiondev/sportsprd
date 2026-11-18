@@ -113,6 +113,9 @@ def _backfill_competitions(conn: sqlite3.Connection) -> None:
         ("shl", "hockey", "Swedish Hockey League", "Europe", "SE", "pro", "men", "season"),
         ("liiga", "hockey", "Finnish Liiga", "Europe", "FI", "pro", "men", "season"),
         ("del", "hockey", "Deutsche Eishockey Liga", "Europe", "DE", "pro", "men", "season"),
+        ("aihl", "hockey", "Australian Ice Hockey League", "Australia", "AU", "pro", "men", "season"),
+        ("avsl-men", "volleyball", "Australian Volleyball Super League (Men)", "Australia", "AU", "pro", "men", "season"),
+        ("avsl-women", "volleyball", "Australian Volleyball Super League (Women)", "Australia", "AU", "pro", "women", "season"),
     )
     for competition_id, sport, name, region, country, tier, gender, season_format in known:
         conn.execute(

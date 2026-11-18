@@ -56,7 +56,7 @@ def test_refresh_only_queries_published_events_without_evidence(conn, monkeypatc
     assert len(queried) == 4
     assert "site:dailyfaceoff.com" in queried[0]
     assert "site:hockey-reference.com" in queried[1]
-    assert "site:polymarket.com" in queried[2]
+    assert "site:naturalstattrick.com" in queried[2]
     assert "Stars" in queried[0]
     linked = conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE event_id = 'e2'").fetchone()["n"]
     assert linked == 1
@@ -120,7 +120,7 @@ def test_given_hockey_event_when_research_runs_then_source_queries_run_first(con
     search.fetch_event(conn, "e2")
     assert "site:dailyfaceoff.com" in queries[0]
     assert "site:hockey-reference.com" in queries[1]
-    assert "site:polymarket.com" in queries[2]
+    assert "site:naturalstattrick.com" in queries[2]
     assert "site:" not in queries[3]
 
 
@@ -147,12 +147,12 @@ def test_source_catalog_prioritises_sport_specific_feeds():
     )
     assert tennis[0]["source"] == "tennisabstract"
     assert tennis[1]["source"] == "ultimatetennisstatistics"
-    assert tennis[2]["source"] == "polymarket"
+    assert tennis[2]["source"] == "flashscore"
 
     esports = source_catalog.queries_for_event(
         {"sport": "esports", "home_name": "Team A", "away_name": "Team B"}, limit=3
     )
-    assert [item["source"] for item in esports] == ["liquipedia", "opendota", "polymarket"]
+    assert [item["source"] for item in esports] == ["liquipedia", "opendota", "hltv"]
 
 
 def test_prediction_market_domains_are_internal():

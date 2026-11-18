@@ -21,6 +21,7 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 |---|---|---|---|---|---|
 | `nhl` | NHL public API | hockey | free | public | schedules, scores, rosters, team summaries |
 | `hockey-europe` | SHL, Liiga, DEL public APIs | hockey | free | public | European schedules, results, Liiga xG |
+| `aihl` | Australian Ice Hockey League | hockey | free web; Flashscore mirror | public | 2026 schedule and results |
 | `moneypuck` | MoneyPuck | hockey | free CSV | public | 5v5 xG, Corsi, goalie GSAE |
 | `puckpedia` | PuckPedia | hockey | free web; Cloudflare may block | public | line combinations, injury notes |
 | `dailyfaceoff` | DailyFaceoff | hockey | free web; embedded JSON | public | projected lines, starting goalies, availability |
@@ -34,6 +35,7 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 | `ultimatetennisstatistics` | Ultimate Tennis Statistics | tennis | free web | public | ratings, surface splits, H2H, match logs |
 | `volleybox` | Volleybox | volleyball | free web; Cloudflare may block | public | rosters and player profiles |
 | `ncaa` | NCAA statistics | volleyball | free, 5 req/s | public | team and individual volleyball stats |
+| `avsl` | Volleyball Australia Super League | volleyball | free Google Sheets | public | 2026 fixtures and set scores |
 | `volleymetrics` | VolleyMetrics | volleyball | federation portals; direct access resets | public | advanced volleyball metrics |
 | `cev` | CEV | volleyball | free web | public | European fixtures and rosters |
 | `pandascore` | PandaScore | esports | key, free tier | public | Dota 2 fixtures, results, series scores |
@@ -58,8 +60,12 @@ research. Structured feeds are preferred; search is a fallback for gaps.
   works on the existing global tour data.
 - SHL, Liiga and DEL expose full regular-season schedules without keys. Liiga
   also publishes expected goals per game. All three are ingested weekly and
-  classified as Europe; Australian hockey and European volleyball remain
+  classified as Europe. The AIHL 2026 season is ingested from the Flashscore
+  results mirror and classified as Australia. European volleyball remains
   uncatalogued because no free full-history source has been qualified.
+- The Australian Volleyball Super League publishes its fixtures and set scores
+  through a public Google Sheets CSV. The 2026 season and the 21 November
+  finals are ingested and classified as Australia.
 - Live Tennis API's free tier exposes the tournament catalogue (host city and
   country) and 20 completed-match calls per month. We use it for tournament
   geography and a one-time gap fill after the Sackmann archive ends. The Basic

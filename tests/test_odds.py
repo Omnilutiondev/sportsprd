@@ -118,3 +118,14 @@ def test_tennis_fixtures_inserts_matching_players(conn):
     assert row["sport"] == "tennis"
     assert row["home_team_id"] == "atp-1"
     assert row["is_final"] == 0
+
+
+def test_tennis_keys_prioritize_australian_tournaments():
+    sports = [
+        {"key": "tennis_atp_250", "active": True},
+        {"key": "tennis_australian_open", "active": True},
+        {"key": "tennis_wta_finals", "active": True},
+    ]
+    keys = odds._tennis_keys(sports, 2)
+    assert keys[0] == "tennis_australian_open"
+    assert len(keys) == 2

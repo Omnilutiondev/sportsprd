@@ -187,6 +187,24 @@ SOURCES = (
         "notes": "Dota 2 fixtures and tournament pages.",
     },
     {
+        "id": "aihl",
+        "name": "Australian Ice Hockey League",
+        "domains": ("theaihl.com",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.8,
+        "notes": "AIHL schedule and results; the official site is WAF-protected, results are read from Flashscore.",
+    },
+    {
+        "id": "avsl",
+        "name": "Volleyball Australia",
+        "domains": ("volleyball.org.au", "superleague.volleyball.org.au"),
+        "sports": ("volleyball",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Australian Volleyball Super League fixtures and set scores.",
+    },
+    {
         "id": "polymarket",
         "name": "Polymarket",
         "domains": ("polymarket.com",),
@@ -221,27 +239,28 @@ _SITE_QUERIES = {
     "hockey": (
         ("dailyfaceoff", "site:dailyfaceoff.com"),
         ("hockeyreference", "site:hockey-reference.com"),
-        ("polymarket", "site:polymarket.com"),
+        ("naturalstattrick", "site:naturalstattrick.com"),
         ("puckpedia", "site:puckpedia.com"),
+        ("polymarket", "site:polymarket.com"),
     ),
     "tennis": (
         ("tennisabstract", "site:tennisabstract.com"),
         ("ultimatetennisstatistics", "site:ultimatetennisstatistics.com"),
-        ("polymarket", "site:polymarket.com"),
         ("flashscore", "site:flashscore.com"),
+        ("polymarket", "site:polymarket.com"),
     ),
     "volleyball": (
         ("volleybox", "site:volleybox.net"),
         ("ncaa", "site:ncaa.com"),
-        ("polymarket", "site:polymarket.com"),
         ("volleymetrics", "site:volleymetrics.com"),
+        ("polymarket", "site:polymarket.com"),
     ),
     "esports": (
         ("liquipedia", "site:liquipedia.net"),
         ("opendota", "site:opendota.com"),
-        ("polymarket", "site:polymarket.com"),
         ("hltv", "site:hltv.org"),
         ("oracleselixir", "site:oracleselixir.com"),
+        ("polymarket", "site:polymarket.com"),
     ),
 }
 

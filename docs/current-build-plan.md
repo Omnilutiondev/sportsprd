@@ -36,9 +36,9 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 | Sport | Completed events | Notes |
 |---|---:|---:|---|
-| Hockey | 18,803 | NHL + SHL/Liiga/DEL; NHL period/first-goal/shot stats backfilled |
-| Tennis | 34,378 | Sackmann archive; recent fixtures/results from TheRundown |
-| Volleyball | 11,342 | NCAA women's; 4,220 recent finals have per-set point linescores |
+| Hockey | 18,909 | NHL + SHL/Liiga/DEL + AIHL; NHL period/first-goal/shot stats backfilled |
+| Tennis | 34,378 | Sackmann archive; recent fixtures/results from TheRundown; AU regions enabled |
+| Volleyball | 11,376 | NCAA women's + AVSL men/women; 4,220 NCAA finals have per-set point linescores |
 | Esports | 8,268 | Dota 2 only; PandaScore + OpenDota + Liquipedia |
 
 ## Current product state
@@ -49,6 +49,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Backtest: rebuilt from current data; panels for all four sports.
 - Details, Factors and Reasoning remain exclusive per card.
 - Public copy uses neutral estimates language; no odds, prices, EV or pick language.
+- Australia: AVSL 2026 season plus the 21 November men's and women's finals are ingested and published; AIHL 2026 results are ingested; tennis odds regions include `au`; no Australian Dota 2 competition is exposed by the current sources.
 
 ## Current data-integrity state
 

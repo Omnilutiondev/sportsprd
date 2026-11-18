@@ -29,6 +29,7 @@ bash scripts/deploy.sh
 | Totals | shadow only; not published |
 | Completed events | 56 settled; 41 matched / 15 missed |
 | Backtest | rebuilt for all four sports |
+| Australia | AVSL 2026 + 21 Nov finals; AIHL 2026; tennis `au` regions enabled |
 
 ## Security
 

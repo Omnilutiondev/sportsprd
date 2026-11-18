@@ -198,15 +198,34 @@ def _resolve_player(conn, league: str, name: str):
     return None
 
 
-def ingest_tennis(conn, max_tournaments: int = 1, client: OddsClient | None = None) -> dict:
-    """Internal market snapshots for tennis. No prices are displayed publicly."""
-    client = client or OddsClient()
-    sports = client.sports()
+AUSTRALIAN_TENNIS_TOKENS = (
+    "australian_open",
+    "brisbane",
+    "adelaide",
+    "sydney",
+    "hobart",
+    "melbourne",
+    "perth",
+    "united_cup",
+    "atp_cup",
+)
+
+
+def _tennis_keys(sports: list[dict], limit: int) -> list[str]:
     keys = [
         s["key"]
         for s in sports
         if s.get("active") and str(s.get("key", "")).startswith("tennis_")
-    ][:max_tournaments]
+    ]
+    keys.sort(key=lambda key: (0 if any(token in key for token in AUSTRALIAN_TENNIS_TOKENS) else 1, key))
+    return keys[:limit]
+
+
+def ingest_tennis(conn, max_tournaments: int = 4, client: OddsClient | None = None) -> dict:
+    """Internal market snapshots for tennis. No prices are displayed publicly."""
+    client = client or OddsClient()
+    sports = client.sports()
+    keys = _tennis_keys(sports, max_tournaments)
     now = db.utcnow()
     stored = matched = 0
     with db.tx(conn):
@@ -264,14 +283,10 @@ def _tennis_duplicate(conn, home_id: str, away_id: str, commence: str) -> bool:
     return False
 
 
-def tennis_fixtures(conn, max_tournaments: int = 3, client: OddsClient | None = None) -> dict:
+def tennis_fixtures(conn, max_tournaments: int = 6, client: OddsClient | None = None) -> dict:
     client = client or OddsClient()
     sports = client.sports()
-    keys = [
-        s["key"]
-        for s in sports
-        if s.get("active") and str(s.get("key", "")).startswith("tennis_")
-    ][:max_tournaments]
+    keys = _tennis_keys(sports, max_tournaments)
 
     inserted = 0
     skipped = 0
