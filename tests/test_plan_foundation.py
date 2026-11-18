@@ -40,6 +40,45 @@ def test_skellam_probability_is_bounded_and_directional():
     assert outlier_shield.skellam_home_win(2.0, 3.2) < 0.5
 
 
+def test_backtest_residuals_use_selected_side_correctness(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute("DELETE FROM backtest_predictions")
+        rows = []
+        for index in range(30):
+            if index < 10:
+                probability, outcome, correct = 0.9, 0, 1
+            elif index < 20:
+                probability, outcome, correct = 0.8, 1, 0
+            else:
+                probability, outcome, correct = 0.6, 1, 1
+            rows.append(
+                (
+                    f"b{index}",
+                    "hockey",
+                    "moneyline",
+                    "v1",
+                    now,
+                    probability,
+                    outcome,
+                    correct,
+                    0.0,
+                    0.0,
+                    "test",
+                    now,
+                )
+            )
+        conn.executemany(
+            "INSERT INTO backtest_predictions "
+            "(id, sport, market, model_version, start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            rows,
+        )
+    quantiles = outlier_shield._residual_quantiles(conn, "hockey", "moneyline")
+    assert quantiles["q90"] == pytest.approx(0.8)
+    assert quantiles["q95"] == pytest.approx(0.8)
+
+
 def test_given_hockey_features_when_outlier_shield_runs_then_skellam_baseline_is_used(conn):
     features = {
         "home_gf_avg": 3.4,

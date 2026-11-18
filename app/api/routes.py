@@ -276,7 +276,7 @@ def models():
 
 @router.get("/calibration")
 def calibration(
-    sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
+    sport: str | None = Query(None, pattern="^(hockey|tennis|volleyball|esports)$"),
     market: str = Query("moneyline", pattern="^(moneyline|totals)$"),
 ):
     conn = _conn()

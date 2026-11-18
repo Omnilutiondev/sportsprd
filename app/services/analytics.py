@@ -73,9 +73,9 @@ def _summary(rows: list[dict]) -> dict:
     }
 
 
-def calibration(conn, sport: str, market: str) -> dict:
+def calibration(conn, sport: str | None, market: str) -> dict:
     rows = _settled(conn, sport, market)
-    return {"sport": sport, "market": market, "n": len(rows), "bins": _bins(rows)}
+    return {"sport": sport or "all", "market": market, "n": len(rows), "bins": _bins(rows)}
 
 
 def _settled_where(
@@ -217,7 +217,12 @@ def track_record(conn, sport: str | None = None) -> dict:
     for market in sorted({r["market"] for r in rows}):
         by_market[market] = _summary([r for r in rows if r["market"] == market])
     buckets = []
-    for lo, hi, label in ((0.5, 0.55, "50-55%"), (0.55, 0.6, "55-60%"), (0.6, 1.01, "60%+")):
+    for lo, hi, label in (
+        (0.0, 0.5, "0-50%"),
+        (0.5, 0.55, "50-55%"),
+        (0.55, 0.6, "55-60%"),
+        (0.6, 1.01, "60%+"),
+    ):
         subset = [r for r in rows if lo <= r["confidence"] < hi]
         buckets.append({"bucket": label, **_summary(subset)})
     return {"overall": _summary(rows), "by_market": by_market, "by_confidence": buckets}

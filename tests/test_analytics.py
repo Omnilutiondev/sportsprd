@@ -151,6 +151,17 @@ def test_settled_events_filter_by_day_and_result(conn):
     assert summary["missed"] == 0
 
 
+def test_track_record_covers_all_sports_and_low_confidence(conn):
+    _settled_fixture(conn)
+    record = analytics.track_record(conn)
+    assert record["overall"]["n"] == 1
+    buckets = {row["bucket"]: row for row in record["by_confidence"]}
+    assert buckets["0-50%"]["n"] == 1
+    calibration = analytics.calibration(conn, None, "moneyline")
+    assert calibration["sport"] == "all"
+    assert calibration["n"] == 1
+
+
 def test_data_quality_flags_missing_artifact(conn):
     with db.tx(conn):
         conn.execute("DELETE FROM model_versions")

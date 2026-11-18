@@ -73,7 +73,7 @@ def baseline_probability(sport: str, features: dict) -> tuple[str, float] | None
 
 def _residual_quantiles(conn, sport: str, market: str) -> dict:
     rows = conn.execute(
-        "SELECT ABS(probability - outcome) AS residual FROM backtest_predictions "
+        "SELECT ABS(probability - correct) AS residual FROM backtest_predictions "
         "WHERE sport = ? AND market = ? ORDER BY residual",
         (sport, market),
     ).fetchall()

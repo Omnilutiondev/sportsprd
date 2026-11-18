@@ -66,6 +66,21 @@ def test_settled_endpoint_includes_matched_and_missed_likelihoods(client, conn):
     assert row["likelihoods"][0]["selected"] is True
 
 
+def test_track_record_and_calibration_default_to_all_sports(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p1','away',0,0.3844,0.9676,?)",
+            (db.utcnow(),),
+        )
+    record = client.get("/api/v1/track-record").json()
+    assert record["overall"]["n"] == 1
+    calibration = client.get("/api/v1/calibration").json()
+    assert calibration["sport"] == "all"
+    assert calibration["n"] == 1
+
+
 def test_settled_endpoint_filters_by_day_and_result(client, conn):
     _seed(conn)
     with db.tx(conn):

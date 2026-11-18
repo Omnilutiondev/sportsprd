@@ -860,8 +860,8 @@ async function loadRecord() {
   const buckets = $("#record-buckets");
   try {
     const [record, calibration, models] = await Promise.all([
-      getJSON(`${API}/track-record?sport=hockey`),
-      getJSON(`${API}/calibration?sport=hockey&market=moneyline`),
+      getJSON(`${API}/track-record`),
+      getJSON(`${API}/calibration?market=moneyline`),
       getJSON(`${API}/models`),
     ]);
     const active = (models.models || []).find((m) => m.market === "moneyline");
