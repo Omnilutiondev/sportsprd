@@ -10,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 def utcnow() -> str:
@@ -58,6 +58,31 @@ def _competition_region(sport: str, league: str) -> str:
     if sport == "tennis":
         return "Global"
     return "Global"
+
+
+def _flip_tennis_token(token: str) -> str:
+    match = re.match(r"(\d+)-(\d+)(.*)", token)
+    if not match:
+        return token
+    return f"{match.group(2)}-{match.group(1)}{match.group(3)}"
+
+
+def _fix_tennis_score_orientation(conn: sqlite3.Connection) -> int:
+    """Sackmann scores were stored winner-first; rewrite them home-first once."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(events)")}
+    if not {"source", "score_detail", "home_score", "away_score"} <= columns:
+        return 0
+    rows = conn.execute(
+        "SELECT id, score_detail FROM events WHERE sport = 'tennis' "
+        "AND source = 'tennis-sackmann-archive' AND is_final = 1 "
+        "AND home_score < away_score AND score_detail IS NOT NULL"
+    ).fetchall()
+    for row in rows:
+        flipped = " ".join(_flip_tennis_token(token) for token in row["score_detail"].split())
+        conn.execute(
+            "UPDATE events SET score_detail = ? WHERE id = ?", (flipped, row["id"])
+        )
+    return len(rows)
 
 
 def _backfill_competitions(conn: sqlite3.Connection) -> None:
@@ -248,7 +273,10 @@ def init_db(path: Path | None = None) -> None:
                     )
             _backfill_competitions(conn)
             row = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()
-            if not row or row["v"] is None or int(row["v"]) < SCHEMA_VERSION:
+            current_version = int(row["v"] or 0) if row else 0
+            if current_version < 9:
+                _fix_tennis_score_orientation(conn)
+            if current_version < SCHEMA_VERSION:
                 conn.execute(
                     "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                     (SCHEMA_VERSION, utcnow()),

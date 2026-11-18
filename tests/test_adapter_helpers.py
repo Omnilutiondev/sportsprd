@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from app.adapters import espn_volleyball, moneypuck, ncaa_volleyball, nhl, pandascore, tennis
+from app import db
+from app.adapters import dota, espn_volleyball, moneypuck, ncaa_volleyball, nhl, pandascore, tennis
 from app.services import poisson
 
 
@@ -101,6 +102,13 @@ def test_tennis_match_files_excludes_doubles_futures_and_old_years(tmp_path):
     (tmp_path / "wta" / "wta_matches_2025.csv").write_text("")
     files = tennis._match_files(tmp_path)
     assert [path.name for _, path in files] == ["atp_matches_2024.csv", "wta_matches_2025.csv"]
+
+
+def test_tennis_score_is_stored_home_first():
+    assert tennis.home_first_score("6-2 7-6(4)", True) == "6-2 7-6(4)"
+    assert tennis.home_first_score("6-2 7-6(4)", False) == "2-6 6-7(4)"
+    assert tennis.home_first_score("6-4 3-6 7-5 RET", False) == "4-6 6-3 5-7 RET"
+    assert tennis.home_first_score(None, False) is None
 
 
 def test_tennis_event_id_and_int_helper():
@@ -202,6 +210,53 @@ def test_espn_volleyball_ingest_keeps_point_linescores(conn, monkeypatch):
     detail = json.loads(row["score_detail"])
     assert detail["linescores"]["home"] == ["25", "22", "25", "25"]
     assert detail["linescores"]["away"] == ["20", "25", "20", "18"]
+
+
+def test_dota_series_score_waits_for_best_of_three_completion():
+    group = [
+        {"start_time": 1, "radiant_team_id": 1, "dire_team_id": 2, "radiant_win": True, "series_type": 1},
+    ]
+    _, home, away, wins, complete = dota._series_score(group)
+    assert (home, away, wins) == (1, 2, {1: 1, 2: 0})
+    assert complete is False
+
+    group.append(
+        {"start_time": 2, "radiant_team_id": 2, "dire_team_id": 1, "radiant_win": False, "series_type": 1}
+    )
+    _, home, away, wins, complete = dota._series_score(group)
+    assert wins == {1: 2, 2: 0}
+    assert complete is True
+
+
+def test_dota_find_events_returns_fixture_and_series_rows(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        for event_id, source in (("ps-dota-1", "pandascore"), ("dota-series-1", "opendota")):
+            conn.execute(
+                "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (event_id, "esports", "Dota 2", now, "dota-1", "dota-2", "final", 1, source, now, now),
+            )
+    start = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    rows = dota._find_events(conn, "dota-1", "dota-2", start)
+    assert {row["id"] for row in rows} == {"ps-dota-1", "dota-series-1"}
+
+
+def test_dota_write_result_orientates_to_fixture_home_and_away(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('e1','esports','Dota 2',?, 'dota-2','dota-1','scheduled',0,'opendota',?,?)",
+            (now, now, now),
+        )
+    event = conn.execute("SELECT * FROM events WHERE id = 'e1'").fetchone()
+    result = dota._write_result(
+        conn, event, 1, 2, {1: 2, 2: 0}, True, '{"games": 2}', now
+    )
+    assert result == "updated"
+    row = conn.execute("SELECT home_score, away_score, is_final FROM events WHERE id = 'e1'").fetchone()
+    assert (row["home_score"], row["away_score"], row["is_final"]) == (0, 2, 1)
 
 
 def test_poisson_cdf_and_model_output_shape():

@@ -93,6 +93,21 @@ def test_abstain_is_skipped_not_settled(seeded):
     assert status == "skipped"
 
 
+def test_resettle_event_corrects_outcome_and_debrief(seeded):
+    settlement.settle(seeded)
+    with db.tx(seeded):
+        seeded.execute("UPDATE events SET home_score = 2, away_score = 4 WHERE id = 'e1'")
+        seeded.execute("UPDATE predictions SET selection = 'home' WHERE id = 'p1'")
+    result = settlement.resettle_event(seeded, "e1")
+    assert result["updated"] == 2
+    row = seeded.execute("SELECT * FROM settlements WHERE prediction_id = 'p1'").fetchone()
+    assert row["outcome"] == "away"
+    assert row["correct"] == 0
+    assert seeded.execute("SELECT taxonomy FROM debriefs WHERE prediction_id = 'p1'").fetchone()["taxonomy"] == "incorrect_high_confidence"
+    outcome = seeded.execute("SELECT winner, home_score, away_score FROM outcomes WHERE event_id = 'e1'").fetchone()
+    assert (outcome["winner"], outcome["home_score"], outcome["away_score"]) == ("away", 2, 4)
+
+
 def test_settle_is_idempotent(seeded):
     assert settlement.settle(seeded)["settled"] == 2
     assert settlement.settle(seeded)["settled"] == 0

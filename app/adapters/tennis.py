@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -57,6 +58,20 @@ def _event_id(tour: str, row) -> str:
     )
 
 
+def _flip_score_token(token: str) -> str:
+    match = re.match(r"(\d+)-(\d+)(.*)", token)
+    if not match:
+        return token
+    return f"{match.group(2)}-{match.group(1)}{match.group(3)}"
+
+
+def home_first_score(score: str | None, home_is_winner: bool) -> str | None:
+    """Sackmann scores are winner-first; store them home-first."""
+    if not score or home_is_winner:
+        return score
+    return " ".join(_flip_score_token(token) for token in score.split())
+
+
 def _prepare_file(tour: str, path: Path, tour_hands: dict[int, str | None], now: str):
     """Parse one archive file outside any database transaction."""
     league = LEAGUES[tour]
@@ -107,6 +122,7 @@ def _prepare_file(tour: str, path: Path, tour_hands: dict[int, str | None], now:
         winner_entry = getattr(row, "winner_entry", None)
         loser_entry = getattr(row, "loser_entry", None)
         event_id = _event_id(tour, row)
+        raw_score = str(row.score) if hasattr(row, "score") and not pd.isna(row.score) else None
         events.append(
             (
                 event_id,
@@ -121,7 +137,7 @@ def _prepare_file(tour: str, path: Path, tour_hands: dict[int, str | None], now:
                 home_score,
                 away_score,
                 1,
-                str(row.score) if hasattr(row, "score") else None,
+                home_first_score(raw_score, home == winner),
                 surface,
                 duration,
                 None if pd.isna(round_name) else str(round_name),

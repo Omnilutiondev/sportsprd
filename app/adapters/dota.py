@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import requests
 
 from .. import db
+from ..services import settlement
 
 log = logging.getLogger("sportsprd.dota")
 
@@ -54,20 +55,74 @@ def _ensure_team(conn, team_id, name: str, now: str) -> str:
     return tid
 
 
-def _pending_match(conn, home_id: str, away_id: str, start: datetime):
-    rows = conn.execute(
-        "SELECT id, home_team_id, away_team_id, start_time_utc FROM events WHERE sport = 'esports' "
-        "AND is_final = 0 AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))",
-        (home_id, away_id, away_id, home_id),
-    ).fetchall()
+def _find_events(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
+    query = (
+        "SELECT id, home_team_id, away_team_id, start_time_utc, is_final, home_score, away_score "
+        "FROM events WHERE sport = 'esports' "
+        "AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))"
+    )
+    if open_only:
+        query += " AND is_final = 0"
+    rows = conn.execute(query, (home_id, away_id, away_id, home_id)).fetchall()
+    matches = []
     for row in rows:
         try:
             gap = abs((datetime.fromisoformat(row["start_time_utc"].replace("Z", "+00:00")) - start).total_seconds())
         except ValueError:
             continue
         if gap <= 36 * 3600:
-            return row
-    return None
+            matches.append((gap, row))
+    return [row for _, row in sorted(matches, key=lambda item: item[0])]
+
+
+def _find_event(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
+    matches = _find_events(conn, home_id, away_id, start, open_only=open_only)
+    return matches[0] if matches else None
+
+
+def _required_wins(series_type) -> int:
+    try:
+        value = int(series_type)
+    except (TypeError, ValueError):
+        value = 1
+    return {0: 1, 1: 2, 2: 3}.get(value, 2)
+
+
+def _series_score(group: list[dict]):
+    first = min(group, key=lambda game: game.get("start_time") or 0)
+    home_raw = first["radiant_team_id"]
+    away_raw = first["dire_team_id"]
+    wins: dict[int, int] = {home_raw: 0, away_raw: 0}
+    for game in group:
+        winner = game.get("radiant_team_id") if game.get("radiant_win") else game.get("dire_team_id")
+        if winner in wins:
+            wins[winner] += 1
+    complete = max(wins.values()) >= _required_wins(first.get("series_type"))
+    return first, home_raw, away_raw, wins, complete
+
+
+def _write_result(conn, event, home_raw: int, away_raw: int, wins: dict[int, int], complete: bool, detail: str, now: str) -> str:
+    home_id = f"dota-{home_raw}"
+    if event["home_team_id"] == home_id:
+        home_score, away_score = wins[home_raw], wins[away_raw]
+    else:
+        home_score, away_score = wins[away_raw], wins[home_raw]
+    changed = event["home_score"] != home_score or event["away_score"] != away_score
+    if not complete:
+        if event["is_final"]:
+            return "skipped"
+        conn.execute(
+            "UPDATE events SET home_score = ?, away_score = ?, status = 'in_progress', "
+            "is_final = 0, score_detail = ?, updated_at = ? WHERE id = ?",
+            (home_score, away_score, detail, now, event["id"]),
+        )
+        return "updated"
+    conn.execute(
+        "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
+        "score_detail = ?, updated_at = ? WHERE id = ?",
+        (home_score, away_score, detail, now, event["id"]),
+    )
+    return "corrected" if event["is_final"] and changed else "updated"
 
 
 def history(conn, pages: int = 40, pause: float = 1.1) -> dict:
@@ -89,20 +144,14 @@ def history(conn, pages: int = 40, pause: float = 1.1) -> dict:
 
     now = db.utcnow()
     inserted = updated = skipped = 0
+    corrections: list[str] = []
     with db.tx(conn):
         for key, group in _series(games).items():
             group = [g for g in group if g.get("radiant_team_id") and g.get("dire_team_id")]
             if not group:
                 skipped += 1
                 continue
-            first = min(group, key=lambda g: g.get("start_time") or 0)
-            home_raw = first["radiant_team_id"]
-            away_raw = first["dire_team_id"]
-            wins: dict[int, int] = {home_raw: 0, away_raw: 0}
-            for game in group:
-                winner = game.get("radiant_team_id") if game.get("radiant_win") else game.get("dire_team_id")
-                if winner in wins:
-                    wins[winner] += 1
+            first, home_raw, away_raw, wins, complete = _series_score(group)
             if wins[home_raw] == wins[away_raw]:
                 skipped += 1
                 continue
@@ -112,16 +161,21 @@ def history(conn, pages: int = 40, pause: float = 1.1) -> dict:
             start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
             detail = json.dumps({"source": SOURCE, "games": len(group), "series_id": first.get("series_id")})
 
-            pending = _pending_match(conn, home_id, away_id, start_dt)
-            if pending:
-                conn.execute(
-                    "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
-                    "score_detail = ?, updated_at = ? WHERE id = ?",
-                    (wins[home_raw], wins[away_raw], detail, now, pending["id"]),
-                )
-                updated += 1
+            existing = _find_events(conn, home_id, away_id, start_dt)
+            if existing:
+                for event in existing:
+                    result = _write_result(conn, event, home_raw, away_raw, wins, complete, detail, now)
+                    if result == "skipped":
+                        skipped += 1
+                    else:
+                        updated += 1
+                        if result == "corrected":
+                            corrections.append(event["id"])
                 continue
 
+            if not complete:
+                skipped += 1
+                continue
             event_id = f"dota-{key}"
             exists = conn.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone()
             if exists:
@@ -150,8 +204,16 @@ def history(conn, pages: int = 40, pause: float = 1.1) -> dict:
                 ),
             )
             inserted += 1
+    for event_id in corrections:
+        settlement.resettle_event(conn, event_id)
     log.info("dota_history", extra={"status": "ok", "event_id": str(inserted)})
-    return {"games": len(games), "inserted": inserted, "updated": updated, "skipped": skipped}
+    return {
+        "games": len(games),
+        "inserted": inserted,
+        "updated": updated,
+        "skipped": skipped,
+        "corrected": len(corrections),
+    }
 
 
 def _liquipedia_html(attempts: int = 3) -> str:

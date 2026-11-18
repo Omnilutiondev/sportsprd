@@ -203,7 +203,7 @@ def test_hockey_period_first_goal_and_shot_outcomes(conn):
     _assert_sorted(derived["items"])
 
 
-def _seed_tennis(conn, score_detail="6-2 7-6(4)", home_score=0, away_score=1, lean="home", confidence=0.4):
+def _seed_tennis(conn, score_detail="6-2 7-6(4)", home_score=1, away_score=0, lean="home", confidence=0.4):
     now = db.utcnow()
     future = _future()
     with db.tx(conn):
@@ -243,7 +243,7 @@ def test_tennis_set_probabilities_and_actuals(conn):
     assert expected <= set(items)
     assert items["Alcaraz wins at least 1 set"]["probability"] > 0.8
     assert 0.0 < items["Alcaraz wins 2-0"]["probability"] < items["Alcaraz wins at least 1 set"]["probability"]
-    # score_detail "6-2 7-6(4)" means 2-0 even though the winner columns are 0-1.
+    # score_detail and the winner columns now agree that the home player won 2-0.
     assert items["Alcaraz wins"]["actual"] is True
     assert items["Tiafoe wins"]["actual"] is False
     assert items["Alcaraz wins 2-0"]["actual"] is True
@@ -266,6 +266,7 @@ def test_tennis_set_counts_parse_score_detail():
     assert insights._tennis_set_counts("6-7(4) 6-4 6-3") == (2, 1)
     assert insights._tennis_set_counts("2-0 sets") == (2, 0)
     assert insights._tennis_set_counts("W/O") is None
+    assert insights._tennis_set_counts("6-5 RET") is None
     assert insights._tennis_set_counts(None) is None
 
 

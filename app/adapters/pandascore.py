@@ -8,6 +8,7 @@ import requests
 
 from .. import db
 from ..config import settings
+from ..services import settlement
 
 log = logging.getLogger("sportsprd.pandascore")
 
@@ -90,24 +91,29 @@ def _start(match: dict) -> datetime | None:
         return None
 
 
-def _find_event(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
+def _find_events(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
     query = (
-        "SELECT id, start_time_utc, home_team_id, away_team_id, is_final FROM events WHERE sport = 'esports' "
+        "SELECT id, start_time_utc, home_team_id, away_team_id, is_final, home_score, away_score "
+        "FROM events WHERE sport = 'esports' "
         "AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?))"
     )
     if open_only:
         query += " AND is_final = 0"
     rows = conn.execute(query, (home_id, away_id, away_id, home_id)).fetchall()
-    best = None
-    best_gap = None
+    matches = []
     for row in rows:
         try:
             gap = abs((datetime.fromisoformat(row["start_time_utc"].replace("Z", "+00:00")) - start).total_seconds())
         except ValueError:
             continue
-        if gap <= 48 * 3600 and (best_gap is None or gap < best_gap):
-            best, best_gap = row, gap
-    return best
+        if gap <= 48 * 3600:
+            matches.append((gap, row))
+    return [row for _, row in sorted(matches, key=lambda item: item[0])]
+
+
+def _find_event(conn, home_id: str, away_id: str, start: datetime, open_only: bool = False):
+    matches = _find_events(conn, home_id, away_id, start, open_only=open_only)
+    return matches[0] if matches else None
 
 
 def refresh(conn) -> dict:
@@ -172,6 +178,7 @@ def refresh(conn) -> dict:
     except Exception as exc:  # noqa: BLE001
         errors.append(str(exc)[:150])
         past = []
+    corrections: list[str] = []
     with db.tx(conn):
         for match in past:
             home, away = _opponents(match)
@@ -182,25 +189,35 @@ def refresh(conn) -> dict:
             away_id = _resolve(lookup, away.get("name") or "")
             if not home_id or not away_id:
                 continue
-            event = _find_event(conn, home_id, away_id, start, open_only=True)
-            if not event:
+            events = _find_events(conn, home_id, away_id, start)
+            if not events:
                 continue
             results = match.get("results") or []
             scores = {str(item.get("team_id")): item.get("score") for item in results}
             try:
-                home_score = int(scores.get(str(home.get("id"))))
-                away_score = int(scores.get(str(away.get("id"))))
+                fixture_home_score = int(scores.get(str(home.get("id"))))
+                fixture_away_score = int(scores.get(str(away.get("id"))))
             except (TypeError, ValueError):
                 continue
-            if home_score == away_score:
+            if fixture_home_score == fixture_away_score:
                 continue
-            if event["home_team_id"] != home_id:
-                home_score, away_score = away_score, home_score
-            conn.execute(
-                "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
-                "score_detail = ?, updated_at = ? WHERE id = ?",
-                (home_score, away_score, json.dumps({"source": SOURCE, "best_of": _best_of(match)}), now, event["id"]),
-            )
-            updated += 1
+            for event in events:
+                if event["home_team_id"] == home_id:
+                    home_score, away_score = fixture_home_score, fixture_away_score
+                else:
+                    home_score, away_score = fixture_away_score, fixture_home_score
+                changed = event["home_score"] != home_score or event["away_score"] != away_score
+                if event["is_final"] and not changed:
+                    continue
+                conn.execute(
+                    "UPDATE events SET home_score = ?, away_score = ?, status = 'final', is_final = 1, "
+                    "score_detail = ?, updated_at = ? WHERE id = ?",
+                    (home_score, away_score, json.dumps({"source": SOURCE, "best_of": _best_of(match)}), now, event["id"]),
+                )
+                updated += 1
+                if event["is_final"] and changed:
+                    corrections.append(event["id"])
+    for event_id in corrections:
+        settlement.resettle_event(conn, event_id)
     log.info("pandascore_refresh", extra={"status": "ok", "event_id": str(inserted)})
     return {"inserted": inserted, "updated": updated, "skipped": skipped, "errors": errors[:3]}

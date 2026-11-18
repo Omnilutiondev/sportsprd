@@ -265,7 +265,7 @@ def _esports_job(conn, payload):
     except Exception as exc:  # noqa: BLE001
         result["fixtures"] = {"error": str(exc)[:200]}
     try:
-        result["results"] = dota.history(conn, pages=2)
+        result["results"] = dota.history(conn, pages=5)
     except Exception as exc:  # noqa: BLE001
         result["results"] = {"error": str(exc)[:200]}
     try:

@@ -18,6 +18,78 @@ def _outcome(market: str, selection: str, home_score: int, away_score: int, line
     return "over" if total > threshold else "under"
 
 
+def resettle_event(conn, event_id: str) -> dict:
+    """Recompute settlements after a corrected final score."""
+    event = conn.execute(
+        "SELECT id, sport, home_score, away_score FROM events WHERE id = ?", (event_id,)
+    ).fetchone()
+    if not event or event["home_score"] is None or event["away_score"] is None:
+        return {"event_id": event_id, "updated": 0}
+    rows = conn.execute(
+        "SELECT p.id, p.market, p.selection, p.line, p.probability, p.confidence "
+        "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+        "WHERE p.event_id = ?",
+        (event_id,),
+    ).fetchall()
+    now = db.utcnow()
+    updated = 0
+    with db.tx(conn):
+        for row in rows:
+            if row["market"] == "moneyline" and event["home_score"] == event["away_score"]:
+                conn.execute("UPDATE predictions SET status = 'void' WHERE id = ?", (row["id"],))
+                conn.execute("DELETE FROM settlements WHERE prediction_id = ?", (row["id"],))
+                continue
+            outcome = _outcome(
+                row["market"], row["selection"], event["home_score"], event["away_score"], row["line"]
+            )
+            correct = 1 if row["selection"] == outcome else 0
+            probability = float(row["probability"])
+            brier = (probability - correct) ** 2
+            log_loss = -math.log(
+                probability if correct else max(1e-12, 1 - probability)
+            )
+            conn.execute(
+                "UPDATE settlements SET outcome = ?, correct = ?, brier_component = ?, "
+                "log_loss_component = ?, settled_at = ? WHERE prediction_id = ?",
+                (outcome, correct, brier, log_loss, now, row["id"]),
+            )
+            confident = float(row["confidence"] or 0) >= 0.25
+            taxonomy = f"{'correct' if correct else 'incorrect'}_{'high' if confident else 'low'}_confidence"
+            notes = json.dumps(
+                {
+                    "market": row["market"],
+                    "selection": row["selection"],
+                    "probability": round(probability, 4),
+                    "outcome": outcome,
+                }
+            )
+            conn.execute(
+                "UPDATE debriefs SET taxonomy = ?, notes = ?, created_at = ? WHERE prediction_id = ?",
+                (taxonomy, notes, now, row["id"]),
+            )
+            conn.execute(
+                "UPDATE predictions SET status = 'settled' WHERE id = ?", (row["id"],)
+            )
+            updated += 1
+        if updated:
+            conn.execute(
+                "INSERT OR REPLACE INTO outcomes "
+                "(event_id, sport, home_score, away_score, total_goals, winner, settled_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (
+                    event_id,
+                    event["sport"],
+                    event["home_score"],
+                    event["away_score"],
+                    event["home_score"] + event["away_score"],
+                    "home" if event["home_score"] > event["away_score"] else "away",
+                    now,
+                ),
+            )
+    log.info("resettled", extra={"status": "ok", "event_id": f"{event_id}:{updated}"})
+    return {"event_id": event_id, "updated": updated}
+
+
 def settle(conn) -> dict:
     rows = conn.execute(
         """

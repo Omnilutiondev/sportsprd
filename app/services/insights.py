@@ -122,6 +122,8 @@ def _tennis_set_counts(score_detail) -> tuple[int, int] | None:
     """Set wins for (home, away) parsed from a score string such as '6-2 7-6(4)'."""
     if not score_detail or not isinstance(score_detail, str):
         return None
+    if re.search(r"\b(RET|ABD|W/O|WO|DEF|WALKOVER)\b", score_detail, re.IGNORECASE):
+        return None
     set_summary = re.match(r"^\s*(\d+)-(\d+)\s+sets?\s*$", score_detail, re.IGNORECASE)
     if set_summary:
         return int(set_summary.group(1)), int(set_summary.group(2))
@@ -139,7 +141,9 @@ def _tennis_set_counts(score_detail) -> tuple[int, int] | None:
             home_sets += 1
         elif away_games > home_games:
             away_sets += 1
-    return (home_sets, away_sets) if found else None
+    if not found or max(home_sets, away_sets) < 2:
+        return None
+    return (home_sets, away_sets)
 
 
 def _volleyball_set_counts(event) -> tuple[int, int] | None:
@@ -659,6 +663,13 @@ def _tennis_sets(conn, event) -> dict | None:
     home = event["home_name"] or "Player A"
     away = event["away_name"] or "Player B"
     counts = _tennis_set_counts(event.get("score_detail"))
+    if (
+        counts is not None
+        and event.get("home_score") is not None
+        and event.get("away_score") is not None
+        and (counts[0] > counts[1]) != (event["home_score"] > event["away_score"])
+    ):
+        counts = None
     home_sets, away_sets = counts if counts is not None else (None, None)
     return {
         "kind": "sets",
