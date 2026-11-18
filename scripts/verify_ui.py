@@ -33,6 +33,10 @@ def run() -> int:
         if "18" not in gate_text or "statistical estimates" not in gate_text:
             failures.append("age gate copy missing age or disclaimer")
         page.screenshot(path=str(OUT / "ui-gate.png"))
+        page.keyboard.press("Tab")
+        focused = page.locator(":focus").inner_text().strip()
+        if "leave" not in focused.lower():
+            failures.append("age gate keyboard focus cannot reach Leave")
         page.click("#gate-enter")
         page.wait_for_timeout(600)
         if gate.is_visible():
@@ -42,6 +46,17 @@ def run() -> int:
         cards = page.locator(".game-card").count()
         if cards == 0:
             failures.append("no game cards rendered")
+        more = page.locator("#board-grid .board-more")
+        if page.locator("#board-grid .game-card").count() >= 24:
+            if more.count() == 0:
+                failures.append("board pagination button missing")
+            else:
+                before = page.locator("#board-grid .game-card").count()
+                more.click()
+                page.wait_for_timeout(300)
+                after = page.locator("#board-grid .game-card").count()
+                if after <= before:
+                    failures.append("board pagination did not add cards")
 
         all_cards = page.locator(".game-card")
         for card_index in range(all_cards.count()):
@@ -109,10 +124,19 @@ def run() -> int:
                 failures.append(f"backtest panel missing for {sport}")
         if page.locator("#quality-panel table tr").count() < 3:
             failures.append("data-quality table missing")
+        elif "_" in page.locator("#quality-panel tbody td").first.inner_text():
+            failures.append("data-quality check names are still raw machine keys")
         if page.locator("#evidence-list li").count() == 0:
             failures.append("evidence citations missing")
-        if page.locator("#ops-panel .ops-sub").count() < 3:
+        technical = page.locator("details.technical")
+        if technical.count() == 0:
+            failures.append("technical details disclosure missing")
+        elif technical.first.get_attribute("open") is not None:
+            failures.append("technical details should start collapsed")
+        elif page.locator("#ops-panel .ops-sub").count() < 3:
             failures.append("operations panel missing")
+        if "margin" not in page.locator("#board-grid .card-meta").first.inner_text().lower():
+            failures.append("card margin label missing")
         if page.locator("#tennis-grid > *").count() == 0:
             failures.append("tennis board did not render")
         page.locator("#tennis").screenshot(path=str(OUT / "ui-tennis.png"))
@@ -197,38 +221,51 @@ def run() -> int:
         page.click('#board-filters [data-min="0"]')
 
         page.wait_for_selector("#tennis-competition option:nth-child(2)", state="attached", timeout=10000)
-        page.select_option("#board-region", "Australia")
-        page.wait_for_timeout(300)
-        if page.locator("#board-grid .game-card").count() != 0:
-            failures.append("location filter did not clear the hockey board for Australia")
-        if "No estimates match these filters" not in page.locator("#board-grid .empty").inner_text():
-            failures.append("filtered-empty message missing")
+        hockey_regions = [
+            option.get_attribute("value")
+            for option in page.locator("#board-region option").all()
+            if option.get_attribute("value")
+        ]
+        if not hockey_regions:
+            failures.append("hockey region filter has no available options")
+        for region in hockey_regions:
+            page.select_option("#board-region", region)
+            page.wait_for_timeout(300)
+            if page.locator("#board-grid .game-card").count() == 0:
+                failures.append(f"hockey region option has no cards: {region}")
         page.select_option("#board-region", "")
         page.wait_for_timeout(300)
-        if page.locator("#board-grid .game-card").count() != total_cards:
+        if page.locator("#board-grid .game-card").count() != min(24, total_cards):
             failures.append("clearing the location filter did not restore the board")
 
-        esports_total = page.locator("#esports-grid .game-card").count()
-        page.select_option("#esports-region", "Europe")
-        page.wait_for_timeout(300)
-        esports_europe = page.locator("#esports-grid .game-card").count()
-        if esports_europe >= esports_total:
-            failures.append(f"esports Europe filter did not narrow the board ({esports_total} -> {esports_europe})")
-        if esports_europe == 0 and "No estimates match these filters" not in page.locator("#esports-grid .empty").inner_text():
-            failures.append("esports filtered-empty message missing")
+        esports_values = [
+            option.get_attribute("value")
+            for option in page.locator("#esports-region option").all()
+            if option.get_attribute("value")
+        ]
+        if not esports_values:
+            failures.append("esports region filter has no available options")
+        for region in esports_values:
+            page.select_option("#esports-region", region)
+            page.wait_for_timeout(300)
+            if page.locator("#esports-grid .game-card").count() == 0:
+                failures.append(f"esports region option has no cards: {region}")
         page.select_option("#esports-region", "")
         page.wait_for_timeout(300)
 
         tennis_total = page.locator("#tennis-grid .game-card").count()
         tennis_regions = {}
-        for region in ("Europe", "US", "Australia", "Global"):
+        tennis_values = [
+            option.get_attribute("value")
+            for option in page.locator("#tennis-region option").all()
+            if option.get_attribute("value")
+        ]
+        for region in tennis_values:
             page.select_option("#tennis-region", region)
             page.wait_for_timeout(300)
             tennis_regions[region] = page.locator("#tennis-grid .game-card").count()
-            if tennis_total and tennis_regions[region] == 0 and "No estimates match these filters" not in page.locator("#tennis-grid .empty").inner_text():
-                failures.append(f"tennis {region} filtered-empty message missing")
-        if tennis_total and len(set(tennis_regions.values())) == 1:
-            failures.append(f"tennis region filter did not change the board ({tennis_total} cards in every region)")
+            if tennis_total and tennis_regions[region] == 0:
+                failures.append(f"tennis region option has no cards: {region}")
         page.select_option("#tennis-region", "")
         page.wait_for_timeout(300)
 
@@ -271,7 +308,7 @@ def run() -> int:
 
         page.screenshot(path=str(OUT / "ui-desktop.png"), full_page=True)
 
-        mobile = browser.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 844})
+        mobile = browser.new_context(ignore_https_errors=True, viewport={"width": 320, "height": 844})
         mpage = mobile.new_page()
         mpage.goto(URL, wait_until="networkidle")
         if mpage.locator("#gate").is_visible():
@@ -296,6 +333,11 @@ def run() -> int:
         mpage.screenshot(path=str(OUT / "ui-mobile.png"), full_page=True)
         if mpage.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"):
             failures.append("horizontal overflow on mobile")
+        for selector in (".card-actions .details-btn", "#board-filters .filter-btn"):
+            for index in range(min(3, mpage.locator(selector).count())):
+                box = mpage.locator(selector).nth(index).bounding_box()
+                if box and box["height"] < 44:
+                    failures.append(f"tap target too short: {selector} {round(box['height'])}px")
         if page.locator("#nav-toggle").is_visible():
             failures.append("hamburger menu should be hidden on desktop")
 

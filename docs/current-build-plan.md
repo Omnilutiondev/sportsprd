@@ -17,7 +17,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Database | SQLite WAL at `/var/lib/sports-prediction/sports.sqlite` |
 | Backups | daily + offsite timers |
 | Models | Hockey, tennis, volleyball and Dota 2 moneyline active |
-| Track record | 56 settled; 41 matched / 15 missed; Brier 0.1715; log loss 0.5105 |
+| Track record | 62 settled; 47 matched / 15 missed; Brier 0.1680; log loss 0.5048 |
 | Totals | Shadow only; no totals predictions are published |
 | Kaggle | Optional data/retraining upgrade; not a live dependency |
 | Auth / email / SMS / Bet Builder | Out of scope |
@@ -63,7 +63,9 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Settle clocks with no prediction waiting are closed automatically.
 - Factors and reasoning were audited across every published event: tournament-venue matching, stale-match and league-scope guards, and public copy that avoids betting jargon.
 - Current unresolved rows are visible in data quality and ops facts.
-- Duplicate PandaScore/OpenDota series events still exist; result updates now write to every matching event, but event deduplication is not built.
+- Repeated upcoming fixtures are merged in the 30-minute cycle: one canonical event keeps the published prediction, the others are marked `merged_into` and their predictions become `skipped` (`merged_event`). The same pass closes orphan clocks.
+- Data quality now fails on repeated published cards and flags repeat fixtures and TBD placeholder events; the UI exposes these checks under Data quality.
+- The cycle and CI run the merge, tennis set-count fallback and status-count regressions on every build; the scheduled UI check runs at 320/768/1440 and fails on overflow, missing pagination, empty-tab copy or tap targets below 40 px.
 
 ## Remaining projects
 
