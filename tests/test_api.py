@@ -125,6 +125,16 @@ def test_predictions_endpoint(client, conn):
     assert item["lean_confidence"] == 0.42
 
 
+def test_predictions_flag_uncalibrated_competitions(client, conn):
+    _seed(conn)
+    body = client.get("/api/v1/predictions?sport=hockey&market=moneyline").json()
+    assert body["predictions"][0]["warning"] is None
+    with db.tx(conn):
+        conn.execute("UPDATE events SET competition_id = 'avsl-women' WHERE id = 'e1'")
+    body = client.get("/api/v1/predictions?sport=hockey&market=moneyline").json()
+    assert body["predictions"][0]["warning"]
+
+
 def test_models_endpoint(client, conn):
     _seed(conn)
     body = client.get("/api/v1/models").json()

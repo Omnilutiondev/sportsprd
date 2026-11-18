@@ -11,6 +11,11 @@ TOURNAMENT_ALIASES = {
     "wta finals": ("riyadh finals",),
 }
 
+UNCALIBRATED = {
+    "avsl-men": "Outside the model's training population; no league-specific calibration yet.",
+    "avsl-women": "Outside the model's training population; no league-specific calibration yet.",
+}
+
 
 def parse_iso(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))

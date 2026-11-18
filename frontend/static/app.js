@@ -572,6 +572,7 @@ function gameCard(event, ml, totals) {
       : null,
     el("div", { class: "card-foot" },
       el("div", { class: "card-meta" },
+        ml.warning ? el("span", { class: "chip warn", title: ml.warning, text: "Experimental estimate" }) : null,
         el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
         el("span", {
           class: `chip${lean ? " lean" : ""}`,

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from .. import db
 from ..adapters import search as search_adapter
-from ..services import analytics, brief, factors, game, insights, journal, queue, reasoning, redact
+from ..services import analytics, brief, common, factors, game, insights, journal, queue, reasoning, redact
 
 router = APIRouter(prefix="/api/v1")
 
@@ -162,6 +162,7 @@ def predictions(
         item = dict(row)
         item["probability"] = round(item["probability"], 4)
         item["confidence"] = round(item["confidence"], 4)
+        item["warning"] = common.UNCALIBRATED.get(item.get("competition_id") or "")
         items.append(item)
     return {"sport": sport, "count": len(items), "predictions": items}
 
