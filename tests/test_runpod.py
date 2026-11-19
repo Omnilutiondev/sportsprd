@@ -158,6 +158,7 @@ def test_operational_checks_are_reported(conn):
         "live_calibration",
         "board_guard",
         "schema_version",
+        "deploy_drift",
         "cycle_freshness",
         "cycle_capacity",
         "job_queue_lag",

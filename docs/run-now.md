@@ -18,6 +18,9 @@ bash scripts/deploy.sh
 
 # drain the retraining queue now
 .venv/bin/python scripts/run_retrain_queue.py
+
+# roll the app back to a previous commit (backs up, reverts, redeploys)
+bash scripts/rollback_app.sh <commit>
 ```
 
 ## Run Pod cadence

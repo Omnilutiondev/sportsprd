@@ -4,11 +4,15 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from .. import db
 from ..config import settings
 from . import game
+
+ROOT = Path(__file__).resolve().parents[2]
 
 log = logging.getLogger("sportsprd.runpod")
 
@@ -317,6 +321,31 @@ def _schema_version(conn) -> tuple[str, str]:
     return "ok", f"schema v{applied} matches code"
 
 
+def _deploy_drift(conn) -> tuple[str, str]:
+    row = conn.execute(
+        "SELECT value_json, updated_at FROM board_facts WHERE key = 'deploy'"
+    ).fetchone()
+    if not row:
+        return "warn", "no deploy record; run scripts/deploy.sh"
+    try:
+        value = json.loads(row["value_json"])
+    except (TypeError, ValueError):
+        return "warn", "deploy record is unreadable"
+    recorded = value.get("commit")
+    if not recorded:
+        return "warn", "deploy record has no commit"
+    try:
+        head = subprocess.check_output(
+            ["git", "-c", f"safe.directory={ROOT}", "-C", str(ROOT), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+    except Exception:  # noqa: BLE001
+        return "warn", f"deployed {recorded[:12]}; repo commit unavailable"
+    if recorded != head:
+        return "warn", f"deployed {recorded[:12]} vs repo {head[:12]}"
+    return "ok", f"deployed commit {head[:12]} matches repo"
+
+
 def _cycle_freshness(conn) -> tuple[str, str]:
     row = conn.execute(
         "SELECT MAX(finished_at) AS ts FROM run_journal WHERE kind = 'cycle' AND status = 'completed'"
@@ -441,6 +470,7 @@ def checks(conn) -> list[dict]:
     add("live_calibration", _live_calibration(conn))
     add("board_guard", _board_guard(conn))
     add("schema_version", _schema_version(conn))
+    add("deploy_drift", _deploy_drift(conn))
     add("cycle_freshness", _cycle_freshness(conn))
     add("cycle_capacity", _cycle_capacity(conn))
     add("job_queue_lag", _job_queue_lag(conn))

@@ -114,6 +114,31 @@ Blocked or unusable at time of writing:
 | Restore drill, dependency report | monthly | SRE |
 | Backup with integrity check | daily 03:20 | SRE |
 
+## 5A. Build-to-Run handoff and rollback
+
+The pods share contracts, not process state. Cohesion comes from the schema
+version, board facts, run journal, data-quality checks and the public API; those
+are the interfaces each pod can rely on.
+
+- **Build completion:** the Build Pod commits to `main`; CI runs lint, tests,
+  secret scan and import checks. CI proves the commit, not the live box.
+- **Deploy:** `scripts/deploy.sh` installs the frontend, restarts the service,
+  waits for `/healthz`, verifies the schema version, writes the `deploy` board
+  fact (commit, schema, time) and runs the Run Pod checks. It blocks on a
+  `schema_version` or `board_guard` failure.
+- **Run Pod acceptance:** the next cycle reads the `deploy` fact. `deploy_drift`
+  warns when the repository HEAD differs from the deployed commit, so an
+  un-deployed commit or a manual rollback is visible.
+- **App rollback:** `scripts/rollback_app.sh <commit>` backs up first, reverts
+  the commit range with a new commit, and redeploys. It refuses a dirty tree or
+  a non-ancestor commit.
+- **Model rollback:** `scripts/rollback_model.py --sport ... --market ...`.
+- **Database rollback:** `scripts/restore.sh <archive>` stops the service,
+  cycle, retrain, retrain-queue and UI timers before replacing the database,
+  then starts them again.
+- A rollback that crosses a schema migration is a database restore, not an app
+  rollback; the deploy schema gate will block the unsafe path.
+
 ## 6. Promotion and vetting gates
 
 - A moneyline model is promoted only if validation log loss improves by 0.002, or
