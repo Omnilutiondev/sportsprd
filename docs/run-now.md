@@ -33,6 +33,10 @@ the `runpod` board fact plus change-only rows in `data_quality_checks`:
   drains them every 6h so triggers cannot stack up between weekly retrains
 - removes old merged duplicate events that have no settled prediction
 - checks schema version, cycle freshness, board guard and live-calibration state
+- checks cycle duration, pending-job lag, database/disk capacity, and
+  provider/SubQ quota usage
+- reads trainer commands and active-model checks from the sport profile, so a
+  new team sport needs a profile and adapter rather than a Run Pod edit
 
 ## Current live state
 

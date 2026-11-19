@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import shutil
 from datetime import datetime, timedelta, timezone
 
 from .. import db
+from ..config import settings
 from . import game
 
 log = logging.getLogger("sportsprd.runpod")
@@ -327,6 +330,95 @@ def _cycle_freshness(conn) -> tuple[str, str]:
     return "ok", f"last completed cycle {age_min:.0f} min ago"
 
 
+def _cycle_capacity(conn) -> tuple[str, str]:
+    row = conn.execute(
+        "SELECT started_at, finished_at FROM run_journal "
+        "WHERE kind = 'cycle' AND status = 'completed' ORDER BY started_at DESC LIMIT 1"
+    ).fetchone()
+    if not row:
+        return "warn", "no completed cycle to measure"
+    start = _parse(row["started_at"])
+    end = _parse(row["finished_at"])
+    if not start or not end:
+        return "warn", "last cycle has no duration"
+    seconds = (end - start).total_seconds()
+    if seconds >= 1500:
+        return "fail", f"last cycle {seconds:.0f}s, close to the 30 min window"
+    if seconds >= 600:
+        return "warn", f"last cycle {seconds:.0f}s, watch capacity"
+    return "ok", f"last cycle {seconds:.0f}s"
+
+
+def _job_queue_lag(conn) -> tuple[str, str]:
+    row = conn.execute(
+        "SELECT COUNT(*) AS n, MIN(run_after) AS oldest FROM jobs WHERE status = 'pending'"
+    ).fetchone()
+    if not row or not row["n"]:
+        return "ok", "no pending jobs"
+    oldest = _parse(row["oldest"])
+    if not oldest:
+        return "ok", f"{row['n']} pending jobs"
+    age_min = (_now() - oldest).total_seconds() / 60
+    if age_min > 30:
+        return "warn", f"{row['n']} pending jobs; oldest waits {age_min:.0f} min"
+    return "ok", f"{row['n']} pending jobs; oldest {age_min:.0f} min"
+
+
+def _storage_capacity(conn) -> tuple[str, str]:
+    path = settings.database_path
+    size_mb = os.path.getsize(path) / 1e6 if os.path.exists(path) else 0
+    usage = shutil.disk_usage(path.parent)
+    free_gb = usage.free / 1e9
+    if free_gb < 1:
+        return "fail", f"DB {size_mb:.0f} MB, only {free_gb:.1f} GB free"
+    if free_gb < 5:
+        return "warn", f"DB {size_mb:.0f} MB, {free_gb:.1f} GB free"
+    return "ok", f"DB {size_mb:.0f} MB, {free_gb:.0f} GB free"
+
+
+def _provider_usage(conn) -> tuple[str, str]:
+    today = datetime.now(timezone.utc).date().isoformat()
+    usage = {"search": (0, settings.search_daily_query_budget), "subq": (0, 0)}
+    row = conn.execute(
+        "SELECT value_json FROM board_facts WHERE key = 'research_budget'"
+    ).fetchone()
+    if row:
+        try:
+            value = json.loads(row["value_json"])
+        except (TypeError, ValueError):
+            value = {}
+        if value.get("date") == today:
+            usage["search"] = (int(value.get("count") or 0), settings.search_daily_query_budget)
+    row = conn.execute(
+        "SELECT value_json FROM board_facts WHERE key = 'subq_context_usage'"
+    ).fetchone()
+    if row:
+        try:
+            value = json.loads(row["value_json"])
+        except (TypeError, ValueError):
+            value = {}
+        if value.get("date") == today:
+            usage["subq"] = (
+                int(value.get("tokens") or 0),
+                int(value.get("token_budget") or 0),
+            )
+    search_used, search_budget = usage["search"]
+    subq_used, subq_budget = usage["subq"]
+    ratios = []
+    if search_budget:
+        ratios.append(search_used / search_budget)
+    if subq_budget:
+        ratios.append(subq_used / subq_budget)
+    detail = f"search {search_used}/{search_budget}"
+    if subq_budget:
+        detail += f" · SubQ {subq_used}/{subq_budget} tokens"
+    if any(ratio >= 1 for ratio in ratios):
+        return "fail", detail + " · budget exhausted"
+    if any(ratio >= 0.8 for ratio in ratios):
+        return "warn", detail + " · above 80%"
+    return "ok", detail
+
+
 def _abandoned(conn) -> tuple[str, str]:
     row = conn.execute(
         "SELECT COUNT(*) AS n FROM predictions WHERE status = 'abandoned'"
@@ -350,6 +442,10 @@ def checks(conn) -> list[dict]:
     add("board_guard", _board_guard(conn))
     add("schema_version", _schema_version(conn))
     add("cycle_freshness", _cycle_freshness(conn))
+    add("cycle_capacity", _cycle_capacity(conn))
+    add("job_queue_lag", _job_queue_lag(conn))
+    add("storage_capacity", _storage_capacity(conn))
+    add("provider_usage", _provider_usage(conn))
     add("abandoned_results", _abandoned(conn))
     return out
 

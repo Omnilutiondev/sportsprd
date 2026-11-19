@@ -375,7 +375,13 @@ def data_quality(conn) -> dict:
         else:
             add(f"artifact:{model['version']}", "ok", "hash verified")
 
-    for sport in ("hockey", "tennis", "volleyball", "esports"):
+    active_sports = [
+        row["sport"]
+        for row in conn.execute(
+            "SELECT DISTINCT sport FROM model_versions WHERE status = 'active' ORDER BY sport"
+        )
+    ]
+    for sport in active_sports:
         live = _summary(_settled(conn, sport, None))
         if live.get("n", 0) >= 50:
             back = backtest(conn, sport)
@@ -383,6 +389,23 @@ def data_quality(conn) -> dict:
             add(f"calibration_drift:{sport}", "ok" if drift < 0.05 else "warn", f"live ECE {live['ece']} vs backtest {back.get('ece')}")
         else:
             add(f"calibration_drift:{sport}", "ok", f"insufficient live settlements ({live.get('n', 0)})")
+        recent_cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
+        finals = conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 "
+            "AND start_time_utc >= ?",
+            (sport, recent_cutoff),
+        ).fetchone()["n"]
+        detailed = conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 "
+            "AND start_time_utc >= ? AND score_detail IS NOT NULL",
+            (sport, recent_cutoff),
+        ).fetchone()["n"]
+        ratio = (detailed / finals) if finals else 1.0
+        add(
+            f"score_detail:{sport}",
+            "ok" if ratio >= 0.8 else "warn",
+            f"{detailed}/{finals} recent completed events with score detail",
+        )
 
     from . import runpod
 

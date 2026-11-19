@@ -60,6 +60,17 @@ def run(record: bool = False) -> int:
         cards = page.locator(".game-card").count()
         if cards == 0:
             failures.append("no game cards rendered")
+        boards = page.locator("section[data-board]")
+        if boards.count() == 0:
+            failures.append("no sport boards are marked with data-board")
+        for index in range(boards.count()):
+            board = boards.nth(index)
+            name = board.get_attribute("data-board")
+            grid = board.locator("[id$='-grid']").first
+            if grid.count() == 0:
+                failures.append(f"{name} board grid missing")
+            elif grid.locator("> *").count() == 0:
+                failures.append(f"{name} board did not render")
         more = page.locator("#board-grid .board-more")
         if page.locator("#board-grid .game-card").count() >= 24:
             if more.count() == 0:

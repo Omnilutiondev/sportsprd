@@ -98,9 +98,9 @@ Blocked or unusable at time of writing:
 | Job | Cadence | Owner |
 |---|---|---|
 | Ingest, settle, predict, evidence, clocks | 30 min | Run Pod / SRE |
-| Run Pod audit: persist checks, abandon stale unresolved, TBD/provider watch, board guard, merge cleanup | 30 min | Run Pod |
+| Run Pod audit: persist checks, abandon stale unresolved, TBD/provider/quota watch, board guard, merge cleanup | 30 min | Run Pod |
 | Refresh Liiga/SHL/DEL and Dota results for unresolved predictions | 6 h | Run Pod |
-| Drain retraining queue (monitor triggers) | 6 h | MLOps |
+| Drain retraining queue (monitor triggers, up to 4 per run) | 6 h | MLOps |
 | Public UI check (Playwright, records `ui_check`) | daily 06:10 | QA |
 | Volleyball, esports, TheRundown refresh | 6 h | Data Engineer |
 | NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
@@ -212,6 +212,15 @@ Blocked or unusable at time of writing:
   closes their settle clocks, cleans old merged duplicates with no settlement,
   and checks schema version, cycle freshness, board/status alignment and
   provider health every cycle.
+- Trainer commands are read from each Sport Profile (`training.moneyline` and
+  `training.totals`), with `train_team.py`/`train_totals.py` fallbacks for a new
+  team sport. Calibration-drift and score-detail checks iterate the models that
+  are actually active, so a new sport does not need a Run Pod code change.
+- Capacity checks cover cycle duration (warn at 10 min, fail at 25 min), pending
+  job lag (warn after 30 min), database/disk space (warn under 5 GB free, fail
+  under 1 GB), and provider/SubQ quota usage (warn at 80%, fail at 100%). The
+  retraining queue drains up to 4 jobs per 6-hour run, giving headroom above
+  the current 8 triggers/day maximum.
 
 ## 8. Review bench
 

@@ -129,6 +129,24 @@ def test_merged_event_with_settlement_is_kept(conn):
     assert conn.execute("SELECT COUNT(*) FROM events WHERE id = 'duplicate'").fetchone()[0] == 1
 
 
+def test_training_commands_come_from_profiles():
+    from app.services import sport_profile
+
+    assert sport_profile.training_command("hockey", "moneyline") == {
+        "script": "train_hockey.py",
+        "args": [],
+    }
+    assert sport_profile.training_command("tennis", "totals") == {
+        "script": "train_totals.py",
+        "args": ["--sport", "tennis"],
+    }
+    assert sport_profile.training_command("basketball", "moneyline") == {
+        "script": "train_team.py",
+        "args": ["--sport", "basketball"],
+    }
+    assert sport_profile.training_command("tennis", "unsupported") is None
+
+
 def test_operational_checks_are_reported(conn):
     names = {check["check"] for check in runpod.checks(conn)}
     assert {
@@ -141,5 +159,9 @@ def test_operational_checks_are_reported(conn):
         "board_guard",
         "schema_version",
         "cycle_freshness",
+        "cycle_capacity",
+        "job_queue_lag",
+        "storage_capacity",
+        "provider_usage",
         "abandoned_results",
     } <= names

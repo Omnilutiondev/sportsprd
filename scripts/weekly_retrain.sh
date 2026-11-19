@@ -9,7 +9,7 @@ if ! flock -n 9; then
   exit 0
 fi
 
-.venv/bin/python scripts/run_retrain_queue.py --lock-held --limit 3
+.venv/bin/python scripts/run_retrain_queue.py --lock-held --limit 4
 
 .venv/bin/python scripts/train_hockey.py
 .venv/bin/python scripts/train_tennis.py

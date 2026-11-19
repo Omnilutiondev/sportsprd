@@ -67,7 +67,8 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Data quality now fails on repeated published cards and flags repeat fixtures and TBD placeholder events; the UI exposes these checks under Data quality.
 - The cycle and CI run the merge, tennis set-count fallback and status-count regressions on every build; the scheduled UI check runs at 320/768/1440 and fails on overflow, missing pagination, empty-tab copy or tap targets below 40 px.
 - The Run Pod now runs as a `runpod` step in every 30-minute cycle: it persists change-only `data_quality_checks` rows, writes a `runpod` board fact with alerts, retries Liiga/SHL/DEL and Dota results for unresolved events, abandons unresolved predictions after 7 days, watches TBD teams, tennis set detail and provider health, guards board/status alignment and schema version, and removes old merged duplicates that have no settled prediction.
-- Model-monitor triggers are queued in `retraining_runs` and drained every 6 hours by `sportsprd-retrain-queue.timer`, so triggers cannot accumulate between weekly retrains.
+- Model-monitor triggers are queued in `retraining_runs` and drained every 6 hours by `sportsprd-retrain-queue.timer` (up to 4 per run), so triggers cannot accumulate between weekly retrains.
+- Trainer commands come from the Sport Profile; calibration-drift and score-detail checks follow active models. A new team sport needs a profile and an adapter, not a Run Pod edit. Capacity checks now cover cycle duration, pending-job lag and database/disk space.
 - A daily 06:10 `sportsprd-ui-check.timer` runs the public Playwright check and records `ui_check` for the Run Pod; CI keeps its own daily run.
 - Research queries are region-aware: Liiga/SHL/DEL for European hockey, AIHL for Australian hockey, AVSL for Australian volleyball and CEV for European volleyball, ahead of the broad search.
 

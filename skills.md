@@ -136,6 +136,9 @@ Owns daily automation, reliability, data quality, model improvement, security, a
 | `data-scientist` | Data Scientist | Model monitoring, retraining, calibration, debriefs |
 | `sports-domain-analyst` | Sports Domain Analyst | Rules, markets, settlement, source reliability |
 | `release-manager` | Release Manager | Go/no-go, versioning, changelog, rollback coordination |
+| `devops-engineer` | DevOPS Engineer | Deploy, rollback, monitoring, capacity automation |
+| `data-engineer` | Data Engineer | Source refresh handlers, region coverage, ingestion cadence |
+| `technical-writer` | Technical Writer | Runbooks, alert catalogue, changelog |
 
 ### Specialist bench
 
@@ -147,10 +150,11 @@ Owns daily automation, reliability, data quality, model improvement, security, a
 | `data-quality-engineer` | Data Quality & Governance Engineer | Schema, lineage, freshness, quality gates |
 | `release-manager` | Release Manager | Go/no-go, versioning, changelog, rollback |
 | `technical-writer` | Technical Writer | Data contracts, model cards, runbooks, changelog |
+| `finops-analyst` | FinOps & Quota Analyst | Provider free-tier budgets, SubQ token budgets, capacity/cost forecasts |
 
 ### Ideal bench shape
 
-- **13 logical roles**, but only **8 active at once**.
+- **20 role cards**, but only **8 active at once**; `finops-analyst` is on-call only.
 - **Build Pod** runs during feature work.
 - **Run & Improve Pod** runs daily after launch.
 - Maximum 2 concurrent sub-agent workers on the ClodHost box.
@@ -800,6 +804,35 @@ Definition of done:
 - stakeholders notified
 - audit record stored
 
+### 5.20 `finops-analyst`
+
+Mission: keep provider, token and compute usage inside the free or approved
+budget without degrading coverage.
+
+Core skills:
+
+- FinOps usage and quota analysis
+- provider free-tier limits, rate limits and reset windows
+- SubQ token-budget forecasting and anomaly review
+- capacity and usage reporting
+- paid-plan tradeoff analysis
+
+Responsibilities:
+
+- maintain the quota and usage dashboards for every provider and SubQ budget
+- forecast next-window usage from the open-event and retrain counts
+- flag quota exhaustion before it stops a cycle
+- review paid-plan requests with the Product Owner and SRE
+- keep usage attribution per provider and per job family
+- report actual versus forecast usage in the weekly ops review
+
+Definition of done:
+
+- every provider and token budget has an owner and a forecast
+- quota alerts are actionable before exhaustion
+- paid-plan decisions have a written cost/benefit record
+- no duplicate accounts or credential sharing are used to bypass limits
+
 ## 6. Sub-agent spawn protocol
 
 Before spawning:
@@ -1279,6 +1312,58 @@ The Build Pod must hand off:
 - known risks and debt register
 - dashboards and on-call/escalation path
 
+## 15B. Run Pod scale rules (2026-11-19)
+
+The Run Pod now runs inside every cycle and owns four additional concerns as the
+app scales: alert routing, data SLOs, capacity, and quota/cost control.
+
+### Alert ownership
+
+| Alert family | Checks | First owner | Escalate to |
+|---|---|---|---|
+| Public board | `board_guard`, `ui_check`, `cycle_freshness` | SRE | Lead Architect + Product Owner |
+| Model health | `calibration_drift:*`, `retrain_queue`, `live_calibration`, artifact checks | MLOps | Data Scientist |
+| Data quality | `unresolved_results`, `placeholder_events`, `tbd_events`, `score_detail:*`, `tennis_score_detail` | Data Quality Engineer | Data Engineer |
+| Providers | `provider_health`, `provider_usage`, board-fact errors | Data Engineer | Security + FinOps |
+| Capacity | `cycle_capacity`, `job_queue_lag`, `storage_capacity` | SRE | DevOps |
+| Schema/deploy | `schema_version`, deploy gate | DevOps | Lead Architect |
+
+Severity: P0 = public board wrong or unavailable; P1 = stale data or degraded
+model; P2 = one provider or quota; P3 = cosmetic. P0/P1 page the first owner;
+P2/P3 go to the weekly review.
+
+### Data SLOs
+
+- Freshness: 95% of active events ingested within 2 hours; warn when the last
+  ingest is older than 24 hours.
+- Completeness: 98% of completed events have a score; score detail above 80%
+  per active sport.
+- Result closure: fewer than 2% of predictions remain unresulted past the
+  12-hour grace, and none past 7 days.
+- Cycle: 95% of 30-minute cycles finish under 10 minutes; warn at 25 minutes.
+- Retrain: no pending trigger waits more than 12 hours.
+- UI: the daily public check passes; a failed check is P0.
+
+### Process cadence
+
+- Every build closes with the Run Pod gate in `docs/operating-procedure.md`.
+- Weekly 30-minute ops review: SRE, MLOps, Data Quality, Product Owner review
+  the `runpod` alerts and close or assign each one.
+- Monthly: dependency review, restore drill, capacity and quota forecast.
+- No new agent is spawned for a single alert. P0 incidents may pull the Lead
+  Architect and Release Manager into the same review.
+
+### Capacity and quota
+
+- SRE owns capacity forecasts and the three capacity checks.
+- The Sport Profile drives trainer commands and active-model checks; a new team
+  sport needs a profile and an adapter, not a Run Pod edit.
+- Free-tier quotas and SubQ token budgets are owned jointly by SRE and Product
+  Owner. No paid plan or extra account is added without Product Owner approval.
+- When paid providers or multiple accounts are added, promote the quota
+  responsibility to the `finops-analyst` specialist (Section 5.20) rather than
+  spreading it across SRE and Data Engineer.
+
 ## 16. Anti-patterns
 
 - training on ClodHost
@@ -1318,3 +1403,10 @@ See:
 - AWS Well-Architected ML Lens MLOps roles: https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlops02-bp01.html
 - Databricks MLOps vs DevOps: https://www.databricks.com/blog/mlops-vs-devops
 - KORE1 ML engineering team structure: https://www.kore1.com/building-an-ml-engineering-team-structure-that-scales-roles-reporting-and-benchmarks/
+- Google Cloud SRE principles for MLOps pipelines: https://cloud.google.com/blog/products/devops-sre/applying-sre-principles-to-your-mlops-pipelines
+- Azure MLOps reference architecture: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/machine-learning-operations-v2
+- Cloud Security Alliance MLOps overview: https://cloudsecurityalliance.org/artifacts/machine-learning-ops-overview
+- FinOps Foundation building FinOps teams: https://www.finops.org/wg/building-finops-teams-roles-structures-career-paths/
+- FinOps usage optimization and quota controls: https://www.finops.org/framework/capabilities/usage-optimization/
+- Data Reliability Engineering playbook: https://bixtech.ai/data-reliability-engineering-a-practical-playbook-for-highquality-trustworthy-data/
+- EPAM Senior Data Reliability Engineer role: https://careers.epam.com/ua/vacancy/senior-data-reliability-engineer-blthy8mrpboa7774jf4_en

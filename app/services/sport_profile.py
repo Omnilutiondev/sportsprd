@@ -24,6 +24,10 @@ PROFILES: dict[str, dict] = {
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
+        "training": {
+            "moneyline": {"script": "train_hockey.py", "args": []},
+            "totals": {"script": "train_hockey.py", "args": []},
+        },
         "settlement": "final_score",
         "calibration_slices": ["league", "season_phase"],
     },
@@ -43,6 +47,10 @@ PROFILES: dict[str, dict] = {
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
+        },
+        "training": {
+            "moneyline": {"script": "train_tennis.py", "args": []},
+            "totals": {"script": "train_totals.py", "args": ["--sport", "tennis"]},
         },
         "settlement": "final_score",
         "calibration_slices": ["tour", "surface", "round"],
@@ -64,6 +72,10 @@ PROFILES: dict[str, dict] = {
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
+        "training": {
+            "moneyline": {"script": "train_team.py", "args": ["--sport", "volleyball"]},
+            "totals": {"script": "train_totals.py", "args": ["--sport", "volleyball"]},
+        },
         "settlement": "final_score",
         "calibration_slices": ["conference", "neutral_site"],
     },
@@ -84,6 +96,10 @@ PROFILES: dict[str, dict] = {
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
         },
+        "training": {
+            "moneyline": {"script": "train_team.py", "args": ["--sport", "esports"]},
+            "totals": {"script": "train_totals.py", "args": ["--sport", "esports"]},
+        },
         "settlement": "final_score",
         "calibration_slices": ["patch", "best_of"],
     },
@@ -103,6 +119,9 @@ PROFILES: dict[str, dict] = {
             "cooldown_hours": settings.retrain_cooldown_hours,
             "hard_slope": [0.8, 1.2],
             "soft_log_loss_delta": 0.01,
+        },
+        "training": {
+            "moneyline": {"script": "train_team.py", "args": ["--sport", "basketball"]},
         },
         "settlement": "final_score",
         "calibration_slices": ["league", "rest_days"],
@@ -203,6 +222,18 @@ def min_new_settled(sport: str) -> int:
             "min_new_settled", settings.retrain_min_new_settled
         )
     )
+
+
+def training_command(sport: str, market: str) -> dict | None:
+    profile = PROFILES.get(sport)
+    entry = ((profile or {}).get("training") or {}).get(market)
+    if entry:
+        return {"script": entry["script"], "args": list(entry.get("args", []))}
+    if market == "moneyline":
+        return {"script": "train_team.py", "args": ["--sport", sport]}
+    if market == "totals":
+        return {"script": "train_totals.py", "args": ["--sport", sport]}
+    return None
 
 
 def cooldown_hours(sport: str) -> int:

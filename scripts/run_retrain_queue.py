@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
-from app.services import game  # noqa: E402
+from app.services import game, sport_profile  # noqa: E402
 
 LOCK_PATH = "/var/lib/sports-prediction/sportsprd-maintenance.lock"
 PYTHON = str(ROOT / ".venv" / "bin" / "python")
@@ -34,15 +34,13 @@ def _parse(value: str | None) -> datetime | None:
 
 
 def _command(sport: str, market: str) -> list[str] | None:
-    if market == "moneyline":
-        if sport == "hockey":
-            return [PYTHON, str(ROOT / "scripts" / "train_hockey.py")]
-        if sport == "tennis":
-            return [PYTHON, str(ROOT / "scripts" / "train_tennis.py")]
-        return [PYTHON, str(ROOT / "scripts" / "train_team.py"), "--sport", sport]
-    if market == "totals":
-        return [PYTHON, str(ROOT / "scripts" / "train_totals.py"), "--sport", sport]
-    return None
+    entry = sport_profile.training_command(sport, market)
+    if not entry:
+        return None
+    script = ROOT / "scripts" / entry["script"]
+    if not script.exists():
+        return None
+    return [PYTHON, str(script), *entry.get("args", [])]
 
 
 def _latest_version(conn, sport: str, market: str) -> str | None:
@@ -85,7 +83,7 @@ def _queue_summary(conn) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--lock-held", action="store_true", help="caller already holds the maintenance lock")
-    parser.add_argument("--limit", type=int, default=3)
+    parser.add_argument("--limit", type=int, default=4)
     args = parser.parse_args()
 
     handle = None
