@@ -144,6 +144,35 @@ Owns daily automation, reliability, data quality, model improvement, security, a
 | `data-engineer` | Data Engineer | Source refresh handlers, region coverage, ingestion cadence |
 | `technical-writer` | Technical Writer | Runbooks, alert catalogue, changelog |
 
+### Research Pod
+
+Owns pre-registered experiments, data expansion, and promotion packets. It does
+not deploy: it produces a result, a gate and a recommendation, and the Build and
+Run Pods decide whether to ship. Heavy training runs on Kaggle free tier; the
+ClodHost box only writes kernels, reads results and applies a passing gate.
+
+| Agent ID | Role | When to use |
+|---|---|---|
+| `data-scientist` | Data Scientist | Hypotheses, splits, calibration, backtests, promotion packets |
+| `mlops-engineer` | MLOps Engineer | Experiment tracking, kernel scheduling, artifact handoff, rollback plan |
+| `data-engineer` | Data Engineer | New sources, schema mapping, leakage-safe joins, coverage measurement |
+| `sports-domain-analyst` | Sports Domain Analyst | Rule changes, competition structure, source reliability |
+| `ai-search-engineer` | AI/Search Engineer | Kaggle kernel prompts, notebook automation, result extraction |
+| `finops-analyst` | FinOps & Quota Analyst | Kaggle GPU/TPU hours, CI minutes, API quotas, free-tier ceilings |
+| `security-engineer` | Security & Compliance Engineer | Source licences, private datasets, no credentials in kernels |
+| `technical-writer` | Technical Writer | Experiment register, data cards, model cards, decision records |
+
+Research Pod rules:
+
+- Every experiment is pre-registered in `docs/experiment-register.md` with a
+  hypothesis, split, metric and pass gate before it runs.
+- A result is a decision only when it clears the gate on the pre-registered
+  holdout; a single-holdout win is not enough for a feature or model change.
+- Kaggle datasets and kernels stay private; no key, token or customer data goes
+  into a kernel.
+- The Research Pod cannot mark a model active. Promotion stays with MLOps and the
+  Product Owner under the existing gates.
+
 ### Specialist bench
 
 | Agent ID | Role | When to use |
@@ -162,6 +191,8 @@ Owns daily automation, reliability, data quality, model improvement, security, a
 - **20 role cards**, but only **8 active at once**; `finops-analyst` is on-call only.
 - **Build Pod** runs during feature work.
 - **Run & Improve Pod** runs daily after launch.
+- **Research Pod** runs in time-boxed experiments; its output is a promotion
+  packet, never a deploy.
 - Maximum 2 concurrent sub-agent workers on the ClodHost box.
 - Maximum 1 concurrent worker if the task loads large datasets or runs model inference.
 - Product Owner owns priority. Lead Architect owns technical coherence. QA owns quality gates. SRE owns reliability.

@@ -20,6 +20,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Track record | 82 settled; 61 matched / 21 missed; Brier 0.1729; log loss 0.5167 |
 | Totals | Shadow only; no totals predictions are published |
 | Kaggle | Optional data/retraining upgrade; not a live dependency |
+| Research Pod | Pre-registered experiments in `docs/experiment-register.md`; no deploy rights |
 | Auth / email / SMS / Bet Builder | Out of scope |
 
 ## Current model state
