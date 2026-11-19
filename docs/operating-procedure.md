@@ -144,7 +144,7 @@ are the interfaces each pod can rely on.
 - A moneyline model is promoted only if validation log loss improves by 0.002, or
   if it is a wider-window refit that is not materially worse.
 - A model that fails the base-rate gate is registered `shadow`; nothing is published.
-- Totals models stay `shadow` until explicitly promoted with `--promote`.
+- Totals models stay `shadow` until test AUC is at least 0.58, Brier is at most 0.235, and the calibration slope is 0.8–1.2. The training scripts enforce this gate; `--promote` cannot bypass it.
 - SubQ re-vets every prediction when its model version changes. Its context includes
   the checklist and factor summaries; unavailable items are explicitly unknown.
   In `enforce` mode, a verdict of abstain withholds the prediction and clears its
@@ -181,6 +181,11 @@ are the interfaces each pod can rely on.
   until calibrated on settled outcomes.
 - Lean is a coverage-weighted, reliability-aware combination of reasoning and factor
   items. It is directional only; it does not replace the model probability.
+- Lean strength is computed over available checks only; coverage is reported
+  separately, and strength is shrunk toward zero when fewer than four checks are
+  available. Attention items (back-to-back, expected goals, setter, economy) carry
+  higher weight. The UI shows strength and coverage separately so a 5% coverage
+  event is not presented as a 5% Lean.
 - Closing snapshots, context signals, monitor windows, and retraining runs have their
   own tables and are internal-only. `scripts/diagnostics_report.py` prints the
   per-sport flag distribution, average confidence, disagreement, and lean coverage.

@@ -171,7 +171,7 @@ def settled_events(
     )
     query = (
         "SELECT p.id, p.event_id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
-        "p.lean, d.lean_confidence, "
+        "p.lean, d.lean_confidence, d.lean_coverage, "
         "s.outcome, s.correct, s.brier_component, s.log_loss_component, s.settled_at, "
         "e.start_time_utc, e.league, e.competition_id, e.region, e.country, e.home_score, e.away_score, e.score_detail, "
         "th.name AS home_name, ta.name AS away_name "

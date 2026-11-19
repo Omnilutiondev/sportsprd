@@ -180,6 +180,54 @@ def test_given_checklist_and_factors_when_diagnostics_record_then_confidence_and
     assert json.loads(row["lean_contributions_json"]) == payload["lean_contributions"]
 
 
+def test_lean_strength_is_not_multiplied_by_low_coverage():
+    checklist = {
+        "sections": [
+            {
+                "title": "Fatigue",
+                "items": [
+                    {"id": "b2b", "label": "Back-to-back", "status": "flag", "lean": "away"},
+                    *[
+                        {"id": f"missing_{index}", "label": "Missing", "status": "unavailable", "lean": None}
+                        for index in range(14)
+                    ],
+                ],
+            }
+        ]
+    }
+    lean = prediction_diagnostics._lean(checklist, None)
+    assert lean["lean_strength"] == pytest.approx(1.0)
+    assert lean["lean_coverage"] == pytest.approx(2 / 16, abs=1e-3)
+    assert lean["lean_confidence"] == pytest.approx(1 / 3, abs=1e-3)
+    assert lean["lean_available"] == 1
+    assert lean["lean"] is None
+
+
+def test_lean_weights_attention_items():
+    checklist = {
+        "sections": [
+            {
+                "title": "Expected goals",
+                "items": [
+                    {"id": "xg", "label": "xG", "status": "flag", "lean": "home"},
+                    {"id": "missing", "label": "Missing", "status": "unavailable", "lean": None},
+                ],
+            }
+        ]
+    }
+    lean = prediction_diagnostics._lean(checklist, None)
+    assert lean["contributions"][0]["weight"] == 2.0
+    assert lean["lean_score"] == pytest.approx(1.0)
+
+
+def test_totals_gate_requires_auc_and_brier():
+    from app.services import model_registry
+
+    assert model_registry.totals_gate({"auc": 0.60, "brier": 0.23})["pass"] is True
+    assert model_registry.totals_gate({"auc": 0.55, "brier": 0.23})["pass"] is False
+    assert model_registry.totals_gate({"auc": 0.60, "brier": 0.25})["pass"] is False
+
+
 def test_given_insufficient_settlements_when_monitor_runs_then_window_is_stored_without_trigger(conn):
     now = db.utcnow()
     with db.tx(conn):

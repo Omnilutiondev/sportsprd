@@ -170,10 +170,21 @@ def main() -> int:
 
         base_val = float(log_loss(y_val, np.full(len(y_val), float(y_train.mean())), labels=[0, 1]))
         model_val = float(log_loss(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98), labels=[0, 1]))
+        metrics_all = {
+            "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
+            "validation_calibrated": metrics(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98)),
+            "test_calibrated": metrics(y_test, test_cal),
+            "baselines": {"base_rate": metrics(y_test, np.full(len(y_test), float(y_train.mean())))},
+            "line": line,
+        }
+        totals_check = model_registry.totals_gate(metrics_all["test_calibrated"])
         gate = {
             "model_val_log_loss": round(model_val, 5),
             "base_val_log_loss": round(base_val, 5),
-            "pass": model_val < base_val - 0.005,
+            "auc": totals_check["auc"],
+            "brier": totals_check["brier"],
+            "totals_gate": totals_check,
+            "pass": model_val < base_val - 0.005 and totals_check["pass"],
         }
 
         all_rows = train + val + test
@@ -189,14 +200,6 @@ def main() -> int:
         version = f"{sport}-totals-{stamp}"
         path = model_registry.artifact_dir() / f"{version}.joblib"
         joblib.dump({"model": final_model, "calibrator": calibrator, "features": features, "line": line}, path)
-
-        metrics_all = {
-            "train": metrics(y_train, best_model.predict_proba(x_train)[:, 1]),
-            "validation_calibrated": metrics(y_val, np.clip(calibrator.predict(val_raw), 0.02, 0.98)),
-            "test_calibrated": metrics(y_test, test_cal),
-            "baselines": {"base_rate": metrics(y_test, np.full(len(y_test), float(y_train.mean())))},
-            "line": line,
-        }
         card = settings.reports_dir / f"model_card_{sport}_totals.md"
         card.write_text(
             "\n".join(

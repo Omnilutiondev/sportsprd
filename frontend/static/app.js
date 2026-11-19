@@ -476,6 +476,7 @@ function gameCard(event, ml, totals) {
   const leanConfidence = typeof ml.lean_confidence === "number"
     ? ml.lean_confidence
     : (typeof ml.lean_score === "number" ? Math.abs(ml.lean_score) : null);
+  const leanCover = typeof ml.lean_coverage === "number" ? ml.lean_coverage : null;
   const views = [];
 
   const details = el("div", { class: "card-details details-panel", hidden: "" });
@@ -592,7 +593,7 @@ function gameCard(event, ml, totals) {
         el("span", {
           class: `chip${lean ? " lean" : ""}`,
           title: lean
-            ? `${lean === "home" ? home : away}${leanConfidence !== null ? ` · ${pct(leanConfidence)} lean confidence` : ""}`
+            ? `${lean === "home" ? home : away}${leanConfidence !== null ? ` · ${pct(leanConfidence)} lean strength` : ""}${leanCover !== null ? ` · ${pct(leanCover)} check coverage` : ""}`
             : "No combined lean",
         },
           el("span", {
@@ -1140,6 +1141,7 @@ function renderDerived(row) {
   const confidence = typeof row.confidence === "number" ? pct(row.confidence) : "—";
   const leanName = row.lean === "home" ? row.home_name : row.lean === "away" ? row.away_name : null;
   const leanPct = typeof row.lean_confidence === "number" ? pct(row.lean_confidence) : null;
+  const leanCoverPct = typeof row.lean_coverage === "number" ? pct(row.lean_coverage) : null;
   const details = el("details", { class: "derived-detail" },
     el("summary", {},
       el("span", { class: "derived-title", text: "Model-derived detail" }),
@@ -1147,7 +1149,7 @@ function renderDerived(row) {
     ),
     el("div", { class: "derived-meta" },
       el("span", { text: `Confidence ${confidence}` }),
-      el("span", { text: leanName ? `Lean ${leanName}${leanPct ? ` · ${leanPct}` : ""}` : "No lean" }),
+      el("span", { text: leanName ? `Lean ${leanName}${leanPct ? ` · ${leanPct} strength` : ""}${leanCoverPct ? ` · ${leanCoverPct} coverage` : ""}` : "No lean" }),
     ),
     el("p", { class: "derived-note", text: derived.note || "Statistical estimates, not official stats." }),
     ...derivedGroups(row, items).map(([group, groupItems]) => el("div", { class: "derived-group" },

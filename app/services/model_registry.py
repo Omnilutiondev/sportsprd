@@ -64,6 +64,21 @@ def register(
                     )
 
 
+TOTALS_MIN_AUC = 0.58
+TOTALS_MAX_BRIER = 0.235
+
+
+def totals_gate(metrics: dict) -> dict:
+    auc = metrics.get("auc")
+    brier = metrics.get("brier")
+    reasons = []
+    if auc is None or float(auc) < TOTALS_MIN_AUC:
+        reasons.append(f"auc {auc} < {TOTALS_MIN_AUC}")
+    if brier is None or float(brier) > TOTALS_MAX_BRIER:
+        reasons.append(f"brier {brier} > {TOTALS_MAX_BRIER}")
+    return {"pass": not reasons, "reasons": reasons, "auc": auc, "brier": brier}
+
+
 def choose_status(
     conn,
     *,

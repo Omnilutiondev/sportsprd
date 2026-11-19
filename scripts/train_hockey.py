@@ -177,6 +177,10 @@ def fit_head(records: list[dict], target: str) -> dict:
 def decide_status(conn, market: str, payload: dict, force: bool = False) -> str:
     if not payload["gate"]["pass"]:
         return "shadow"
+    if market == "totals":
+        check = model_registry.totals_gate(payload["metrics"]["test_calibrated"])
+        if not check["pass"]:
+            return "shadow"
     return model_registry.choose_status(
         conn,
         sport="hockey",

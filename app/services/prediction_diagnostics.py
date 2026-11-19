@@ -6,6 +6,27 @@ import math
 from .. import db
 from . import outlier_shield
 
+LEAN_ITEM_WEIGHTS = {
+    "b2b": 2.0,
+    "road_3in4": 1.5,
+    "look_ahead": 1.0,
+    "xg": 2.0,
+    "pp_pk": 1.5,
+    "pace_sog": 1.0,
+    "server_returner": 2.0,
+    "handedness": 1.5,
+    "surface_elo": 1.5,
+    "setter": 2.0,
+    "transition": 1.5,
+    "height_block": 1.0,
+    "economy": 2.0,
+    "patch_fit": 1.5,
+    "early_objectives": 1.0,
+    "map_winrate": 1.5,
+    "side_selection": 1.0,
+}
+
+
 
 def _binary_entropy(probability: float) -> float:
     p = min(1.0, max(0.0, float(probability)))
@@ -79,6 +100,7 @@ def _lean(checklist: dict | None, factors: dict | None) -> dict:
     sections = _lean_sections(checklist, factors)
     total_weight = 0.0
     available_weight = 0.0
+    available_items = 0
     weighted_sections = []
     contributions = []
     for section in sections:
@@ -86,7 +108,7 @@ def _lean(checklist: dict | None, factors: dict | None) -> dict:
         section_available = 0.0
         section_score = 0.0
         for item in section["items"]:
-            weight = float(item.get("weight", 1) or 1)
+            weight = float(LEAN_ITEM_WEIGHTS.get(item.get("id"), item.get("weight", 1) or 1))
             section_total += weight
             total_weight += weight
             lean = item.get("lean")
@@ -94,6 +116,7 @@ def _lean(checklist: dict | None, factors: dict | None) -> dict:
                 continue
             section_available += weight
             available_weight += weight
+            available_items += 1
             direction = 1.0 if lean == "home" else -1.0
             section_score += weight * direction
             contributions.append(
@@ -112,7 +135,14 @@ def _lean(checklist: dict | None, factors: dict | None) -> dict:
             coverage = section_available / section_total if section_total else 0.0
             weighted_sections.append((section_lean, coverage))
     if not weighted_sections:
-        return {"lean": None, "lean_score": None, "lean_confidence": None, "lean_coverage": 0.0, "contributions": []}
+        return {
+            "lean": None,
+            "lean_score": None,
+            "lean_confidence": None,
+            "lean_coverage": 0.0,
+            "lean_available": 0,
+            "contributions": [],
+        }
     coverage_sum = sum(coverage for _, coverage in weighted_sections)
     lean_score = (
         sum(score * coverage for score, coverage in weighted_sections) / coverage_sum
@@ -120,15 +150,19 @@ def _lean(checklist: dict | None, factors: dict | None) -> dict:
         else 0.0
     )
     lean_coverage = available_weight / total_weight if total_weight else 0.0
-    lean_confidence = abs(lean_score) * lean_coverage
+    lean_strength = abs(lean_score)
+    shrinkage = available_weight / (available_weight + 4.0) if available_weight else 0.0
+    lean_confidence = lean_strength * shrinkage
     direction = "home" if lean_score > 0 else "away" if lean_score < 0 else None
-    if abs(lean_score) < 0.15 or lean_coverage < 0.6:
+    if abs(lean_score) < 0.15 or available_items < 2:
         direction = None
     return {
         "lean": direction,
         "lean_score": round(lean_score, 4),
         "lean_confidence": round(lean_confidence, 4),
+        "lean_strength": round(lean_strength, 4),
         "lean_coverage": round(lean_coverage, 4),
+        "lean_available": available_items,
         "contributions": contributions,
     }
 
@@ -168,7 +202,15 @@ def record(
         "lean_confidence": lean["lean_confidence"],
         "lean_coverage": lean["lean_coverage"],
         "lean_contributions": lean["contributions"],
-        "components": {**confidence["components"], "outlier": outlier.get("components") or {}},
+        "components": {
+            **confidence["components"],
+            "outlier": outlier.get("components") or {},
+            "lean": {
+                "strength": lean.get("lean_strength"),
+                "coverage": lean.get("lean_coverage"),
+                "available": lean.get("lean_available"),
+            },
+        },
     }
     conn.execute(
         "INSERT OR REPLACE INTO prediction_diagnostics "
