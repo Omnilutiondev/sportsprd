@@ -260,7 +260,7 @@ def test_tennis_set_probabilities_and_actuals(conn):
     assert data["h2h"] == []
 
 
-def test_tennis_actuals_fall_back_to_set_scores(conn):
+def test_tennis_winner_actual_without_set_detail(conn):
     _seed_tennis(
         conn,
         score_detail='{"source": "therundown", "status": "STATUS_FINAL"}',
@@ -269,10 +269,20 @@ def test_tennis_actuals_fall_back_to_set_scores(conn):
     )
     derived = insights.derived_insights(conn, "t1")
     assert derived and derived["items"]
-    assert all(item["actual"] is not None for item in derived["items"])
     items = {item["label"]: item for item in derived["items"]}
     assert items["Tiafoe wins"]["actual"] is True
     assert items["Alcaraz wins"]["actual"] is False
+    assert items["Alcaraz wins 2-0"]["actual"] is None
+    assert items["Alcaraz wins 2-1"]["actual"] is None
+
+
+def test_tennis_set_actuals_use_full_set_counts(conn):
+    _seed_tennis(conn, score_detail="6-2 3-6 7-5", home_score=2, away_score=1)
+    derived = insights.derived_insights(conn, "t1")
+    items = {item["label"]: item for item in derived["items"]}
+    assert items["Alcaraz wins"]["actual"] is True
+    assert items["Alcaraz wins 2-1"]["actual"] is True
+    assert items["Alcaraz wins 2-0"]["actual"] is False
 
 
 def test_tennis_set_counts_parse_score_detail():

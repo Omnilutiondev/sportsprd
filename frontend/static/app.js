@@ -588,7 +588,7 @@ function gameCard(event, ml, totals) {
     el("div", { class: "card-foot" },
       el("div", { class: "card-meta" },
         ml.warning ? el("span", { class: "chip warn", title: ml.warning, text: "Experimental estimate" }) : null,
-        el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `margin ${pct(confidence)}` }),
+        el("span", { class: `chip${confidence > 0.3 ? " warm" : ""}`, text: `confidence ${pct(confidence)}` }),
         el("span", {
           class: `chip${lean ? " lean" : ""}`,
           title: lean
@@ -954,7 +954,7 @@ async function loadRecord() {
     } else {
       const table = el("table", { class: "data" },
         el("thead", {}, el("tr", {},
-          el("th", { text: "Margin" }),
+          el("th", { text: "Confidence" }),
           el("th", { class: "num", text: "n" }),
           el("th", { class: "num", text: "Accuracy" }),
           el("th", { class: "num", text: "Log loss" }),
@@ -1137,10 +1137,17 @@ function renderDerived(row) {
     .slice(0, 8);
   const assessed = items.filter((item) => item.actual !== null && item.actual !== undefined);
   const happened = assessed.filter((item) => item.actual).length;
+  const confidence = typeof row.confidence === "number" ? pct(row.confidence) : "—";
+  const leanName = row.lean === "home" ? row.home_name : row.lean === "away" ? row.away_name : null;
+  const leanPct = typeof row.lean_confidence === "number" ? pct(row.lean_confidence) : null;
   const details = el("details", { class: "derived-detail" },
     el("summary", {},
       el("span", { class: "derived-title", text: "Model-derived detail" }),
-      el("span", { class: "derived-count", text: `${assessed.length} items · ${happened} happened` }),
+      el("span", { class: "derived-count", text: `${items.length} items · ${assessed.length} assessed · ${happened} happened` }),
+    ),
+    el("div", { class: "derived-meta" },
+      el("span", { text: `Confidence ${confidence}` }),
+      el("span", { text: leanName ? `Lean ${leanName}${leanPct ? ` · ${leanPct}` : ""}` : "No lean" }),
     ),
     el("p", { class: "derived-note", text: derived.note || "Statistical estimates, not official stats." }),
     ...derivedGroups(row, items).map(([group, groupItems]) => el("div", { class: "derived-group" },
@@ -1190,7 +1197,7 @@ function likelihoodCell(row) {
 }
 
 const settledState = {
-  day: "all",
+  day: "today",
   sport: "",
   result: "all",
   limit: 100,
@@ -1203,10 +1210,24 @@ function settledRange() {
   if (settledState.day === "all") return {};
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - Number(settledState.day));
+  if (settledState.day !== "today") {
+    start.setDate(start.getDate() - Number(settledState.day));
+  }
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return { start: start.toISOString(), end: end.toISOString() };
+}
+
+function scoreLabel(row) {
+  if (row.sport !== "tennis") return row.score || "—";
+  const detail = String(row.score_detail || "").trim();
+  if (detail && !detail.startsWith("{")) return detail;
+  const winner = row.outcome === "home"
+    ? row.home_name
+    : row.outcome === "away"
+      ? row.away_name
+      : null;
+  return winner ? `${winner} won` : "final";
 }
 
 function settledRow(row) {
@@ -1219,7 +1240,7 @@ function settledRow(row) {
     el("td", { "data-label": "Event", text: `${row.away_name} at ${row.home_name}` }),
     likelihoods,
     el("td", { class: "num", "data-label": "Actual likelihood", text: pct(row.actual_probability) }),
-    el("td", { class: "num", "data-label": "Score", text: row.score }),
+    el("td", { class: "num", "data-label": "Score", text: scoreLabel(row) }),
     el("td", { "data-label": "Result" }, el("span", { class: `chip ${row.correct ? "ok" : "fail"}`, text: row.correct ? "matched" : "missed" })),
     el("td", { class: "num", "data-label": "Brier", text: fixed(row.brier_component, 3) }),
   );

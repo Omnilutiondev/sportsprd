@@ -662,16 +662,20 @@ def _tennis_sets(conn, event) -> dict | None:
     s = _set_probability(match_prob)
     home = event["home_name"] or "Player A"
     away = event["away_name"] or "Player B"
+    winner_home = None
+    if event.get("home_score") is not None and event.get("away_score") is not None:
+        if int(event["home_score"]) != int(event["away_score"]):
+            winner_home = int(event["home_score"]) > int(event["away_score"])
     counts = _tennis_set_counts(event.get("score_detail"))
     if counts is None and event.get("home_score") is not None and event.get("away_score") is not None:
-        counts = (int(event["home_score"]), int(event["away_score"]))
-    if (
-        counts is not None
-        and event.get("home_score") is not None
-        and event.get("away_score") is not None
-        and (counts[0] > counts[1]) != (event["home_score"] > event["away_score"])
-    ):
-        counts = None
+        candidate = (int(event["home_score"]), int(event["away_score"]))
+        if max(candidate) >= 2:
+            counts = candidate
+    if counts is not None:
+        if winner_home is not None and (counts[0] > counts[1]) != winner_home:
+            counts = None
+        elif winner_home is None:
+            winner_home = counts[0] > counts[1]
     home_sets, away_sets = counts if counts is not None else (None, None)
     return {
         "kind": "sets",
@@ -680,14 +684,14 @@ def _tennis_sets(conn, event) -> dict | None:
             {
                 "label": f"{home} wins",
                 "probability": _clip(match_prob),
-                "actual": None if counts is None else home_sets > away_sets,
+                "actual": winner_home,
                 "subject": home,
                 "scope": "competitor",
             },
             {
                 "label": f"{away} wins",
                 "probability": _clip(1 - match_prob),
-                "actual": None if counts is None else away_sets > home_sets,
+                "actual": None if winner_home is None else not winner_home,
                 "subject": away,
                 "scope": "competitor",
             },
@@ -722,14 +726,14 @@ def _tennis_sets(conn, event) -> dict | None:
             {
                 "label": f"{home} wins at least 1 set",
                 "probability": _clip(1 - (1 - s) ** 2),
-                "actual": _actual_at_least(home_sets, 1),
+                "actual": winner_home,
                 "subject": home,
                 "scope": "competitor",
             },
             {
                 "label": f"{away} wins at least 1 set",
                 "probability": _clip(1 - s * s),
-                "actual": _actual_at_least(away_sets, 1),
+                "actual": None if winner_home is None else not winner_home,
                 "subject": away,
                 "scope": "competitor",
             },

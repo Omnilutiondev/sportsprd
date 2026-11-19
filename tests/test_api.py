@@ -81,6 +81,39 @@ def test_track_record_and_calibration_default_to_all_sports(client, conn):
     assert calibration["n"] == 1
 
 
+def test_settled_endpoint_orders_by_event_start(client, conn):
+    _seed(conn)
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, season, start_time_utc, home_team_id, away_team_id, "
+            "status, is_final, home_score, away_score, source, ingested_at, updated_at) "
+            "VALUES ('e0','hockey','NHL','20262027','2098-12-31T00:00:00Z','nhl-1','nhl-2',"
+            "'final',1,3,1,'nhl',?,?)",
+            (db.utcnow(), db.utcnow()),
+        )
+        conn.execute(
+            "INSERT INTO predictions (id, event_id, sport, market, selection, probability, confidence, "
+            "model_version, status, created_at, published_at) "
+            "VALUES ('p0','e0','hockey','moneyline','home',0.6,0.2,'v1','settled',?,?)",
+            (db.utcnow(), db.utcnow()),
+        )
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p0','home',1,0.16,0.51,?)",
+            (db.utcnow(),),
+        )
+        conn.execute("UPDATE predictions SET status = 'settled' WHERE id = 'p1'")
+        conn.execute(
+            "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, log_loss_component, settled_at) "
+            "VALUES ('p1','home',1,0.16,0.51,?)",
+            (db.utcnow(),),
+        )
+    body = client.get("/api/v1/settled").json()
+    starts = [row["start_time_utc"] for row in body["events"]]
+    assert len(starts) >= 2
+    assert starts == sorted(starts, reverse=True)
+
+
 def test_settled_endpoint_filters_by_day_and_result(client, conn):
     _seed(conn)
     with db.tx(conn):

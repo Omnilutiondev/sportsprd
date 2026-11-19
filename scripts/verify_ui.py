@@ -83,6 +83,10 @@ def run() -> int:
         if "unreachable" in status_text.lower():
             failures.append("status strip reports API unreachable")
 
+        if page.locator('#settled-filters [data-day="today"]').get_attribute("aria-pressed") != "true":
+            failures.append("Today filter is not active by default")
+        page.click('#settled-filters [data-day="all"]')
+        page.wait_for_timeout(400)
         if page.locator("#settled-table table, #settled-table .empty").count() == 0:
             failures.append("settled events table missing")
         if page.locator("#settled-table table").count():
@@ -93,6 +97,8 @@ def run() -> int:
                 first.locator("summary").click()
                 if first.locator(".derived-item").count() == 0:
                     failures.append("settled model-derived detail did not expand")
+                if "confidence" not in first.locator(".derived-meta").inner_text().lower():
+                    failures.append("model-derived detail confidence missing")
                 first.locator("summary").click()
         if page.locator("#settled-filters").count() == 0:
             failures.append("settled filters missing")
@@ -135,8 +141,8 @@ def run() -> int:
             failures.append("technical details should start collapsed")
         elif page.locator("#ops-panel .ops-sub").count() < 3:
             failures.append("operations panel missing")
-        if "margin" not in page.locator("#board-grid .card-meta").first.inner_text().lower():
-            failures.append("card margin label missing")
+        if "confidence" not in page.locator("#board-grid .card-meta").first.inner_text().lower():
+            failures.append("card confidence label missing")
         if page.locator("#tennis-grid > *").count() == 0:
             failures.append("tennis board did not render")
         page.locator("#tennis").screenshot(path=str(OUT / "ui-tennis.png"))
