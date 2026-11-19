@@ -27,6 +27,8 @@ HOCKEY_FEATURES = [
     "neutral_site",
     "month",
     "total_line",
+    "is_nhl",
+    "league_rank",
 ]
 
 HOCKEY_PRIOR_FEATURES = HOCKEY_FEATURES + [
@@ -56,6 +58,10 @@ TENNIS_FEATURES = [
     "form10_avg",
     "home_cold",
     "away_cold",
+    "home_left",
+    "away_left",
+    "left_matchup",
+    "hand_known",
 ]
 
 TENNIS_ADVANCED_FEATURES = TENNIS_FEATURES + [
@@ -137,6 +143,12 @@ def build_tennis_features(
         def games_avg(state: TennisState) -> float:
             return sum(state.totals) / len(state.totals) if state.totals else 22.0
 
+        home_hand = (ev.get("home_hand") or "").upper()
+        away_hand = (ev.get("away_hand") or "").upper()
+        home_left = 1.0 if home_hand == "L" else 0.0
+        away_left = 1.0 if away_hand == "L" else 0.0
+        hand_known = 1.0 if home_hand in ("L", "R") and away_hand in ("L", "R") else 0.0
+
         features = {
             "elo_diff": home.elo - away.elo,
             "elo_home": home.elo,
@@ -152,6 +164,10 @@ def build_tennis_features(
             "form10_avg": (form(home) + form(away)) / 2,
             "home_cold": 1.0 if home.matches < 5 else 0.0,
             "away_cold": 1.0 if away.matches < 5 else 0.0,
+            "home_left": home_left,
+            "away_left": away_left,
+            "left_matchup": home_left * away_left,
+            "hand_known": hand_known,
         }
         if include_advanced:
             features.update(
@@ -240,6 +256,17 @@ def _expected(home_elo: float, away_elo: float, home_advantage: float) -> float:
     return 1.0 / (1.0 + 10 ** (-((home_elo + home_advantage) - away_elo) / 400.0))
 
 
+def _hockey_league_rank(league: str | None) -> float:
+    name = (league or "").upper()
+    if name == "NHL":
+        return 1.0
+    if name in ("SHL", "LIIGA", "DEL"):
+        return 2.0
+    if name == "AIHL":
+        return 3.0
+    return 0.0
+
+
 def build_hockey_features(
     events: list[dict],
     include_advanced: bool = False,
@@ -316,6 +343,8 @@ def build_hockey_features(
             "neutral_site": 0.0,
             "month": float(day.month),
             "total_line": TOTAL_LINE,
+            "is_nhl": 1.0 if (ev.get("league") or "").upper() == "NHL" else 0.0,
+            "league_rank": _hockey_league_rank(ev.get("league")),
         }
         if include_advanced:
             season_start = None

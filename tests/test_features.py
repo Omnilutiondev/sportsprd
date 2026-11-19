@@ -48,6 +48,19 @@ def test_tennis_state_updates_after_result():
     assert records[2]["features"]["form10_diff"] > 0
 
 
+def test_tennis_hand_features_use_known_values_only():
+    known = _tennis_event("t1", "2026-01-01", "A", "B")
+    known["home_hand"], known["away_hand"] = "L", "R"
+    unknown = _tennis_event("t2", "2026-01-02", "C", "D")
+    records = build_tennis_features([known, unknown])
+    assert records[0]["features"]["home_left"] == 1.0
+    assert records[0]["features"]["away_left"] == 0.0
+    assert records[0]["features"]["left_matchup"] == 0.0
+    assert records[0]["features"]["hand_known"] == 1.0
+    assert records[1]["features"]["hand_known"] == 0.0
+    assert records[1]["features"]["home_left"] == 0.0
+
+
 def _event(eid, day, home, away, hs=None, as_=None, final=False):
     return {
         "id": eid,
@@ -123,6 +136,21 @@ def test_back_to_back_sets_rest_and_flags():
     assert records[1]["features"]["rest_diff"] == 0.0
     assert records[1]["features"]["home_b2b"] == 1.0
     assert records[1]["features"]["away_b2b"] == 1.0
+
+
+def test_hockey_league_rank_encodes_competition_strength():
+    nhl = _event("e1", "2026-10-01", "A", "B")
+    nhl["league"] = "NHL"
+    shl = _event("e2", "2026-10-01", "C", "D")
+    shl["league"] = "SHL"
+    other = _event("e3", "2026-10-01", "E", "F")
+    other["league"] = "ECHL"
+    records = build_hockey_features([nhl, shl, other])
+    assert records[0]["features"]["is_nhl"] == 1.0
+    assert records[0]["features"]["league_rank"] == 1.0
+    assert records[1]["features"]["is_nhl"] == 0.0
+    assert records[1]["features"]["league_rank"] == 2.0
+    assert records[2]["features"]["league_rank"] == 0.0
 
 
 def test_features_are_finite():

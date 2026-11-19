@@ -224,6 +224,14 @@ are the interfaces each pod can rely on.
 - `scripts/segmented_calibration_shadow.py` found that per-surface tennis
   calibration overfits and is worse than global calibration; do not segment until
   the segment samples are much larger.
+- Hockey moneyline now includes `is_nhl` and `league_rank` so NHL, SHL/Liiga/DEL
+  and AIHL games are pooled without treating them as one league. On the current
+  holdout the new active model improved test log loss by 0.0076 and AUC by 0.018.
+- Tennis moneyline includes `home_left`, `away_left`, `left_matchup` and
+  `hand_known`. Handedness is known for only 27% of ATP and 10% of WTA players in
+  the archive, so the features are neutral on the holdout (log loss unchanged,
+  AUC −0.0004); keep them for when coverage improves. The handedness reasoning
+  item already reads the same `teams.hand` values.
 - `scripts/data_gap_report.py` records event coverage, missing fields, tennis
   stats gaps, label anomalies and advanced-fact freshness. The current known gap is
   tennis results after 2026-05-25: the upstream archive has not published newer

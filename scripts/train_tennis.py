@@ -64,8 +64,12 @@ def main() -> int:
         events = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, sport, league, start_time_utc, home_team_id, away_team_id, home_score, away_score, is_final "
-                "FROM events WHERE sport = 'tennis' AND source != 'the-odds-api' ORDER BY start_time_utc"
+                "SELECT e.id, e.sport, e.league, e.start_time_utc, e.home_team_id, e.away_team_id, "
+                "e.home_score, e.away_score, e.is_final, th.hand AS home_hand, ta.hand AS away_hand "
+                "FROM events e "
+                "LEFT JOIN teams th ON th.id = e.home_team_id "
+                "LEFT JOIN teams ta ON ta.id = e.away_team_id "
+                "WHERE e.sport = 'tennis' AND e.source != 'the-odds-api' ORDER BY e.start_time_utc"
             ).fetchall()
         ]
         records = [

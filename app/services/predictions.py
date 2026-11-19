@@ -181,7 +181,7 @@ def generate(conn, horizon_days: int = 10) -> dict:
         events = [
             dict(r)
             for r in conn.execute(
-                "SELECT e.* FROM events e "
+                "SELECT e.*, th.hand AS home_hand, ta.hand AS away_hand FROM events e "
                 "LEFT JOIN teams th ON th.id = e.home_team_id "
                 "LEFT JOIN teams ta ON ta.id = e.away_team_id "
                 "WHERE e.sport = ? AND e.merged_into IS NULL "
