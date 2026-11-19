@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily sportsprd public UI check
+
+[Timer]
+OnCalendar=*-*-* 06:10:00
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

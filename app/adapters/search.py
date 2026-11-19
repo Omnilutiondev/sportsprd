@@ -94,6 +94,11 @@ def _query(event: dict) -> str:
         return f"{event['away_name']} vs {event['home_name']} volleyball match preview injury report"
     if event["sport"] == "esports":
         return f"{event['away_name']} vs {event['home_name']} Dota 2 match preview roster"
+    region = event.get("region")
+    if region == "Europe":
+        return f"{event['away_name']} vs {event['home_name']} hockey match preview injury lineup form"
+    if region == "Australia":
+        return f"{event['away_name']} vs {event['home_name']} AIHL hockey match preview injury lineup form"
     return f"{event['away_name']} at {event['home_name']} NHL injury report probable goalie lineup"
 
 

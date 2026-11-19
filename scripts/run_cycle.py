@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.adapters import aihl, dailyfaceoff, dota, espn_volleyball, evidence, hockey_europe, livetennis, moneypuck, ncaa_volleyball, nhl, odds, opendota, pandascore, search, subq_context, tennis_surface, therundown, volleyball_australia  # noqa: E402
-from app.services import context_signals, event_merge, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, settlement  # noqa: E402
+from app.services import context_signals, event_merge, game, journal, live_calibration, market_consensus, model_monitor, predictions, queue, reconciliation, runpod, settlement  # noqa: E402
 
 
 def _due(conn, key: str, hours: float) -> bool:
@@ -233,7 +233,7 @@ def _tennis_surface_job(conn, payload):
 
 
 def _livetennis_job(conn, payload):
-    if not _due(conn, "livetennis_refresh", 168):
+    if not _due(conn, "livetennis_refresh", 24):
         return {"skipped": True}
     try:
         result = livetennis.refresh(conn)
@@ -460,6 +460,9 @@ def main() -> int:
             }
             drained = queue.drain(conn, handlers, worker="cycle")
 
+            with run.step("runpod"):
+                ops = runpod.cycle(conn)
+
             with run.step("clocks"):
                 breached = game.breach_clocks(conn)
                 game.open_clock(
@@ -499,6 +502,7 @@ def main() -> int:
                         "run": run.run_id,
                         "queue": drained,
                         "breached_clocks": breached,
+                        "runpod": ops,
                         "facts": facts,
                     }
                 )

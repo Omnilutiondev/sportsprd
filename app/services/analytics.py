@@ -384,6 +384,9 @@ def data_quality(conn) -> dict:
         else:
             add(f"calibration_drift:{sport}", "ok", f"insufficient live settlements ({live.get('n', 0)})")
 
+    from . import runpod
+
+    checks.extend(runpod.checks(conn))
     return {"checked_at": db.utcnow(), "checks": checks}
 
 

@@ -10,7 +10,10 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 3. Run one broad web search only after the source-restricted queries.
 4. Stop at `SEARCH_MAX_QUERIES_PER_EVENT` (default 3) and
    `SEARCH_DAILY_QUERY_BUDGET` (default 30) so free tiers are not exhausted.
-5. A source marked `internal` may inform research but never appears in the
+5. Region-specific sources lead the catalog for their region: Liiga/SHL/DEL
+   for European hockey, AIHL for Australian hockey, AVSL for Australian
+   volleyball and CEV for European volleyball.
+6. A source marked `internal` may inform research but never appears in the
    public API, brief, reasoning panel or evidence list. Prediction-market and
    sportsbook domains (Polymarket, Robinhood, Kalshi, DraftKings, FanDuel,
    BetMGM, Caesars, bet365, Pinnacle) are always internal.
@@ -21,6 +24,9 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 |---|---|---|---|---|---|
 | `nhl` | NHL public API | hockey | free | public | schedules, scores, rosters, team summaries |
 | `hockey-europe` | SHL, Liiga, DEL public APIs | hockey | free | public | European schedules, results, Liiga xG |
+| `liiga` | Liiga | hockey | free web | public | Finnish Liiga fixtures, lineups and results |
+| `shl` | SHL | hockey | free web | public | Swedish Hockey League fixtures, lineups and results |
+| `del` | DEL | hockey | free web | public | German DEL fixtures, lineups and results |
 | `aihl` | Australian Ice Hockey League | hockey | free web; Flashscore mirror | public | 2026 schedule and results |
 | `moneypuck` | MoneyPuck | hockey | free CSV | public | 5v5 xG, Corsi, goalie GSAE |
 | `puckpedia` | PuckPedia | hockey | free web; Cloudflare may block | public | line combinations, injury notes |

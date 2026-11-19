@@ -1488,9 +1488,29 @@ async function loadOps() {
         : null,
     );
 
+    const runpod = (data.facts && data.facts.runpod && data.facts.runpod.value) || {};
+    const runpodAlerts = Array.isArray(runpod.alerts) ? runpod.alerts : [];
+    const runpodBlock = el("div", {},
+      el("div", { class: "pair" },
+        el("span", {}, "checks ", el("b", { text: String(runpod.checks || 0) })),
+        el("span", {}, "alerts ", el("b", { text: String(runpodAlerts.length) })),
+        el("span", {}, "persisted ", el("b", { text: String(runpod.persisted || 0) })),
+        el("span", {}, "abandoned ", el("b", { text: String(runpod.abandoned || 0) })),
+        el("span", {}, "retrains ", el("b", { text: String(runpod.retraining_queued || 0) })),
+      ),
+      runpodAlerts.length
+        ? el("ul", { class: "evidence" }, ...runpodAlerts.slice(0, 6).map((item) => el("li", {},
+            el("span", { text: `${item.check} · ${item.detail}` }),
+            el("span", { class: `chip ${item.status}`, text: item.status }),
+          )))
+        : null,
+    );
+
     target.replaceChildren(
       el("div", { class: "ops-sub", text: "Board facts" }),
       factGrid,
+      el("div", { class: "ops-sub", text: "Run Pod" }),
+      runpodBlock,
       el("div", { class: "ops-sub", text: "Job queue" }),
       queueLine,
       el("div", { class: "ops-sub", text: "SubQ gate" }),

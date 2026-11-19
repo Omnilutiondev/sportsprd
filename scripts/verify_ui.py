@@ -5,6 +5,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 URL = "https://omnilutioncorp.clodhost.com/sportsprd/"
 OUT = Path("/opt/sports-prediction/reports")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -12,7 +15,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 FORBIDDEN = ["fair odds", "expected value", "value bet", "moneyline odds", "payout", "wager now"]
 
 
-def run() -> int:
+def record_result(status: str, failures: list[str]) -> None:
+    from app import db
+    from app.services import game
+
+    conn = db.connect()
+    try:
+        game.set_fact(conn, "ui_check", {"status": status, "failures": failures[:10], "checked_at": db.utcnow(), "url": URL})
+    finally:
+        conn.close()
+
+
+def run(record: bool = False) -> int:
     failures: list[str] = []
     console_errors: list[str] = []
     with sync_playwright() as p:
@@ -353,6 +367,8 @@ def run() -> int:
         browser.close()
 
     print(f"cards={cards} status='{status_text}'")
+    if record:
+        record_result("fail" if failures else "pass", failures)
     if failures:
         print("FAIL")
         for failure in failures:
@@ -363,4 +379,4 @@ def run() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(run(record="--record" in sys.argv))

@@ -1,6 +1,6 @@
 # sportsprd — Current State
 
-Date: 2026-11-18  
+Date: 2026-11-19  
 Repo: `Omnilutiondev/sportsprd` (private)  
 Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
@@ -13,11 +13,11 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 |---|---|
 | Frontend | Live at `/sportsprd/`; deployed by `scripts/deploy.sh` |
 | API | FastAPI on `127.0.0.1:8090`, proxied by Apache |
-| Services | `sportsprd.service`, `sportsprd-cycle.timer` every 30 min |
+| Services | `sportsprd.service`; cycle 30 min; retrain queue 6 h; UI check daily 06:10; weekly retrain; backups |
 | Database | SQLite WAL at `/var/lib/sports-prediction/sports.sqlite` |
 | Backups | daily + offsite timers |
 | Models | Hockey, tennis, volleyball and Dota 2 moneyline active |
-| Track record | 64 settled; 48 matched / 16 missed; Brier 0.1732; log loss 0.5163 |
+| Track record | 82 settled; 61 matched / 21 missed; Brier 0.1729; log loss 0.5167 |
 | Totals | Shadow only; no totals predictions are published |
 | Kaggle | Optional data/retraining upgrade; not a live dependency |
 | Auth / email / SMS / Bet Builder | Out of scope |
@@ -66,6 +66,10 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Repeated upcoming fixtures are merged in the 30-minute cycle: one canonical event keeps the published prediction, the others are marked `merged_into` and their predictions become `skipped` (`merged_event`). The same pass closes orphan clocks.
 - Data quality now fails on repeated published cards and flags repeat fixtures and TBD placeholder events; the UI exposes these checks under Data quality.
 - The cycle and CI run the merge, tennis set-count fallback and status-count regressions on every build; the scheduled UI check runs at 320/768/1440 and fails on overflow, missing pagination, empty-tab copy or tap targets below 40 px.
+- The Run Pod now runs as a `runpod` step in every 30-minute cycle: it persists change-only `data_quality_checks` rows, writes a `runpod` board fact with alerts, retries Liiga/SHL/DEL and Dota results for unresolved events, abandons unresolved predictions after 7 days, watches TBD teams, tennis set detail and provider health, guards board/status alignment and schema version, and removes old merged duplicates that have no settled prediction.
+- Model-monitor triggers are queued in `retraining_runs` and drained every 6 hours by `sportsprd-retrain-queue.timer`, so triggers cannot accumulate between weekly retrains.
+- A daily 06:10 `sportsprd-ui-check.timer` runs the public Playwright check and records `ui_check` for the Run Pod; CI keeps its own daily run.
+- Research queries are region-aware: Liiga/SHL/DEL for European hockey, AIHL for Australian hockey, AVSL for Australian volleyball and CEV for European volleyball, ahead of the broad search.
 
 ## Remaining projects
 
@@ -73,7 +77,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 1. **Esports props (Phase 2)** — Dota 2 map/kill/objective markets. Separate project; needs per-map OpenDota detail, labels, sample and calibration gates.
 2. **Totals promotion** — either promote totals after a passing gate or keep the board copy as win estimates. The copy currently says win estimates because totals are shadow.
-3. **Result-source coverage** — improve PandaScore/TheRundown/Liquipedia result matching so fewer predictions reach the unresolved state.
+3. **Result-source coverage** — the Run Pod retries Liiga/SHL/DEL and Dota results every 6 hours and abandons unresolved rows after 7 days; the remaining gap is tennis finals without set detail.
 
 ### Optional / deferred
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=sportsprd public UI check
+After=network-online.target sportsprd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/sports-prediction
+ExecStart=/opt/sports-prediction/.venv/bin/python /opt/sports-prediction/scripts/verify_ui.py --record
+TimeoutStartSec=10min
+Nice=15
+PrivateTmp=yes
+ProtectSystem=full

@@ -154,6 +154,16 @@ def test_source_catalog_prioritises_sport_specific_feeds():
     )
     assert [item["source"] for item in esports] == ["liquipedia", "opendota", "hltv"]
 
+    europe = source_catalog.queries_for_event(
+        {"sport": "hockey", "region": "Europe", "home_name": "Team A", "away_name": "Team B"}, limit=3
+    )
+    assert [item["source"] for item in europe] == ["liiga", "shl", "del"]
+
+    australia = source_catalog.queries_for_event(
+        {"sport": "hockey", "region": "Australia", "home_name": "Team A", "away_name": "Team B"}, limit=3
+    )
+    assert australia[0]["source"] == "aihl"
+
 
 def test_prediction_market_domains_are_internal():
     assert source_catalog.is_internal_url("https://polymarket.com/event/x")

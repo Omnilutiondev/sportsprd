@@ -205,6 +205,33 @@ SOURCES = (
         "notes": "Australian Volleyball Super League fixtures and set scores.",
     },
     {
+        "id": "liiga",
+        "name": "Liiga",
+        "domains": ("liiga.fi",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Finnish Liiga fixtures, lineups and results.",
+    },
+    {
+        "id": "shl",
+        "name": "SHL",
+        "domains": ("shl.se",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "Swedish Hockey League fixtures, lineups and results.",
+    },
+    {
+        "id": "del",
+        "name": "DEL",
+        "domains": ("del.org",),
+        "sports": ("hockey",),
+        "display": "public",
+        "reliability": 0.85,
+        "notes": "German DEL fixtures, lineups and results.",
+    },
+    {
         "id": "polymarket",
         "name": "Polymarket",
         "domains": ("polymarket.com",),
@@ -271,6 +298,17 @@ _TERMS = {
     "esports": "preview roster form patch",
 }
 
+regional_sites = {
+    ("hockey", "Europe"): (
+        ("liiga", "site:liiga.fi"),
+        ("shl", "site:shl.se"),
+        ("del", "site:del.org"),
+    ),
+    ("hockey", "Australia"): (("aihl", "site:theaihl.com"),),
+    ("volleyball", "Australia"): (("avsl", "site:volleyball.org.au"),),
+    ("volleyball", "Europe"): (("cev", "site:cev.eu"),),
+}
+
 
 def source_for_url(url: str) -> dict | None:
     host = (urlparse(url).hostname or "").lower()
@@ -285,8 +323,14 @@ def queries_for_event(event: dict, limit: int = 3) -> list[dict]:
     away = event.get("away_name") or "away"
     home = event.get("home_name") or "home"
     terms = _TERMS.get(sport, "preview")
+    region = event.get("region")
+    entries = list(regional_sites.get((sport, region), ())) + list(_SITE_QUERIES.get(sport, ()))
     queries = []
-    for source_id, site in _SITE_QUERIES.get(sport, ()):
+    seen = set()
+    for source_id, site in entries:
+        if source_id in seen:
+            continue
+        seen.add(source_id)
         source = SOURCE_BY_ID[source_id]
         queries.append(
             {

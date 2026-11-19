@@ -1,6 +1,6 @@
 # sportsprd — Run Now
 
-Date: 2026-11-18
+Date: 2026-11-19
 
 The app is live. There is no pending GitHub or Kaggle authorization step.
 
@@ -13,9 +13,26 @@ bash scripts/deploy.sh
 # run the full cycle manually
 .venv/bin/python scripts/run_cycle.py
 
-# public UI smoke check
-.venv/bin/python scripts/verify_ui.py
+# public UI smoke check (writes the ui_check fact for Run Pod)
+.venv/bin/python scripts/verify_ui.py --record
+
+# drain the retraining queue now
+.venv/bin/python scripts/run_retrain_queue.py
 ```
+
+## Run Pod cadence
+
+The Run Pod runs inside every 30-minute cycle as the `runpod` step and writes
+the `runpod` board fact plus change-only rows in `data_quality_checks`:
+
+- persists data-quality checks and surfaces alerts in the operations panel
+- re-fetches Liiga/SHL/DEL and Dota results for unresolved events every 6h
+- abandons unresolved predictions after 7 days and closes their settle clocks
+- watches TBD teams, tennis finals without set detail, and provider failures
+- queues model-monitor retraining triggers; `sportsprd-retrain-queue.timer`
+  drains them every 6h so triggers cannot stack up between weekly retrains
+- removes old merged duplicate events that have no settled prediction
+- checks schema version, cycle freshness, board guard and live-calibration state
 
 ## Current live state
 
@@ -27,7 +44,7 @@ bash scripts/deploy.sh
 | Cycle | `sportsprd-cycle.timer` every 30 minutes |
 | Models | four moneyline models active |
 | Totals | shadow only; not published |
-| Completed events | 56 settled; 41 matched / 15 missed |
+| Completed events | 82 settled; 61 matched / 21 missed |
 | Backtest | rebuilt for all four sports |
 | Australia | AVSL 2026 + 21 Nov finals; AIHL 2026; tennis `au` regions enabled |
 

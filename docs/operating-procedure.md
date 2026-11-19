@@ -1,6 +1,6 @@
 # Operating Procedure — Data, Reasoning and Factors
 
-Date: 2026-11-16
+Date: 2026-11-19
 Project: `/opt/sports-prediction`
 Applies to: Build Pod and Run & Improve Pod
 
@@ -38,7 +38,7 @@ that file still apply.
 | Hockey Reference | historical team/player tables and splits | free web | on demand | historical splits |
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
-| Live Tennis API | tennis tournament geography and recent results | key, free tier | weekly | host city/country, gap fill |
+| Live Tennis API | tennis tournament geography and recent results | key, free tier | 24 h | host city/country, gap fill |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
 | Flashscore | live scores, results and match stats | free web | on demand | source notes |
@@ -55,6 +55,10 @@ that file still apply.
 | Tavily / Firecrawl | event previews and news | keys, free tier | 12 h + on demand | cited source notes only |
 
 Search priority: source-restricted queries run first, then one broad query.
+For hockey, region-specific sources lead: Liiga/SHL/DEL for Europe, AIHL for
+Australia, and the NHL sources for North America. Volleyball adds AVSL for
+Australia and CEV for Europe. The broad query names the competition rather than
+assuming the NHL.
 The adapter stops at `SEARCH_MAX_QUERIES_PER_EVENT` (default 4) and
 `SEARCH_DAILY_QUERY_BUDGET` (default 30) so free tiers are not exhausted.
 Polymarket is internal-only and its results are filtered from public evidence.
@@ -94,6 +98,10 @@ Blocked or unusable at time of writing:
 | Job | Cadence | Owner |
 |---|---|---|
 | Ingest, settle, predict, evidence, clocks | 30 min | Run Pod / SRE |
+| Run Pod audit: persist checks, abandon stale unresolved, TBD/provider watch, board guard, merge cleanup | 30 min | Run Pod |
+| Refresh Liiga/SHL/DEL and Dota results for unresolved predictions | 6 h | Run Pod |
+| Drain retraining queue (monitor triggers) | 6 h | MLOps |
+| Public UI check (Playwright, records `ui_check`) | daily 06:10 | QA |
 | Volleyball, esports, TheRundown refresh | 6 h | Data Engineer |
 | NCAA team + individual stats, OpenDota profiles, Tennis Abstract surface speeds | 24 h | Data Engineer |
 | DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
@@ -126,7 +134,9 @@ Blocked or unusable at time of writing:
   least the sport's `min_new_settled` fresh outcomes since the last model version
   (hockey 30, tennis 40, volleyball 50, esports 20). The cooldown is a floor, not a
   cadence. Promotion requires the existing walk-forward gates plus human approval
-  until the challenger has a clean record.
+  until the challenger has a clean record. Monitor triggers are written to
+  `retraining_runs` as pending rows; `sportsprd-retrain-queue.timer` drains them
+  every 6 hours so they cannot stack up between weekly retrains.
 - Monitor decisions use bootstrap confidence intervals on rolling log loss. ECE is
   retained as a diagnostic only; it is not a trigger. A log-loss trigger requires
   the lower bound of the interval to exceed the backtest baseline by 0.01.
@@ -197,6 +207,11 @@ Blocked or unusable at time of writing:
   `CONTEXT_SIGNALS_MODE` is enabled and are never shown publicly as raw text. The
   effective daily budget is recorded in the `subq_context_budget` board fact so it can
   be checked as sports and events are added.
+- The Run Pod writes change-only rows to `data_quality_checks` and a `runpod` board
+  fact with current alerts. It abandons unresolved predictions after 7 days,
+  closes their settle clocks, cleans old merged duplicates with no settlement,
+  and checks schema version, cycle freshness, board/status alignment and
+  provider health every cycle.
 
 ## 8. Review bench
 
@@ -210,6 +225,12 @@ Every release that touches ingestion, models, or the public board goes through:
 
 Reports must list files changed, tests run, and blockers. No agent deploys without
 the lead and MLOps reviewer.
+
+Every build closes with the same Run Pod gate: `pytest`, `ruff`, one
+`scripts/run_cycle.py` run (the `runpod` step must persist checks and leave no
+new alert beyond known source limits), `scripts/deploy.sh` (which verifies the
+schema version) and `scripts/verify_ui.py --record`. This keeps operational debt
+from accumulating between feature builds.
 
 ## 9. Known gaps
 

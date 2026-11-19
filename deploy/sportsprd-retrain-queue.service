@@ -1,0 +1,19 @@
+[Unit]
+Description=sportsprd retraining queue
+After=network-online.target sportsprd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/sports-prediction
+EnvironmentFile=/etc/sports-prediction/env
+ExecStart=/opt/sports-prediction/.venv/bin/python /opt/sports-prediction/scripts/run_retrain_queue.py --limit 2
+TimeoutStartSec=45min
+Nice=15
+MemoryMax=1200M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

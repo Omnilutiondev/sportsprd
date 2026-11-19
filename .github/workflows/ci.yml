@@ -49,6 +49,7 @@ jobs:
           import app.services.features
           import app.services.settlement
           import app.services.event_merge
+          import app.services.runpod
           import app.services.predictions
           import app.adapters.dota
           import app.adapters.espn_volleyball
