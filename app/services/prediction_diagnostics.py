@@ -24,6 +24,7 @@ LEAN_ITEM_WEIGHTS = {
     "early_objectives": 1.0,
     "map_winrate": 1.5,
     "side_selection": 1.0,
+    "lineup_stability": 1.5,
 }
 
 

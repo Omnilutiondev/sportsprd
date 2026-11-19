@@ -64,6 +64,7 @@ def test_opendota_profile_aggregates_sides_patch_and_economy():
             ],
             "radiant_gold_adv": [0] * 10 + [1200],
             "picks_bans": [{"is_pick": False, "team": 0, "hero_id": 1}],
+            "players": [{"account_id": 100 + index, "player_slot": index} for index in range(5)],
         },
         2: {
             "patch": 60,
@@ -72,6 +73,7 @@ def test_opendota_profile_aggregates_sides_patch_and_economy():
             ],
             "radiant_gold_adv": [0] * 10 + [800],
             "picks_bans": [{"is_pick": False, "team": 1, "hero_id": 2}],
+            "players": [{"account_id": 100 + index, "player_slot": 128 + index} for index in range(5)],
         },
     }
     profile = opendota._profile("dota-1", "Team", matches, details, {1: "Anti-Mage", 2: "Axe"})
@@ -84,6 +86,9 @@ def test_opendota_profile_aggregates_sides_patch_and_economy():
     assert profile["first_tower_rate"] == 1.0
     assert profile["avg_gold_lead_10"] == 200.0
     assert {item["name"] for item in profile["top_bans"]} == {"Anti-Mage", "Axe"}
+    assert profile["lineup_stability"] == 1.0
+    assert profile["lineup_matches"] == 2
+    assert len(profile["lineup_id"]) == 12
 
 
 def test_dailyfaceoff_goalies_and_lines_are_parsed():

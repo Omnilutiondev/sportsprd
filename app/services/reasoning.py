@@ -103,6 +103,7 @@ CHECKLISTS = {
         {
             "title": "Operational environment",
             "items": [
+                ("lineup_stability", "Roster continuity"),
                 ("ping", "Ping and network stability"),
                 ("lan_online", "LAN vs online historic profile"),
             ],
@@ -136,6 +137,7 @@ UNAVAILABLE = {
     "patch_fit": "OpenDota patch data is missing for one or both teams.",
     "early_objectives": "OpenDota objective data is missing for one or both teams.",
     "economy": "OpenDota economy data is missing for one or both teams.",
+    "lineup_stability": "OpenDota roster data is missing for one or both teams.",
     "ping": "Server location and player latency are not ingested.",
     "lan_online": "LAN and online results are not distinguished.",
 }
@@ -810,6 +812,27 @@ def _check(conn, event, item_id: str, selection: str | None) -> tuple[str, str, 
                 return "flag", detail + f" {leader} leads despite being the model underdog.", leader_side
         lean = leader_side if max(home_wins, away_wins) >= 3 else None
         return "clear", detail, lean
+
+    if item_id == "lineup_stability":
+        home = _opendota(conn, event, "home")
+        away = _opendota(conn, event, "away")
+        if not home or not away:
+            return None
+        home_stability = home.get("lineup_stability")
+        away_stability = away.get("lineup_stability")
+        if home_stability is None or away_stability is None:
+            return None
+        detail = (
+            f"Roster continuity over the last {home.get('lineup_matches', 0)}/"
+            f"{away.get('lineup_matches', 0)} maps: {event['home_name']} {home_stability:.0%}, "
+            f"{event['away_name']} {away_stability:.0%}."
+        )
+        if home_stability >= 0.8 and away_stability >= 0.8:
+            return "clear", detail + " Both sides have settled lineups.", None
+        if abs(home_stability - away_stability) >= 0.3:
+            lean = "home" if home_stability > away_stability else "away"
+            return "flag", detail + " One side has changed its lineups materially more often.", lean
+        return "neutral", detail, None
 
     if item_id == "perma_ban":
         home = _opendota(conn, event, "home")

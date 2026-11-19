@@ -232,6 +232,15 @@ are the interfaces each pod can rely on.
   the archive, so the features are neutral on the holdout (log loss unchanged,
   AUC −0.0004); keep them for when coverage improves. The handedness reasoning
   item already reads the same `teams.hand` values.
+- Volleyball factor coverage now includes `rest_edge` (rest-days gap) and
+  `late_season_load` (matches in the previous 14 days), replacing two items that
+  could never be computed for NCAA. The panel reports 3 of 7 items on current
+  events, up from 1 of 7; market items stay unavailable because no free odds feed
+  exists.
+- OpenDota profiles now carry `lineup_id`, `lineup_stability` and `lineup_matches`
+  from the account IDs in recent match details. The esports checklist adds a
+  roster-continuity item; it stays unavailable until the 24-hour profile refresh
+  has run for both teams.
 - `scripts/data_gap_report.py` records event coverage, missing fields, tennis
   stats gaps, label anomalies and advanced-fact freshness. The current known gap is
   tennis results after 2026-05-25: the upstream archive has not published newer

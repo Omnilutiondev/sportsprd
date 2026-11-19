@@ -89,11 +89,26 @@ def test_esports_checklist_reports_unavailable_not_checked(conn):
     _team(conn, "e2", "Team B", "esports", "Dota 2")
     _event(conn, "next", "esports", _iso(1), "e1", "e2")
     data = reasoning.build(conn, "next")
-    assert data["summary"] == {"clear": 0, "flag": 0, "unavailable": 8}
+    assert data["summary"] == {"clear": 0, "flag": 0, "unavailable": 9}
     summary = reasoning.summary(conn, "next")
     assert summary["available"] is True
-    assert summary["unavailable_count"] == 8
+    assert summary["unavailable_count"] == 9
     assert "not be assumed satisfied" in summary["note"]
+
+
+def test_esports_lineup_stability_uses_opendota_profiles(conn):
+    _team(conn, "e1", "Team A", "esports", "Dota 2")
+    _team(conn, "e2", "Team B", "esports", "Dota 2")
+    _event(conn, "next", "esports", _iso(1), "e1", "e2")
+    game.set_fact(conn, "opendota_profiles", {"profiles": {
+        "e1": {"lineup_stability": 1.0, "lineup_matches": 5},
+        "e2": {"lineup_stability": 0.4, "lineup_matches": 5},
+    }})
+    data = reasoning.build(conn, "next")
+    item = _item(data, "lineup_stability")
+    assert item["status"] == "flag"
+    assert item["lean"] == "home"
+    assert "100%" in item["detail"]
 
 
 def test_hockey_special_teams_use_nhl_team_stats(conn):

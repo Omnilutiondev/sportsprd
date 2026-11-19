@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
@@ -120,6 +121,24 @@ def _profile(team_id: str, name: str, matches: list[dict], details: dict[int, di
             if not pick.get("is_pick") and int(pick.get("team", -1)) == team_index:
                 bans[int(pick["hero_id"])] += 1
 
+    lineups: Counter[frozenset] = Counter()
+    roster_matches = 0
+    for match in matches:
+        detail = details.get(int(match["match_id"]))
+        if not detail:
+            continue
+        radiant = _side(match) == "radiant"
+        ids = frozenset(
+            int(player["account_id"])
+            for player in detail.get("players") or []
+            if player.get("account_id")
+            and (int(player.get("player_slot") or 0) < 128) == radiant
+        )
+        if len(ids) == 5:
+            lineups[ids] += 1
+            roster_matches += 1
+    top_lineup, top_count = lineups.most_common(1)[0] if lineups else (None, 0)
+
     return {
         "team_id": team_id,
         "name": name,
@@ -145,6 +164,13 @@ def _profile(team_id: str, name: str, matches: list[dict], details: dict[int, di
         "first_blood_rate": round(first_blood / fb_games, 4) if fb_games else None,
         "first_tower_rate": round(first_tower / ft_games, 4) if ft_games else None,
         "avg_gold_lead_10": round(sum(leads) / len(leads), 1) if leads else None,
+        "lineup_id": (
+            hashlib.sha256(",".join(str(pid) for pid in sorted(top_lineup)).encode()).hexdigest()[:12]
+            if top_lineup
+            else None
+        ),
+        "lineup_stability": round(top_count / roster_matches, 4) if roster_matches else None,
+        "lineup_matches": roster_matches,
         "top_bans": [
             {"hero_id": hero_id, "name": heroes.get(hero_id, f"Hero {hero_id}"), "count": count}
             for hero_id, count in bans.most_common(5)

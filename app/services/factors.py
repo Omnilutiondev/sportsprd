@@ -187,6 +187,70 @@ def _bus_travel(conn, event):
     return "neutral", "No short-turnaround venue change for either side.", None
 
 
+def _volleyball_previous(conn, event, team_id: str):
+    return conn.execute(
+        "SELECT start_time_utc, venue FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+        "AND start_time_utc < ? AND (home_team_id = ? OR away_team_id = ?) "
+        "ORDER BY start_time_utc DESC LIMIT 1",
+        (event["start_time_utc"], team_id, team_id),
+    ).fetchone()
+
+
+def _rest_edge(conn, event):
+    if event["sport"] != "volleyball":
+        return None
+    start = _parse(event["start_time_utc"])
+    gaps = {}
+    for side, team_id in (("home", event["home_team_id"]), ("away", event["away_team_id"])):
+        previous = _volleyball_previous(conn, event, team_id)
+        if previous:
+            gaps[side] = (start - _parse(previous["start_time_utc"])).days
+    if not gaps:
+        return None
+    if len(gaps) == 1:
+        return "neutral", "Rest data is available for one side only; no clear edge.", None
+    diff = gaps["home"] - gaps["away"]
+    detail = (
+        f"Rest days: {event['home_name']} {gaps['home']}, "
+        f"{event['away_name']} {gaps['away']}."
+    )
+    if diff >= 3:
+        return "favours_home", detail + " The home side is materially fresher.", "home"
+    if diff <= -3:
+        return "favours_away", detail + " The away side is materially fresher.", "away"
+    return "neutral", detail + " Rest is comparable.", None
+
+
+def _late_season_load(conn, event):
+    if event["sport"] != "volleyball":
+        return None
+    start = _parse(event["start_time_utc"])
+    if start.month not in (10, 11, 12):
+        return None
+    window_start = (start - timedelta(days=14)).isoformat().replace("+00:00", "Z")
+    counts = {}
+    for side, team_id in (("home", event["home_team_id"]), ("away", event["away_team_id"])):
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE sport = 'volleyball' AND is_final = 1 "
+            "AND start_time_utc >= ? AND start_time_utc < ? "
+            "AND (home_team_id = ? OR away_team_id = ?)",
+            (window_start, event["start_time_utc"], team_id, team_id),
+        ).fetchone()
+        counts[side] = row["n"]
+    if not counts["home"] and not counts["away"]:
+        return None
+    diff = counts["home"] - counts["away"]
+    detail = (
+        f"Matches in the last 14 days: {event['home_name']} {counts['home']}, "
+        f"{event['away_name']} {counts['away']}."
+    )
+    if diff >= 3:
+        return "favours_away", detail + " The home side carries the heavier late-season load.", "away"
+    if diff <= -3:
+        return "favours_home", detail + " The away side carries the heavier late-season load.", "home"
+    return "neutral", detail + " Late-season load is comparable.", None
+
+
 def _tz(abbrev: str | None) -> int | None:
     return TEAM_TZ.get((abbrev or "").upper())
 
@@ -398,6 +462,8 @@ def _item(conn, event, selection, item_id: str, label: str, weight: int, reason:
         "puck_line": lambda: _puck_line(conn, event, selection),
         "conditions": lambda: _conditions(conn, event),
         "bus_travel": lambda: _bus_travel(conn, event),
+        "rest_edge": lambda: _rest_edge(conn, event),
+        "late_season_load": lambda: _late_season_load(conn, event),
         "jet_lag": lambda: _jet_lag(conn, event),
         "road_trip": lambda: _road_trip(conn, event),
         "altitude": lambda: _altitude(conn, event),
@@ -463,8 +529,8 @@ CHECKLISTS = {
             ("bus_travel", "Regional bus travel", 1, "Travel data is unavailable."),
         ]),
         ("Motivation and incentive", [
-            ("pool_tanking", "Pool-stage strategic tanking", 1, "NCAA fixtures are not pool-stage tournaments."),
-            ("relegation", "Relegation desperation", 1, "NCAA volleyball has no relegation."),
+            ("rest_edge", "Rest and recovery edge", 1, "Recent match data is unavailable for one or both teams."),
+            ("late_season_load", "Late-season schedule load", 1, "Recent match data is unavailable for one or both teams."),
         ]),
         ("Hype and regression", [
             ("sentiment", "National-team halo", 1, "No sentiment feed is ingested."),
