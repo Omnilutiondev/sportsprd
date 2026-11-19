@@ -120,6 +120,10 @@ Owns new features, architecture, data products, models, UI, tests, and release r
 | `mlops-engineer` | MLOps Engineer | Registry, model deploy, monitoring, drift, rollback |
 | `qa-engineer` | QA Engineer | TDD/BDD, test strategy, automation, release gates |
 | `sre` | Site Reliability Engineer | SLOs, incidents, capacity, error budgets, resilience |
+| `security-engineer` | Security & Compliance Engineer | Security by design, secrets, ToS, input handling |
+| `data-quality-engineer` | Data Quality & Governance Engineer | Schema, lineage, freshness, quality gates |
+| `technical-writer` | Technical Writer | ADRs, data contracts, model cards, runbooks |
+| `release-manager` | Release Manager | Release plan, changelog, rollback coordination |
 
 ### Run & Improve Pod
 
@@ -151,6 +155,7 @@ Owns daily automation, reliability, data quality, model improvement, security, a
 | `release-manager` | Release Manager | Go/no-go, versioning, changelog, rollback |
 | `technical-writer` | Technical Writer | Data contracts, model cards, runbooks, changelog |
 | `finops-analyst` | FinOps & Quota Analyst | Provider free-tier budgets, SubQ token budgets, capacity/cost forecasts |
+| `product-manager` | Product Manager | Market/customer discovery, outcome strategy, roadmap; on-call until the split criteria in 5.13 are met |
 
 ### Ideal bench shape
 
@@ -597,6 +602,18 @@ Responsibilities:
 - approve model promotions with Data Science and MLOps
 - review UX copy and disclaimers
 - own the post-launch improvement roadmap
+- run a quarterly outcome review: settled accuracy, coverage, unresolved rate,
+  cost/quota usage and the next product bet
+
+Product-management scope:
+
+The Product Owner also carries the product-management skillset for now:
+customer discovery, outcome definition, opportunity sizing, roadmap and
+positioning. A separate `product-manager` is not justified while there is one
+owner, no external customers and no monetisation. Split the role when any of
+these becomes true: external users or paying customers, multiple stakeholders
+with conflicting priorities, a multi-quarter market-discovery roadmap, or a
+bench larger than the current team.
 
 Definition of done:
 
@@ -1038,6 +1055,27 @@ Zero technical debt is not realistic. **No unmanaged technical debt** is the sta
 - complexity and duplication thresholds are enforced in review
 - refactoring is behavior-preserving and test-backed
 
+### 8.3.1 Sustainability and stewardship
+
+The system must survive changes in owners, providers and model versions.
+
+- Every module and adapter has a named steward role and a second capable owner;
+  no critical task has exactly one capable person.
+- The service catalogue records owner, purpose, dependencies and criticality for
+  the app, database, cycle, retrain queue, UI check and each provider adapter.
+- Architecture decision records capture why an option was chosen and which
+  alternatives were rejected.
+- Deprecation is a project: identify every consumer, keep a fallback, then remove
+  the old path. Applies to adapters, models and sports.
+- Dependency updates follow a monthly cadence with a restore check.
+- A feature that changes ingestion volume, schema, model count or provider count
+  gets a scale review before build: expected events/day, cycle time, DB growth,
+  quota use, migration path and rollback.
+- The scale budget lives in the plan: cycle under 10 minutes, DB growth under
+  1 GB/month, quota under 80% of each free tier, unresolved under 2%.
+- Quarterly architecture review covers boundaries, debt, bus factor and the next
+  sport/provider expansion.
+
 ### 8.4 Odds data cleaning and validation
 
 No raw odds feed may reach a model or the frontend.
@@ -1203,6 +1241,8 @@ A task is done only when:
 - docs are updated
 - reviewer approved
 - rollback path exists for deployment changes
+- the module or adapter has a named steward and a second capable owner
+- scale impact is assessed when volume, schema or provider count changes
 - the change is committed with a clear message
 
 ## 14. Handoff and review
@@ -1311,6 +1351,9 @@ The Build Pod must hand off:
 - SLOs and alert thresholds
 - known risks and debt register
 - dashboards and on-call/escalation path
+- service catalogue and stewardship map with a second owner for each critical module
+- scale budget and deprecation plans for adapters, models and sports
+- product outcomes and the quarterly review cadence
 
 ## 15B. Run Pod scale rules (2026-11-19)
 
