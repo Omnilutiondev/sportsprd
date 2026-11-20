@@ -16,9 +16,9 @@ BASE = "https://api.pandascore.co"
 SOURCE = "pandascore"
 LICENSE = "PandaScore API - internal use only"
 TITLES = {
-    "dota2": {"title": "Dota 2", "prefix": "ps-dota", "create_teams": False},
-    "csgo": {"title": "CS2", "prefix": "ps-csgo", "create_teams": True},
-    "lol": {"title": "League of Legends", "prefix": "ps-lol", "create_teams": True},
+    "dota2": {"title": "Dota 2", "prefix": "ps-dota", "slug": "dota2", "create_teams": False},
+    "csgo": {"title": "CS2", "prefix": "ps-csgo", "slug": "csgo", "create_teams": True},
+    "lol": {"title": "League of Legends", "prefix": "ps-lol", "slug": "lol", "create_teams": True},
 }
 TITLE_CONFIG = {config["title"]: config for config in TITLES.values()}
 
@@ -86,7 +86,7 @@ def _resolve(lookup: dict[str, str], name: str) -> str | None:
 
 def _ensure_team(conn, opponent: dict, config: dict, now: str) -> str | None:
     name = (opponent.get("name") or "").strip()
-    if not name:
+    if not name or opponent.get("id") is None:
         return None
     if not config["create_teams"]:
         return None
@@ -103,6 +103,8 @@ def _ensure_team(conn, opponent: dict, config: dict, now: str) -> str | None:
 
 def _team_id_for(opponent: dict, lookup: dict[str, str], config: dict) -> str | None:
     if config["create_teams"]:
+        if opponent.get("id") is None:
+            return None
         return f"{config['prefix']}-team-{opponent.get('id')}"
     return _resolve(lookup, opponent.get("name") or "")
 
@@ -215,6 +217,39 @@ def _write_result(conn, events, home_id: str, home_score: int, away_score: int, 
     return updated, corrections
 
 
+def _insert_past(conn, match: dict, result, start: datetime, config: dict, now: str) -> int:
+    home_id, away_id, home_score, away_score = result
+    event_id = f"{config['prefix']}-{match.get('id')}"
+    if conn.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone():
+        return 0
+    start_s = start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    detail = json.dumps({"source": SOURCE, "best_of": _best_of(match), "pandascore_id": match.get("id")})
+    conn.execute(
+        "INSERT INTO events (id, sport, league, title, season, start_time_utc, home_team_id, away_team_id, venue, "
+        "status, is_final, home_score, away_score, score_detail, source, source_url, license, ingested_at, updated_at) "
+        "VALUES (?,?,?,?,?,?,?,?,NULL,'final',1,?,?,?,?,?,?,?,?)",
+        (
+            event_id,
+            "esports",
+            _league(match, config["title"]),
+            config["title"],
+            str(start.year),
+            start_s,
+            home_id,
+            away_id,
+            home_score,
+            away_score,
+            detail,
+            SOURCE,
+            f"https://www.pandascore.co/{config['slug']}/matches",
+            LICENSE,
+            now,
+            now,
+        ),
+    )
+    return 1
+
+
 def refresh(conn) -> dict:
     """Upcoming fixtures and finished results for each supported title, no prices."""
     if not configured():
@@ -279,11 +314,24 @@ def refresh(conn) -> dict:
                 )
                 inserted += 1
 
-        try:
-            past = _get(f"/{slug}/matches/past", {"page[size]": 50, "sort": "-begin_at"})
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"{slug}: {str(exc)[:120]}")
-            past = []
+        past = []
+        pages = 10 if config["create_teams"] else 1
+        for page in range(1, pages + 1):
+            try:
+                past.extend(
+                    _get(
+                        f"/{slug}/matches/past",
+                        {
+                            "page[size]": 50,
+                            "page[number]": page,
+                            "filter[status]": "finished",
+                            "sort": "-begin_at",
+                        },
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{slug} p{page}: {str(exc)[:110]}")
+                break
         with db.tx(conn):
             for match in past:
                 result = _result(match, lookup, config)
@@ -293,6 +341,12 @@ def refresh(conn) -> dict:
                 home_id, away_id, home_score, away_score = result
                 events = _find_events(conn, home_id, away_id, start, title=config["title"])
                 if not events:
+                    if config["create_teams"]:
+                        home, away = _opponents(match)
+                        if home and away:
+                            _ensure_team(conn, home, config, now)
+                            _ensure_team(conn, away, config, now)
+                            inserted += _insert_past(conn, match, result, start, config, now)
                     continue
                 written, corrected = _write_result(conn, events, home_id, home_score, away_score, match, now)
                 updated += written

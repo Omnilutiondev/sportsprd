@@ -30,7 +30,7 @@ MLOps and the Product Owner.
 | ID | Hypothesis | Gate | Notes |
 |---|---|---|---|
 | EXP-15 | Tennis hand features help once coverage passes 60% | Test log loss improves by 0.002 with AUC not worse | Needs a second handedness source |
-| EXP-16 | Esports lineup stability and title partition improve Dota 2 | Validation log loss improves by 0.002 | Running: CS2/LoL ingestion and `title` partition are live; lineup and per-title models still to train |
+| EXP-16 | Esports lineup stability and title partition improve Dota 2 | Validation log loss improves by 0.002 | Running: 494 CS2 and 498 LoL finished events ingested with title partition; lineup and per-title models still to train |
 | EXP-17 | Kaggle multi-sport dataset adds value as external pre-training | Promotion packet clears the existing walk-forward gate | Private dataset; no keys in kernels |
 
 ## Reporting rules

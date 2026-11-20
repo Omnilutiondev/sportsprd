@@ -258,6 +258,10 @@ are the interfaces each pod can rely on.
   and training stay on Dota 2 until a per-title model is registered. The CS2 and
   LoL rows are dataset groundwork for the Kaggle multi-title work, not published
   estimates.
+- The past-match fetch filters `status=finished` and pages up to 10 times for
+  titles without a model, inserting finished matches that were never in the
+  upcoming window. This backfilled 494 CS2 and 498 LoL results without creating
+  any predictions; canceled matches are skipped.
 - `scripts/data_gap_report.py` records event coverage, missing fields, tennis
   stats gaps, label anomalies and advanced-fact freshness. The current known gap is
   tennis results after 2026-05-25: the upstream archive has not published newer

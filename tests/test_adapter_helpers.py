@@ -129,6 +129,40 @@ def test_pandascore_refresh_ingests_cs2_with_title_and_teams(conn, monkeypatch):
     assert teams == {"ps-csgo-team-11", "ps-csgo-team-12"}
 
 
+def test_pandascore_refresh_inserts_past_cs2_result(conn, monkeypatch):
+    start = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat().replace("+00:00", "Z")
+    match = {
+        "id": 777,
+        "begin_at": start,
+        "number_of_games": 3,
+        "status": "finished",
+        "league": {"name": "ESL Pro League"},
+        "serie": {"full_name": "ESL Pro League Season 21"},
+        "opponents": [
+            {"opponent": {"id": 21, "name": "Team Alpha", "acronym": "TA"}},
+            {"opponent": {"id": 22, "name": "Team Beta", "acronym": "TB"}},
+        ],
+        "results": [{"team_id": 21, "score": 2}, {"team_id": 22, "score": 0}],
+    }
+
+    def fake_get(path, params=None, timeout=25):
+        if path == "/csgo/matches/past" and (params or {}).get("page[number]") == 1:
+            return [match]
+        return []
+
+    monkeypatch.setattr(pandascore, "configured", lambda: True)
+    monkeypatch.setattr(pandascore, "_get", fake_get)
+    result = pandascore.refresh(conn)
+
+    assert result["inserted"] == 1
+    event = conn.execute("SELECT * FROM events WHERE id = 'ps-csgo-777'").fetchone()
+    assert event["is_final"] == 1
+    assert event["title"] == "CS2"
+    assert (event["home_score"], event["away_score"]) == (2, 0)
+    assert event["home_team_id"] == "ps-csgo-team-21"
+    assert event["away_team_id"] == "ps-csgo-team-22"
+
+
 def test_tennis_match_files_excludes_doubles_futures_and_old_years(tmp_path):
     (tmp_path / "atp").mkdir()
     (tmp_path / "wta").mkdir()
