@@ -147,6 +147,27 @@ def test_training_commands_come_from_profiles():
     assert sport_profile.training_command("tennis", "unsupported") is None
 
 
+def test_provider_usage_treats_daily_cap_as_warning(conn):
+    budget = runpod.settings.search_daily_query_budget
+    today = datetime.now(timezone.utc).date().isoformat()
+    with db.tx(conn):
+        conn.execute(
+            "INSERT OR REPLACE INTO board_facts (key, value_json, updated_at) VALUES ('research_budget', ?, ?)",
+            (json.dumps({"date": today, "count": budget}), db.utcnow()),
+        )
+    status, detail = runpod._provider_usage(conn)
+    assert status == "warn"
+    assert "daily cap" in detail
+    with db.tx(conn):
+        conn.execute(
+            "INSERT OR REPLACE INTO board_facts (key, value_json, updated_at) VALUES ('research_budget', ?, ?)",
+            (json.dumps({"date": today, "count": budget + 1}), db.utcnow()),
+        )
+    status, detail = runpod._provider_usage(conn)
+    assert status == "fail"
+    assert "over budget" in detail
+
+
 def test_operational_checks_are_reported(conn):
     names = {check["check"] for check in runpod.checks(conn)}
     assert {

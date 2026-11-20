@@ -160,30 +160,18 @@ def test_given_volleyball_team_changed_venue_when_factors_build_then_bus_travel_
     assert "Arena A" in item["detail"]
 
 
-def test_given_uneven_rest_when_volleyball_factors_build_then_rest_edge_flags(conn):
-    _team(conn, "v1", "Home", "volleyball", "NCAA")
-    _team(conn, "v2", "Away", "volleyball", "NCAA")
-    _team(conn, "v3", "Other", "volleyball", "NCAA")
-    _event(conn, "old1", "volleyball", _iso(-5), "v1", "v3", True, 3, 0)
-    _event(conn, "old2", "volleyball", _iso(-1), "v3", "v2", True, 3, 2)
-    _event(conn, "e1", "volleyball", _iso(1), "v1", "v2")
-    data = factors.build(conn, "e1", "home")
-    item = _item(data, "rest_edge")
-    assert item["status"] == "favours_home"
-    assert "Rest days: Home 6, Away 2" in item["detail"]
-
-
-def test_given_lopsided_late_season_load_when_volleyball_factors_build_then_load_flags(conn):
-    _team(conn, "v1", "Home", "volleyball", "NCAA")
-    _team(conn, "v2", "Away", "volleyball", "NCAA")
-    _team(conn, "v3", "Other", "volleyball", "NCAA")
+def test_tennis_match_load_reports_context_without_lean(conn):
+    _team(conn, "p1", "Home", "tennis", "ATP")
+    _team(conn, "p2", "Away", "tennis", "ATP")
+    _team(conn, "p3", "Other", "tennis", "ATP")
     for index in range(4):
-        _event(conn, f"load{index}", "volleyball", _iso(-2 - index), "v1", "v3", True, 3, 0)
-    _event(conn, "e1", "volleyball", _iso(1), "v1", "v2")
+        _event(conn, f"load{index}", "tennis", _iso(-2 - index), "p1", "p3", True, 2, 0)
+    _event(conn, "e1", "tennis", _iso(1), "p1", "p2")
     data = factors.build(conn, "e1", "home")
-    item = _item(data, "late_season_load")
-    assert item["status"] == "favours_away"
-    assert "Home 4, Away 0" in item["detail"]
+    item = _item(data, "qualifier_fatigue")
+    assert item["status"] == "neutral"
+    assert item["lean"] is None
+    assert "played 4 matches" in item["detail"]
 
 
 def test_volleyball_reports_unavailable_without_lean(conn):

@@ -232,11 +232,22 @@ are the interfaces each pod can rely on.
   the archive, so the features are neutral on the holdout (log loss unchanged,
   AUC −0.0004); keep them for when coverage improves. The handedness reasoning
   item already reads the same `teams.hand` values.
-- Volleyball factor coverage now includes `rest_edge` (rest-days gap) and
-  `late_season_load` (matches in the previous 14 days), replacing two items that
-  could never be computed for NCAA. The panel reports 3 of 7 items on current
-  events, up from 1 of 7; market items stay unavailable because no free odds feed
-  exists.
+- `scripts/factor_signal.py` scores every directional factor lean against settled
+  outcomes and reports lift over the home-advantage baseline, not accuracy over
+  50%. The first audit (28 items, 4 sports) found hockey goalie quality +3.2 pp
+  (CI +2.1 to +4.3) and tennis defending-champion motivation +22.1 pp
+  (CI +19.2 to +24.8) positive; hockey road trip, jet lag and volleyball bus
+  travel neutral; tennis match load inverted. Reports are in
+  `reports/factor_signal.md` and `.json`.
+- Tennis `qualifier_fatigue` now reports the six-day match load without a lean.
+  Heavily played players won more often (32.5% accuracy, −17.5 pp lift), because
+  load tracks advancement and form rather than fatigue. An unavailable or
+  neutral item is better than an inverted one.
+- Volleyball rest-gap and late-season-load factors were measured before shipping:
+  rest edge leaned 1,752 events at 44.1% accuracy and late-season load 152 events
+  at 20.4%. Both were strength proxies, so they were removed rather than inverted.
+  Volleyball factor coverage stays at 1 of 7; market items stay unavailable
+  because no free odds feed exists.
 - OpenDota profiles now carry `lineup_id`, `lineup_stability` and `lineup_matches`
   from the account IDs in recent match details. The esports checklist adds a
   roster-continuity item; it stays unavailable until the 24-hour profile refresh
@@ -265,7 +276,8 @@ are the interfaces each pod can rely on.
   are actually active, so a new sport does not need a Run Pod code change.
 - Capacity checks cover cycle duration (warn at 10 min, fail at 25 min), pending
   job lag (warn after 30 min), database/disk space (warn under 5 GB free, fail
-  under 1 GB), and provider/SubQ quota usage (warn at 80%, fail at 100%). The
+  under 1 GB), and provider/SubQ quota usage (warn at 80% and at the daily cap,
+  fail only when a provider is over budget). The
   retraining queue drains up to 4 jobs per 6-hour run, giving headroom above
   the current 8 triggers/day maximum.
 

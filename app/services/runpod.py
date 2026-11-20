@@ -441,8 +441,10 @@ def _provider_usage(conn) -> tuple[str, str]:
     detail = f"search {search_used}/{search_budget}"
     if subq_budget:
         detail += f" · SubQ {subq_used}/{subq_budget} tokens"
+    if any(ratio > 1 for ratio in ratios):
+        return "fail", detail + " · over budget"
     if any(ratio >= 1 for ratio in ratios):
-        return "fail", detail + " · budget exhausted"
+        return "warn", detail + " · daily cap reached"
     if any(ratio >= 0.8 for ratio in ratios):
         return "warn", detail + " · above 80%"
     return "ok", detail
