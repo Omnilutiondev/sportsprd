@@ -245,7 +245,7 @@ def _livetennis_job(conn, payload):
 
 
 def _europe_hockey_job(conn, payload):
-    if not _due(conn, "europe_hockey", 24):
+    if not _due(conn, "europe_hockey", 6):
         return {"skipped": True}
     try:
         result = hockey_europe.refresh(conn)

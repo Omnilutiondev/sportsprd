@@ -31,7 +31,7 @@ that file still apply.
 | Source | Used for | Access | Cadence | Public display |
 |---|---|---|---|---|
 | NHL public API (`api-web.nhle.com`) | schedules, results, team summaries, period scores, first goal, shots | free, no key | 30 min ingest; 6 h game stats; 12 h team stats | schedules, scores, period/first-goal/shot detail |
-| SHL, Liiga, DEL public APIs | European schedules, results, Liiga xG | free, no key | 24 h | schedules, scores, region filters |
+| SHL, Liiga, DEL public APIs | European schedules, results, Liiga xG | free, no key | 6 h | schedules, scores, region filters |
 | MoneyPuck open data | 5v5 xG%, Corsi, goalie GSAE | free CSV | 24 h | xG and goalie-quality checks |
 | DailyFaceoff | projected lines, starting goalies, injuries | free web | 6 h | starter confirmation, top-line and availability checks |
 | Natural Stat Trick | advanced 5v5 and special-teams metrics | free web; Cloudflare 403 | on demand | future advanced hockey checks |
