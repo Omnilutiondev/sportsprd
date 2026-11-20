@@ -252,10 +252,15 @@ soccer, rugby and handball.
 Wayback throttles after bursts. The collector uses one snapshot per day
 (`collapse=timestamp:8`), a persistent cache and retry with backoff. A burst of
 about fifty snapshot fetches caused `web.archive.org` to refuse connections from
-this server for the rest of the session; the CDX list of 512 daily captures was
-retrieved and 56 snapshots were parsed before the block. The collector resumes
-from the cache when access returns. Tavily/Firecrawl stay within the existing
-search budget.
+this server for the rest of the session. Access returned on 2026-11-20: the CDX
+list of 512 daily captures was already cached, and a throttled rerun (two
+workers, half-second spacing) added twenty snapshots before the archive refused
+connections again at 77 cached. The limit appears to be per-IP and resets
+slowly, so the collector resumes from the cache rather than restarting. Public
+Kaggle NBA injury datasets were checked as an alternative and rejected: they are
+retrospective injury spells or season totals, not dated pre-match reports, and
+none cover the 2024-25 holdout. Tavily/Firecrawl stay within the existing search
+budget.
 
 ## 8D. Post-event review and accuracy program
 
