@@ -9,7 +9,8 @@ Status: active
 - Source audit: football-data.co.uk conditional; Retrosheet, nflverse, NBA Stats
   and ESPN rugby cleared; handball blocked (no keyless bulk history).
 - Exports: soccer 144,042 rows, baseball 61,628, NFL 7,411, basketball 33,400,
-  rugby 5,505; season-based walk-forward splits, leakage test, manifest hashes.
+  rugby 5,505, handball 19,487; season-based walk-forward splits, leakage test,
+  manifest hashes.
 - Kaggle: private `omnilution01/sportsprd-multisport-v2` created and versioned;
   per-sport GBM kernel complete.
 - Result: soccer beats Elo by 0.0010 log loss, CI [−0.0020, −0.0001], slope
@@ -18,11 +19,10 @@ Status: active
   worse than Elo (0.6446 vs 0.5588, slope 0.406). All three are rejected.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
-- Handball is unblocked: the HBL embed API (1966–present), the EHF competition
-  APIs (Champions League, European League, European Cup, EHF EURO) and
-  Flashscore domestic results all work without keys. Next step is a handball
-  export on the same contract; expected size is 30,000+ German league matches
-  plus a few thousand EHF matches.
+- Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
+  (738) on the same contract, 19,487 rows, Tier B. The HBL feed covers
+  1966–present; older seasons use local start times. EHF European League,
+  European Cup and EHF EURO use the same API and can be added later.
 
 ## 1. What changed
 

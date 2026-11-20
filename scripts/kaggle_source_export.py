@@ -76,6 +76,15 @@ RUGBY_LEAGUES = {
 }
 RUGBY_YEARS = range(2018, 2027)
 
+HBL_EMBED = "https://embed-api.eui.connect.sportradar.com/v1/embed/{widget}/fixtures"
+HBL_LEAGUES = {
+    "248": ("1. Handball-Bundesliga", "Germany"),
+    "254": ("2. Handball-Bundesliga", "Germany"),
+}
+EHF_CL_BASE = "https://ehfcl.eurohandball.com"
+EHF_CL_API = f"{EHF_CL_BASE}/umbraco/api/competitionmatchesapi"
+EHF_CL_SEASONS = range(2021, 2027)
+
 FIELDS = [
     "event_id",
     "sport",
@@ -386,12 +395,191 @@ def rugby_matches(session: requests.Session) -> list[dict]:
     return matches
 
 
+def _hbl_row(fixture: dict, league: str, country: str, year: int) -> dict | None:
+    sides = {}
+    for competitor in fixture.get("competitors", []):
+        score = competitor.get("score")
+        team = (competitor.get("name") or "").strip()
+        if not team or score in (None, ""):
+            continue
+        try:
+            sides["home" if competitor.get("isHome") else "away"] = (
+                team,
+                int(score),
+                competitor.get("entityId"),
+            )
+        except (TypeError, ValueError):
+            continue
+    if "home" not in sides or "away" not in sides:
+        return None
+    status = (fixture.get("status") or {}).get("value", "")
+    if status in ("SCHEDULED", "CANCELLED", "POSTPONED"):
+        return None
+    start = fixture.get("startTimeUTC") or fixture.get("startTimeLocal") or ""
+    played = _parse_date(start[:10])
+    if not played:
+        return None
+    home, home_score, home_id = sides["home"]
+    away, away_score, away_id = sides["away"]
+    return {
+        "event_id": f"hbl-{fixture.get('fixtureId')}",
+        "sport": "handball",
+        "league": league,
+        "country": country,
+        "date": played,
+        "season": f"{year}-{year + 1}",
+        "home_team": home,
+        "away_team": away,
+        "home_team_id": f"hbl-{home_id or _slug(home)}",
+        "away_team_id": f"hbl-{away_id or _slug(away)}",
+        "home_score": home_score,
+        "away_score": away_score,
+        "neutral_site": 0,
+    }
+
+
+def _ehf_row(match: dict, fallback_season: str) -> dict | None:
+    if not match.get("isFinished"):
+        return None
+    home = match.get("homeTeam") or {}
+    guest = match.get("guestTeam") or {}
+    home_team = home.get("team") or {}
+    guest_team = guest.get("team") or {}
+    home_name = (home_team.get("name") or home_team.get("fullName") or "").strip()
+    guest_name = (guest_team.get("name") or guest_team.get("fullName") or "").strip()
+    home_goals = (home.get("score") or {}).get("goals")
+    guest_goals = (guest.get("score") or {}).get("goals")
+    if not home_name or not guest_name or home_goals is None or guest_goals is None:
+        return None
+    date_block = (match.get("venue") or {}).get("date") or {}
+    played = _parse_date((date_block.get("utc") or "")[:10])
+    if not played:
+        return None
+    comp = match.get("comp") or {}
+    season = (comp.get("seasonName") or fallback_season).replace("/", "-")
+    return {
+        "event_id": f"ehf-clm-{match.get('matchID')}",
+        "sport": "handball",
+        "league": "EHF Champions League Men",
+        "country": "Europe",
+        "date": played,
+        "season": season,
+        "home_team": home_name,
+        "away_team": guest_name,
+        "home_team_id": f"ehf-{home_team.get('id') or _slug(home_name)}",
+        "away_team_id": f"ehf-{guest_team.get('id') or _slug(guest_name)}",
+        "home_score": int(home_goals),
+        "away_score": int(guest_goals),
+        "neutral_site": 0,
+    }
+
+
+def _prefetch(jobs: list[tuple[str, Path]], session: requests.Session) -> None:
+    if not jobs:
+        return
+    session.mount(
+        "https://",
+        requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16),
+    )
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda job: _fetch(job[0], job[1], session), jobs))
+
+
+def hbl_matches(session: requests.Session) -> list[dict]:
+    matches = []
+    for widget, (league, country) in HBL_LEAGUES.items():
+        base = HBL_EMBED.format(widget=widget)
+        seasons_path = CACHE / "handball" / f"hbl_{widget}_seasons.json"
+        if not _get(f"{base}?locale=de-DE", seasons_path, session):
+            continue
+        payload = json.loads(seasons_path.read_text(encoding="utf-8"))
+        seasons = payload.get("data", {}).get("seasons", {}).get("seasons", [])
+        jobs = []
+        for season in seasons:
+            season_id = season.get("seasonId")
+            if not season_id:
+                continue
+            path = CACHE / "handball" / f"hbl_{widget}_{season_id}.json"
+            if not path.exists():
+                jobs.append((f"{base}?locale=de-DE&seasonId={season_id}", path))
+        _prefetch(jobs, session)
+        for season in seasons:
+            season_id = season.get("seasonId")
+            year = season.get("year")
+            if not season_id or year is None:
+                continue
+            path = CACHE / "handball" / f"hbl_{widget}_{season_id}.json"
+            if not path.exists():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8")).get("data", {})
+            for fixture in data.get("fixtures", []):
+                row = _hbl_row(fixture, league, country, int(year))
+                if row:
+                    matches.append(row)
+    return matches
+
+
+def ehf_cl_matches(session: requests.Session) -> list[dict]:
+    matches = []
+    page_jobs = []
+    for start in EHF_CL_SEASONS:
+        slug = f"{start}-{(start + 1) % 100:02d}"
+        page_path = CACHE / "handball" / f"ehf_cl_{slug}.html"
+        if not page_path.exists():
+            page_jobs.append((f"{EHF_CL_BASE}/men/{slug}/matches/", page_path))
+    _prefetch(page_jobs, session)
+
+    for start in EHF_CL_SEASONS:
+        slug = f"{start}-{(start + 1) % 100:02d}"
+        page_path = CACHE / "handball" / f"ehf_cl_{slug}.html"
+        if not _get(f"{EHF_CL_BASE}/men/{slug}/matches/", page_path, session):
+            continue
+        html = page_path.read_text(encoding="utf-8", errors="ignore")
+        competition = re.search(r'data-competition-id="([^"]+)"', html)
+        content = re.search(r'data-currentcontentid="(\d+)"', html)
+        if not competition or not content:
+            continue
+        competition_id, content_id = competition.group(1), content.group(1)
+        first_path = CACHE / "handball" / f"ehf_cl_{slug}_0.json"
+        url = f"{EHF_CL_API}/GetInitMatches?contentId={content_id}&competitionId={competition_id}"
+        if not _get(url, first_path, session):
+            continue
+        payload = json.loads(first_path.read_text(encoding="utf-8"))
+        seen = {match["matchID"]: match for match in payload.get("matches", [])}
+        pages = 0
+        while payload.get("hasPastMatches") and pages < 80:
+            oldest = min(
+                seen.values(),
+                key=lambda m: ((m.get("venue") or {}).get("date") or {}).get("utc") or "",
+            )["matchID"]
+            page_path = CACHE / "handball" / f"ehf_cl_{slug}_{pages + 1}.json"
+            url = (
+                f"{EHF_CL_API}/GetMatches?contentId={content_id}"
+                f"&competitionId={competition_id}&matchId={oldest}&futureMatches=false"
+            )
+            if not _get(url, page_path, session):
+                break
+            payload = json.loads(page_path.read_text(encoding="utf-8"))
+            new = [m for m in payload.get("matches", []) if m["matchID"] not in seen]
+            for match in new:
+                seen[match["matchID"]] = match
+            pages += 1
+            if not new:
+                break
+        for match in seen.values():
+            row = _ehf_row(match, slug)
+            if row:
+                matches.append(row)
+    return matches
+
+
 SPORT_CONFIG = {
     "soccer": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
     "baseball": {"hfa": 24.0, "k": 4.0, "draws": False, "cut": (2022, 2023)},
     "americanfootball": {"hfa": 55.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
     "basketball": {"hfa": 70.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
     "rugby": {"hfa": 60.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
+    "handball": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
 }
 
 
@@ -451,11 +639,11 @@ def build_rows(matches: list[dict]) -> list[dict]:
             rate_a = rate(away, season_wins, season_games)
 
             if game["home_score"] > game["away_score"]:
-                result, target, home_win = "H", 1, 1
+                result, target, elo_result = "H", 1, 1.0
             elif game["home_score"] < game["away_score"]:
-                result, target, home_win = "A", 0, 0
+                result, target, elo_result = "A", 0, 0.0
             else:
-                result, target, home_win = ("D", 0, 0) if cfg["draws"] else ("", 0, 0)
+                result, target, elo_result = ("D", 0, 0.5) if cfg["draws"] else ("", 0, 0.0)
 
             row = {
                 "event_id": game["event_id"],
@@ -501,7 +689,7 @@ def build_rows(matches: list[dict]) -> list[dict]:
             if sport == "soccer":
                 diff = abs(game["home_score"] - game["away_score"])
                 margin = 1.0 if diff <= 1 else (11.0 + diff) / 8.0
-            change = cfg["k"] * margin * (home_win - expected)
+            change = cfg["k"] * margin * (elo_result - expected)
             elo[home] += change
             elo[away] -= change
 
@@ -538,7 +726,7 @@ def validate(rows: list[dict]) -> list[str]:
             problems.append(f"bad target {row['event_id']}")
         if row["home_team_id"] == row["away_team_id"]:
             problems.append(f"self match {row['event_id']}")
-        if row["date"] < "1990-01-01":
+        if row["date"] < "1900-01-01":
             problems.append(f"implausible date {row['event_id']}")
     return problems
 
@@ -580,6 +768,11 @@ def write_dataset(rows: list[dict], out: Path) -> dict:
             "source_url": "https://site.api.espn.com/apis/site/v2/sports/rugby",
             "licence": "ESPN public API: free, unofficial; attribution; research use only",
         },
+        "handball": {
+            "source": "HBL Sportradar embed API; EHF Champions League API",
+            "source_url": "https://www.opel-hbl.de/de/hbl/spielplan",
+            "licence": "Official public site APIs; research use; attribution; no raw redistribution",
+        },
     }
     by_sport: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
@@ -616,9 +809,10 @@ def write_dataset(rows: list[dict], out: Path) -> dict:
         "isPrivate": True,
         "description": (
             "Private normalized match history and derived pre-match features for "
-            "soccer, baseball and American football. No odds, prices, raw provider "
-            "files or post-match features. Walk-forward splits. See manifest.json "
-            "for sources, licences and split dates."
+            "soccer, baseball, American football, basketball, rugby and handball. "
+            "No odds, prices, raw provider files or post-match features. "
+            "Walk-forward splits. See manifest.json for sources, licences and "
+            "split dates."
         ),
         "keywords": ["sports", "forecasting", "tabular"],
     }
@@ -654,7 +848,15 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--sport",
-        choices=["soccer", "baseball", "americanfootball", "basketball", "rugby", "all"],
+        choices=[
+            "soccer",
+            "baseball",
+            "americanfootball",
+            "basketball",
+            "rugby",
+            "handball",
+            "all",
+        ],
         default="all",
     )
     parser.add_argument("--out", type=Path, default=OUT)
@@ -673,6 +875,9 @@ def main() -> int:
         matches += basketball_matches(session)
     if args.sport in ("rugby", "all"):
         matches += rugby_matches(session)
+    if args.sport in ("handball", "all"):
+        matches += hbl_matches(session)
+        matches += ehf_cl_matches(session)
 
     rows = build_rows(matches)
     problems = validate(rows)

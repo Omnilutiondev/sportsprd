@@ -63,8 +63,8 @@ Kaggle research sources (bulk history, private dataset only; not live app feeds)
 | nflverse data releases (`schedules`) | American football | free CSV on GitHub releases | CC BY 4.0 | Cleared: 7,548 games 1999–2026 incl. playoffs; drop all moneyline/spread/total columns. |
 | NBA Stats via `nba_api` | Basketball | free JSON/CSV | Non-commercial; rate limits | Cleared for private research: 2000–2026 regular season and playoffs, 2 rows/game, ~1s between calls. |
 | ESPN public scoreboard (rugby) | Rugby | free, no key | Unofficial public API; attribution; research use | Cleared: 9 union competitions (URC, Premiership, Top 14, Champions/Challenge Cup, Super Rugby Pacific, Six Nations, Rugby Championship, World Cup), monthly queries 2018–2026. |
-| HBL Sportradar embed API | Handball | free, no key | Official HBL site widget; research use, attribution | Cleared: HBL (248), 2. HBL (254), DHB-Pokal (255); 306 matches/season, seasons back to 1966/67, scores and confirmed status. |
-| EHF competition APIs | Handball | free, no key | Official EHF sites; research use, attribution | Cleared: Champions League M/W, European League, European Cup, EHF EURO; 132 CL men's matches in 2025-26; backward paging by `matchId`. |
+| HBL Sportradar embed API | Handball | free, no key | Official HBL site widget; research use, attribution | Cleared: HBL (248) 14,096 rows and 2. HBL (254) 4,653 rows exported; 306 matches/season, seasons back to 1966/67. Old seasons have local start times only. |
+| EHF competition APIs | Handball | free, no key | Official EHF sites; research use, attribution | Cleared: 738 men's Champions League matches 2021–2026; 132 in 2025-26. European League, European Cup and EHF EURO use the same API. |
 | Flashscore handball | Handball | free web; browser fetch | Public results page; internal use only | Cleared as a domestic-league fallback (LNH, ASOBAL, Nordic); same Playwright pattern as AIHL. |
 
 Bulk research files are normalized event rows and derived pre-match features

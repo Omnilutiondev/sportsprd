@@ -90,3 +90,65 @@ def test_coverage_tiers():
     assert export.coverage_tier(25000, 12) == "A"
     assert export.coverage_tier(6000, 6) == "B"
     assert export.coverage_tier(600, 3) == "C"
+
+
+def test_draw_moves_elo_toward_the_middle():
+    matches = [
+        _match("2024-08-01", "a", "b", 2, 2),
+        _match("2024-08-08", "a", "b", 2, 2),
+    ]
+    rows = export.build_rows(matches)
+    assert rows[0]["target_result"] == "D"
+    assert rows[0]["target_home_win"] == 0
+    assert abs(rows[1]["elo_diff"]) < 5
+
+
+def test_hbl_row_parses_fixture():
+    fixture = {
+        "fixtureId": "fx1",
+        "startTimeUTC": None,
+        "startTimeLocal": "2025-06-08T13:00:00",
+        "status": {"value": "CONFIRMED"},
+        "competitors": [
+            {"isHome": True, "name": "A", "score": "25", "entityId": "e1"},
+            {"isHome": False, "name": "B", "score": "35", "entityId": "e2"},
+        ],
+    }
+    row = export._hbl_row(fixture, "HBL", "Germany", 2024)
+    assert row["season"] == "2024-2025"
+    assert (row["home_score"], row["away_score"]) == (25, 35)
+    assert row["home_team_id"] == "hbl-e1"
+    assert row["sport"] == "handball"
+
+
+def test_hbl_row_skips_unplayed_fixture():
+    fixture = {
+        "fixtureId": "fx2",
+        "startTimeUTC": "2026-12-01T18:00:00",
+        "status": {"value": "SCHEDULED"},
+        "competitors": [
+            {"isHome": True, "name": "A", "score": None, "entityId": "e1"},
+            {"isHome": False, "name": "B", "score": None, "entityId": "e2"},
+        ],
+    }
+    assert export._hbl_row(fixture, "HBL", "Germany", 2026) is None
+
+
+def test_ehf_row_parses_finished_match():
+    match = {
+        "isFinished": True,
+        "matchID": "m1",
+        "comp": {"name": "EHF Champions League Men", "seasonName": "2025/26"},
+        "homeTeam": {"team": {"id": "h1", "name": "Barca"}, "score": {"goals": 37}},
+        "guestTeam": {"team": {"id": "g1", "name": "Kiel"}, "score": {"goals": 34}},
+        "venue": {"date": {"utc": "2026-06-14T16:00:00Z"}},
+    }
+    row = export._ehf_row(match, "2025-26")
+    assert row["season"] == "2025-26"
+    assert (row["home_score"], row["away_score"]) == (37, 34)
+    assert row["home_team_id"] == "ehf-h1"
+    assert row["league"] == "EHF Champions League Men"
+
+
+def test_ehf_row_skips_unfinished_match():
+    assert export._ehf_row({"isFinished": False}, "2025-26") is None
