@@ -56,6 +56,12 @@ def _linescores(competitor: dict) -> list[str]:
     return values
 
 
+def _is_tbd(competitor: dict) -> bool:
+    team = competitor.get("team") or {}
+    name = (team.get("displayName") or team.get("name") or "").strip().upper()
+    return name.startswith("TBD")
+
+
 def _team(conn, competitor: dict, now: str) -> str:
     team = competitor.get("team") or {}
     team_id = f"espn-{team.get('id')}"
@@ -86,8 +92,16 @@ def ingest_day(conn, day: str) -> dict:
             home, away = _competitors(competition)
             if not home or not away:
                 continue
-            home_id = _team(conn, home, now)
-            away_id = _team(conn, away, now)
+            event_id = f"espn-vb-{event.get('id')}"
+            home_tbd = _is_tbd(home)
+            away_tbd = _is_tbd(away)
+            existing = conn.execute(
+                "SELECT is_final, start_time_utc FROM events WHERE id = ?", (event_id,)
+            ).fetchone()
+            if (home_tbd or away_tbd) and not existing:
+                continue
+            home_id = None if home_tbd else _team(conn, home, now)
+            away_id = None if away_tbd else _team(conn, away, now)
             status = ((competition.get("status") or event.get("status") or {}).get("type") or {})
             final = bool(status.get("completed"))
             state = status.get("state") or ""
@@ -99,7 +113,6 @@ def ingest_day(conn, day: str) -> dict:
                     away_score = int(away.get("score"))
                 except (TypeError, ValueError):
                     home_score = away_score = None
-            event_id = f"espn-vb-{event.get('id')}"
             start = _iso(event.get("date") or competition.get("date"))
             season = str((event.get("season") or {}).get("year") or (start or "")[:4])
             venue = (competition.get("venue") or {}).get("fullName")
@@ -118,7 +131,6 @@ def ingest_day(conn, day: str) -> dict:
                     ),
                 }
             )
-            existing = conn.execute("SELECT is_final, start_time_utc FROM events WHERE id = ?", (event_id,)).fetchone()
             if existing:
                 # Future dates sometimes arrive with a placeholder midnight start; take the
                 # first real time the provider publishes.
@@ -127,8 +139,21 @@ def ingest_day(conn, day: str) -> dict:
                     new_start = existing["start_time_utc"]
                 conn.execute(
                     "UPDATE events SET start_time_utc = ?, status = ?, is_final = ?, home_score = ?, away_score = ?, "
+                    "home_team_id = COALESCE(?, home_team_id), away_team_id = COALESCE(?, away_team_id), "
                     "score_detail = ?, venue = COALESCE(?, venue), updated_at = ? WHERE id = ?",
-                    (new_start, label, 1 if final else 0, home_score, away_score, detail, venue, now, event_id),
+                    (
+                        new_start,
+                        label,
+                        1 if final else 0,
+                        home_score,
+                        away_score,
+                        home_id,
+                        away_id,
+                        detail,
+                        venue,
+                        now,
+                        event_id,
+                    ),
                 )
                 updated += 1
             else:

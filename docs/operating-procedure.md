@@ -38,7 +38,7 @@ that file still apply.
 | Hockey Reference | historical team/player tables and splits | free web | on demand | historical splits |
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
 | TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores, per-set games |
-| Live Tennis API | tennis tournament geography and recent results | key, free tier | 24 h | host city/country, gap fill |
+| Live Tennis API | tennis tournament geography | key, free tier | 24 h | host city/country, gap fill; history endpoint off (403) |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
 | Flashscore | live scores, results and match stats | free web | on demand | source notes |
@@ -332,6 +332,9 @@ from accumulating between feature builds.
   `score_away_by_period`; the adapter stores them as a home-first set string
   (for example `6-3 4-6 7-5`). Recent finals therefore have set detail even when
   the Sackmann archive has not published that month.
+- Live Tennis history returns 403 on the free tier, so `LIVETENNIS_HISTORY_MODE`
+  defaults to `off`. Tournament geography still refreshes; set the mode to `on`
+  only with a plan that includes history.
 - Dota 2 side, patch, objective, economy and hero-ban checks are populated from
   OpenDota match details. Ping and LAN/online signals have no reliable feed.
 - Public-sentiment and scrim-rumour signals have no reliable feed.

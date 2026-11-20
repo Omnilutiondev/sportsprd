@@ -41,6 +41,44 @@ def test_volleyball_ingest_inserts_and_updates(conn, monkeypatch):
     assert conn.execute("SELECT COUNT(*) AS n FROM events WHERE sport = 'volleyball'").fetchone()["n"] == 1
 
 
+def test_volleyball_tbd_event_is_skipped_and_repaired(conn, monkeypatch):
+    tbd = _volleyball_event(
+        eid="402",
+        home=("900", "TBD TBD", "TBD"),
+        away=("901", "TBD TBD", "TBD"),
+        final=False,
+    )
+    monkeypatch.setattr(espn_volleyball, "_get", lambda day: {"events": [tbd]})
+    result = espn_volleyball.ingest_day(conn, "20261115")
+    assert result["inserted"] == 0
+    assert conn.execute("SELECT COUNT(*) AS n FROM events WHERE id = 'espn-vb-402'").fetchone()["n"] == 0
+
+    now = db.utcnow()
+    with db.tx(conn):
+        for team_id in ("espn-900", "espn-901"):
+            conn.execute(
+                "INSERT INTO teams (id, sport, league, name, source, updated_at) "
+                "VALUES (?, 'volleyball', 'NCAA', 'TBD TBD', 'espn', ?)",
+                (team_id, now),
+            )
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, "
+            "status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('espn-vb-402','volleyball','NCAA','2026-11-15T01:00:00Z',"
+            "'espn-900','espn-901','scheduled',0,'espn',?,?)",
+            (now, now),
+        )
+
+    real = _volleyball_event(eid="402", final=False)
+    monkeypatch.setattr(espn_volleyball, "_get", lambda day: {"events": [real]})
+    result = espn_volleyball.ingest_day(conn, "20261115")
+    assert result["updated"] == 1
+    row = conn.execute(
+        "SELECT home_team_id, away_team_id FROM events WHERE id = 'espn-vb-402'"
+    ).fetchone()
+    assert (row["home_team_id"], row["away_team_id"]) == ("espn-1", "espn-2")
+
+
 def _game(match_id, series_id, start, radiant, dire, radiant_win):
     return {
         "match_id": match_id,

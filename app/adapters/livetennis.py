@@ -272,9 +272,12 @@ def refresh(conn) -> dict:
         out["tournaments"] = refresh_tournaments(conn)
     except Exception as exc:  # noqa: BLE001
         out["tournaments"] = {"error": str(exc)[:200]}
-    try:
-        out["history"] = refresh_history(conn)
-    except Exception as exc:  # noqa: BLE001
-        out["history"] = {"error": str(exc)[:200]}
+    if settings.livetennis_history_mode == "off":
+        out["history"] = {"skipped": "disabled; history endpoint is 403 on the free tier"}
+    else:
+        try:
+            out["history"] = refresh_history(conn)
+        except Exception as exc:  # noqa: BLE001
+            out["history"] = {"error": str(exc)[:200]}
     log.info("livetennis_refresh", extra={"status": "ok", "event_id": str(out)})
     return out
