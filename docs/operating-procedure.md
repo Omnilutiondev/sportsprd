@@ -326,6 +326,15 @@ Every release that touches ingestion, models, or the public board goes through:
 Reports must list files changed, tests run, and blockers. No agent deploys without
 the lead and MLOps reviewer.
 
+Kaggle research seats (no deploy rights):
+
+- `research-lead`: pre-registers the experiment and gate, owns the promotion
+  packet, and decides when evidence is sufficient for approval.
+- `research-engineer`: owns the dataset contract, export scripts, kernel runs
+  and the weekly quota guard.
+- `data-curator`: owns source licence and provenance, entity resolution,
+  coverage tiers and manifest hashes.
+
 Every build closes with the same Run Pod gate: `pytest`, `ruff`, one
 `scripts/run_cycle.py` run (the `runpod` step must persist checks and leave no
 new alert beyond known source limits), `scripts/deploy.sh` (which verifies the
