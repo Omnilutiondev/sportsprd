@@ -1,0 +1,1729 @@
+{
+  "soccer": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 9882,
+        "predicted": 0.2972,
+        "actual": 0.3068,
+        "gap": 0.0096
+      },
+      {
+        "bucket": "40-50",
+        "n": 5842,
+        "predicted": 0.4472,
+        "actual": 0.442,
+        "gap": -0.0052
+      },
+      {
+        "bucket": "50-60",
+        "n": 3460,
+        "predicted": 0.5441,
+        "actual": 0.5445,
+        "gap": 0.0004
+      },
+      {
+        "bucket": "60-70",
+        "n": 1493,
+        "predicted": 0.6427,
+        "actual": 0.6544,
+        "gap": 0.0117
+      },
+      {
+        "bucket": "70-100",
+        "n": 1369,
+        "predicted": 0.7788,
+        "actual": 0.786,
+        "gap": 0.0072
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 6322,
+        "accuracy": 0.6227,
+        "log_loss": 0.6398,
+        "brier": 0.2248
+      },
+      "high_confidence": {
+        "n": 5698,
+        "accuracy": 0.7743,
+        "log_loss": 0.5219,
+        "brier": 0.1707
+      },
+      "rest_uneven": {
+        "n": 2097,
+        "accuracy": 0.6409,
+        "log_loss": 0.6347,
+        "brier": 0.2226
+      },
+      "cold_start": {
+        "n": 152,
+        "accuracy": 0.5921,
+        "log_loss": 0.652,
+        "brier": 0.2303
+      },
+      "league:2. Bundesliga": {
+        "n": 918,
+        "accuracy": 0.6133,
+        "log_loss": 0.6616,
+        "brier": 0.2343
+      },
+      "league:Bundesliga": {
+        "n": 918,
+        "accuracy": 0.6786,
+        "log_loss": 0.5957,
+        "brier": 0.2045
+      },
+      "league:Championship": {
+        "n": 2196,
+        "accuracy": 0.6075,
+        "log_loss": 0.6585,
+        "brier": 0.2333
+      },
+      "league:Eredivisie": {
+        "n": 918,
+        "accuracy": 0.6776,
+        "log_loss": 0.5922,
+        "brier": 0.2037
+      },
+      "league:La Liga": {
+        "n": 1140,
+        "accuracy": 0.6693,
+        "log_loss": 0.6055,
+        "brier": 0.2086
+      },
+      "league:League One": {
+        "n": 1656,
+        "accuracy": 0.6099,
+        "log_loss": 0.6511,
+        "brier": 0.2299
+      },
+      "league:League Two": {
+        "n": 1656,
+        "accuracy": 0.5948,
+        "log_loss": 0.6679,
+        "brier": 0.2375
+      },
+      "league:Ligue 1": {
+        "n": 918,
+        "accuracy": 0.6438,
+        "log_loss": 0.6344,
+        "brier": 0.2221
+      },
+      "league:Ligue 2": {
+        "n": 990,
+        "accuracy": 0.602,
+        "log_loss": 0.6668,
+        "brier": 0.2369
+      },
+      "league:National League": {
+        "n": 1656,
+        "accuracy": 0.6226,
+        "log_loss": 0.6504,
+        "brier": 0.2293
+      },
+      "league:Premier League": {
+        "n": 1140,
+        "accuracy": 0.6588,
+        "log_loss": 0.6144,
+        "brier": 0.2134
+      },
+      "league:Premiership": {
+        "n": 684,
+        "accuracy": 0.6901,
+        "log_loss": 0.593,
+        "brier": 0.2035
+      },
+      "league:Primeira Liga": {
+        "n": 918,
+        "accuracy": 0.7092,
+        "log_loss": 0.5666,
+        "brier": 0.1927
+      },
+      "league:Pro League": {
+        "n": 935,
+        "accuracy": 0.6738,
+        "log_loss": 0.6233,
+        "brier": 0.2164
+      },
+      "league:Segunda Division": {
+        "n": 1386,
+        "accuracy": 0.5772,
+        "log_loss": 0.6755,
+        "brier": 0.2413
+      },
+      "league:Serie A": {
+        "n": 1140,
+        "accuracy": 0.6772,
+        "log_loss": 0.6029,
+        "brier": 0.208
+      },
+      "league:Serie B": {
+        "n": 1140,
+        "accuracy": 0.6061,
+        "log_loss": 0.6525,
+        "brier": 0.2303
+      },
+      "league:Super League": {
+        "n": 709,
+        "accuracy": 0.7094,
+        "log_loss": 0.5756,
+        "brier": 0.1958
+      },
+      "league:Super Lig": {
+        "n": 1028,
+        "accuracy": 0.6411,
+        "log_loss": 0.6175,
+        "brier": 0.2149
+      },
+      "season:2023-2024": {
+        "n": 7439,
+        "accuracy": 0.6434,
+        "log_loss": 0.6277,
+        "brier": 0.2193
+      },
+      "season:2024-2025": {
+        "n": 7321,
+        "accuracy": 0.6331,
+        "log_loss": 0.6367,
+        "brier": 0.2234
+      },
+      "season:2025-2026": {
+        "n": 7286,
+        "accuracy": 0.6349,
+        "log_loss": 0.635,
+        "brier": 0.2225
+      }
+    },
+    "tags": {
+      "coin_flip": 4733,
+      "cold_start": 152,
+      "draw": 5784,
+      "high_confidence_miss": 1286,
+      "rest_mismatch": 2097
+    },
+    "worst_losses": [
+      {
+        "event_id": "fd-N1-2526-2026-02-13-volendam-psv-eindhoven",
+        "date": "2026-02-13",
+        "league": "Eredivisie",
+        "home": "Volendam",
+        "away": "PSV Eindhoven",
+        "score": "2-1",
+        "probability_home": 0.0776,
+        "outcome": 1,
+        "log_loss": 2.5565,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-T1-2425-2025-05-26-hatayspor-fenerbahce",
+        "date": "2025-05-26",
+        "league": "Super Lig",
+        "home": "Hatayspor",
+        "away": "Fenerbahce",
+        "score": "4-2",
+        "probability_home": 0.0804,
+        "outcome": 1,
+        "log_loss": 2.5202,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-N1-2425-2025-01-18-zwolle-psv-eindhoven",
+        "date": "2025-01-18",
+        "league": "Eredivisie",
+        "home": "Zwolle",
+        "away": "PSV Eindhoven",
+        "score": "3-1",
+        "probability_home": 0.0848,
+        "outcome": 1,
+        "log_loss": 2.4677,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-SC0-2425-2025-04-06-st-johnstone-celtic",
+        "date": "2025-04-06",
+        "league": "Premiership",
+        "home": "St Johnstone",
+        "away": "Celtic",
+        "score": "1-0",
+        "probability_home": 0.0866,
+        "outcome": 1,
+        "log_loss": 2.4465,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-T1-2526-2025-11-09-kocaelispor-galatasaray",
+        "date": "2025-11-09",
+        "league": "Super Lig",
+        "home": "Kocaelispor",
+        "away": "Galatasaray",
+        "score": "1-0",
+        "probability_home": 0.0874,
+        "outcome": 1,
+        "log_loss": 2.4376,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-P1-2324-2024-03-30-estoril-porto",
+        "date": "2024-03-30",
+        "league": "Primeira Liga",
+        "home": "Estoril",
+        "away": "Porto",
+        "score": "1-0",
+        "probability_home": 0.0882,
+        "outcome": 1,
+        "log_loss": 2.4281,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-N1-2425-2024-12-14-heerenveen-psv-eindhoven",
+        "date": "2024-12-14",
+        "league": "Eredivisie",
+        "home": "Heerenveen",
+        "away": "PSV Eindhoven",
+        "score": "1-0",
+        "probability_home": 0.0902,
+        "outcome": 1,
+        "log_loss": 2.4058,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-P1-2526-2026-05-10-avs-porto",
+        "date": "2026-05-10",
+        "league": "Primeira Liga",
+        "home": "AVS",
+        "away": "Porto",
+        "score": "3-1",
+        "probability_home": 0.0922,
+        "outcome": 1,
+        "log_loss": 2.3841,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-SC0-2324-2024-04-14-ross-county-rangers",
+        "date": "2024-04-14",
+        "league": "Premiership",
+        "home": "Ross County",
+        "away": "Rangers",
+        "score": "3-2",
+        "probability_home": 0.0923,
+        "outcome": 1,
+        "log_loss": 2.3826,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-P1-2425-2025-01-12-nacional-porto",
+        "date": "2025-01-12",
+        "league": "Primeira Liga",
+        "home": "Nacional",
+        "away": "Porto",
+        "score": "2-0",
+        "probability_home": 0.094,
+        "outcome": 1,
+        "log_loss": 2.3642,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-T1-2526-2026-02-21-konyaspor-galatasaray",
+        "date": "2026-02-21",
+        "league": "Super Lig",
+        "home": "Konyaspor",
+        "away": "Galatasaray",
+        "score": "2-0",
+        "probability_home": 0.0948,
+        "outcome": 1,
+        "log_loss": 2.3561,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "fd-E0-2324-2023-09-30-wolves-man-city",
+        "date": "2023-09-30",
+        "league": "Premier League",
+        "home": "Wolves",
+        "away": "Man City",
+        "score": "2-1",
+        "probability_home": 0.0953,
+        "outcome": 1,
+        "log_loss": 2.3506,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "baseball": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 206,
+        "predicted": 0.374,
+        "actual": 0.3883,
+        "gap": 0.0144
+      },
+      {
+        "bucket": "40-50",
+        "n": 1337,
+        "predicted": 0.4619,
+        "actual": 0.4533,
+        "gap": -0.0086
+      },
+      {
+        "bucket": "50-60",
+        "n": 2344,
+        "predicted": 0.5496,
+        "actual": 0.5469,
+        "gap": -0.0027
+      },
+      {
+        "bucket": "60-70",
+        "n": 962,
+        "predicted": 0.6326,
+        "actual": 0.6331,
+        "gap": 0.0004
+      },
+      {
+        "bucket": "70-100",
+        "n": 10,
+        "predicted": 0.7049,
+        "actual": 0.9,
+        "gap": 0.1951
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 3316,
+        "accuracy": 0.573,
+        "log_loss": 0.6769,
+        "brier": 0.242
+      },
+      "high_confidence": {
+        "n": 10,
+        "accuracy": 0.9,
+        "log_loss": 0.4352,
+        "brier": 0.1274
+      },
+      "rest_uneven": {
+        "n": 4,
+        "accuracy": 0.75,
+        "log_loss": 0.639,
+        "brier": 0.2233
+      },
+      "season:2024": {
+        "n": 2429,
+        "accuracy": 0.5673,
+        "log_loss": 0.68,
+        "brier": 0.2435
+      },
+      "season:2025": {
+        "n": 2430,
+        "accuracy": 0.5675,
+        "log_loss": 0.6788,
+        "brier": 0.243
+      }
+    },
+    "tags": {
+      "coin_flip": 2067,
+      "high_confidence_miss": 1,
+      "rest_mismatch": 4
+    },
+    "worst_losses": [
+      {
+        "event_id": "retro-2024-09-04-BAL-CHA-0",
+        "date": "2024-09-04",
+        "league": "MLB",
+        "home": "BAL",
+        "away": "CHA",
+        "score": "1-8",
+        "probability_home": 0.7016,
+        "outcome": 0,
+        "log_loss": 1.2094,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "retro-2024-05-16-LAN-CIN-0",
+        "date": "2024-05-16",
+        "league": "MLB",
+        "home": "LAN",
+        "away": "CIN",
+        "score": "2-7",
+        "probability_home": 0.6974,
+        "outcome": 0,
+        "log_loss": 1.1952,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-05-28-NYN-CHA-0",
+        "date": "2025-05-28",
+        "league": "MLB",
+        "home": "NYN",
+        "away": "CHA",
+        "score": "4-9",
+        "probability_home": 0.6906,
+        "outcome": 0,
+        "log_loss": 1.1732,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-05-16-LAN-ANA-0",
+        "date": "2025-05-16",
+        "league": "MLB",
+        "home": "LAN",
+        "away": "ANA",
+        "score": "2-6",
+        "probability_home": 0.6879,
+        "outcome": 0,
+        "log_loss": 1.1644,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-06-15-ATL-COL-0",
+        "date": "2025-06-15",
+        "league": "MLB",
+        "home": "ATL",
+        "away": "COL",
+        "score": "1-10",
+        "probability_home": 0.687,
+        "outcome": 0,
+        "log_loss": 1.1617,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2024-09-21-LAN-COL-0",
+        "date": "2024-09-21",
+        "league": "MLB",
+        "home": "LAN",
+        "away": "COL",
+        "score": "3-6",
+        "probability_home": 0.685,
+        "outcome": 0,
+        "log_loss": 1.1553,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-04-24-MIN-CHA-0",
+        "date": "2025-04-24",
+        "league": "MLB",
+        "home": "MIN",
+        "away": "CHA",
+        "score": "0-3",
+        "probability_home": 0.6844,
+        "outcome": 0,
+        "log_loss": 1.1532,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-05-18-LAN-ANA-0",
+        "date": "2025-05-18",
+        "league": "MLB",
+        "home": "LAN",
+        "away": "ANA",
+        "score": "4-6",
+        "probability_home": 0.6837,
+        "outcome": 0,
+        "log_loss": 1.1509,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2024-05-31-LAN-COL-0",
+        "date": "2024-05-31",
+        "league": "MLB",
+        "home": "LAN",
+        "away": "COL",
+        "score": "1-4",
+        "probability_home": 0.6833,
+        "outcome": 0,
+        "log_loss": 1.1498,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2025-06-10-HOU-CHA-0",
+        "date": "2025-06-10",
+        "league": "MLB",
+        "home": "HOU",
+        "away": "CHA",
+        "score": "2-4",
+        "probability_home": 0.6828,
+        "outcome": 0,
+        "log_loss": 1.1482,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2024-04-26-BAL-OAK-0",
+        "date": "2024-04-26",
+        "league": "MLB",
+        "home": "BAL",
+        "away": "OAK",
+        "score": "2-3",
+        "probability_home": 0.6807,
+        "outcome": 0,
+        "log_loss": 1.1417,
+        "tags": []
+      },
+      {
+        "event_id": "retro-2024-06-01-ATL-OAK-0",
+        "date": "2024-06-01",
+        "league": "MLB",
+        "home": "ATL",
+        "away": "OAK",
+        "score": "9-11",
+        "probability_home": 0.6805,
+        "outcome": 0,
+        "log_loss": 1.141,
+        "tags": []
+      }
+    ]
+  },
+  "americanfootball": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 144,
+        "predicted": 0.3384,
+        "actual": 0.2986,
+        "gap": -0.0398
+      },
+      {
+        "bucket": "40-50",
+        "n": 147,
+        "predicted": 0.4481,
+        "actual": 0.4014,
+        "gap": -0.0468
+      },
+      {
+        "bucket": "50-60",
+        "n": 164,
+        "predicted": 0.5511,
+        "actual": 0.5488,
+        "gap": -0.0023
+      },
+      {
+        "bucket": "60-70",
+        "n": 123,
+        "predicted": 0.6431,
+        "actual": 0.5854,
+        "gap": -0.0578
+      },
+      {
+        "bucket": "70-100",
+        "n": 141,
+        "predicted": 0.7877,
+        "actual": 0.8227,
+        "gap": 0.035
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 428,
+        "accuracy": 0.6495,
+        "log_loss": 0.6115,
+        "brier": 0.2126
+      },
+      "high_confidence": {
+        "n": 170,
+        "accuracy": 0.7824,
+        "log_loss": 0.5034,
+        "brier": 0.1634
+      },
+      "rest_uneven": {
+        "n": 162,
+        "accuracy": 0.642,
+        "log_loss": 0.6301,
+        "brier": 0.2194
+      },
+      "season:2024": {
+        "n": 285,
+        "accuracy": 0.6632,
+        "log_loss": 0.629,
+        "brier": 0.2195
+      },
+      "season:2025": {
+        "n": 284,
+        "accuracy": 0.6303,
+        "log_loss": 0.6274,
+        "brier": 0.2193
+      },
+      "season:2026": {
+        "n": 150,
+        "accuracy": 0.66,
+        "log_loss": 0.6171,
+        "brier": 0.2151
+      }
+    },
+    "tags": {
+      "coin_flip": 160,
+      "high_confidence_miss": 37,
+      "rest_mismatch": 162
+    },
+    "worst_losses": [
+      {
+        "event_id": "nfl-2024_18_CHI_GB",
+        "date": "2025-01-05",
+        "league": "NFL",
+        "home": "GB",
+        "away": "CHI",
+        "score": "22-24",
+        "probability_home": 0.8844,
+        "outcome": 0,
+        "log_loss": 2.1574,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_18_WAS_PHI",
+        "date": "2026-01-04",
+        "league": "NFL",
+        "home": "PHI",
+        "away": "WAS",
+        "score": "17-24",
+        "probability_home": 0.8744,
+        "outcome": 0,
+        "log_loss": 2.0743,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "nfl-2024_03_CAR_LV",
+        "date": "2024-09-22",
+        "league": "NFL",
+        "home": "LV",
+        "away": "CAR",
+        "score": "22-36",
+        "probability_home": 0.8451,
+        "outcome": 0,
+        "log_loss": 1.8647,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_05_NE_BUF",
+        "date": "2025-10-05",
+        "league": "NFL",
+        "home": "BUF",
+        "away": "NE",
+        "score": "20-23",
+        "probability_home": 0.8238,
+        "outcome": 0,
+        "log_loss": 1.7364,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_09_CAR_GB",
+        "date": "2025-11-02",
+        "league": "NFL",
+        "home": "GB",
+        "away": "CAR",
+        "score": "13-16",
+        "probability_home": 0.811,
+        "outcome": 0,
+        "log_loss": 1.666,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2024_03_PHI_NO",
+        "date": "2024-09-22",
+        "league": "NFL",
+        "home": "NO",
+        "away": "PHI",
+        "score": "12-15",
+        "probability_home": 0.8045,
+        "outcome": 0,
+        "log_loss": 1.6324,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2026_06_ARI_LA",
+        "date": "2026-10-18",
+        "league": "NFL",
+        "home": "LA",
+        "away": "ARI",
+        "score": "16-18",
+        "probability_home": 0.7994,
+        "outcome": 0,
+        "log_loss": 1.6063,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_13_CIN_BAL",
+        "date": "2025-11-27",
+        "league": "NFL",
+        "home": "BAL",
+        "away": "CIN",
+        "score": "14-32",
+        "probability_home": 0.7967,
+        "outcome": 0,
+        "log_loss": 1.5929,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2026_01_ARI_LAC",
+        "date": "2026-09-13",
+        "league": "NFL",
+        "home": "LAC",
+        "away": "ARI",
+        "score": "14-26",
+        "probability_home": 0.7814,
+        "outcome": 0,
+        "log_loss": 1.5204,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2026_03_SEA_WAS",
+        "date": "2026-09-27",
+        "league": "NFL",
+        "home": "WAS",
+        "away": "SEA",
+        "score": "33-31",
+        "probability_home": 0.2251,
+        "outcome": 1,
+        "log_loss": 1.4913,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_05_TEN_ARI",
+        "date": "2025-10-05",
+        "league": "NFL",
+        "home": "ARI",
+        "away": "TEN",
+        "score": "21-22",
+        "probability_home": 0.7706,
+        "outcome": 0,
+        "log_loss": 1.4723,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "nfl-2025_09_MIN_DET",
+        "date": "2025-11-02",
+        "league": "NFL",
+        "home": "DET",
+        "away": "MIN",
+        "score": "24-27",
+        "probability_home": 0.7705,
+        "outcome": 0,
+        "log_loss": 1.4718,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      }
+    ]
+  },
+  "basketball": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 545,
+        "predicted": 0.3029,
+        "actual": 0.2789,
+        "gap": -0.024
+      },
+      {
+        "bucket": "40-50",
+        "n": 400,
+        "predicted": 0.4507,
+        "actual": 0.4025,
+        "gap": -0.0482
+      },
+      {
+        "bucket": "50-60",
+        "n": 448,
+        "predicted": 0.5505,
+        "actual": 0.5156,
+        "gap": -0.0349
+      },
+      {
+        "bucket": "60-70",
+        "n": 503,
+        "predicted": 0.6497,
+        "actual": 0.666,
+        "gap": 0.0163
+      },
+      {
+        "bucket": "70-100",
+        "n": 723,
+        "predicted": 0.7982,
+        "actual": 0.7773,
+        "gap": -0.0209
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 1674,
+        "accuracy": 0.6738,
+        "log_loss": 0.6038,
+        "brier": 0.2079
+      },
+      "high_confidence": {
+        "n": 968,
+        "accuracy": 0.7882,
+        "log_loss": 0.5107,
+        "brier": 0.1651
+      },
+      "rest_uneven": {
+        "n": 58,
+        "accuracy": 0.6897,
+        "log_loss": 0.6191,
+        "brier": 0.216
+      },
+      "league:NBA": {
+        "n": 2450,
+        "accuracy": 0.6718,
+        "log_loss": 0.6052,
+        "brier": 0.2087
+      },
+      "league:NBA Playoffs": {
+        "n": 169,
+        "accuracy": 0.6746,
+        "log_loss": 0.6463,
+        "brier": 0.2265
+      },
+      "season:2024-25": {
+        "n": 1309,
+        "accuracy": 0.6639,
+        "log_loss": 0.612,
+        "brier": 0.2121
+      },
+      "season:2025-26": {
+        "n": 1310,
+        "accuracy": 0.6802,
+        "log_loss": 0.6037,
+        "brier": 0.2076
+      }
+    },
+    "tags": {
+      "coin_flip": 427,
+      "high_confidence_miss": 205,
+      "rest_mismatch": 58
+    },
+    "worst_losses": [
+      {
+        "event_id": "nba-0022400690",
+        "date": "2025-02-01",
+        "league": "NBA",
+        "home": "MIN",
+        "away": "WAS",
+        "score": "103-105",
+        "probability_home": 0.9341,
+        "outcome": 0,
+        "log_loss": 2.7201,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500506",
+        "date": "2026-01-05",
+        "league": "NBA",
+        "home": "OKC",
+        "away": "CHA",
+        "score": "97-124",
+        "probability_home": 0.9257,
+        "outcome": 0,
+        "log_loss": 2.5992,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500641",
+        "date": "2026-01-23",
+        "league": "NBA",
+        "home": "OKC",
+        "away": "IND",
+        "score": "114-117",
+        "probability_home": 0.9126,
+        "outcome": 0,
+        "log_loss": 2.4369,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500916",
+        "date": "2026-03-07",
+        "league": "NBA",
+        "home": "DET",
+        "away": "BKN",
+        "score": "105-107",
+        "probability_home": 0.9121,
+        "outcome": 0,
+        "log_loss": 2.4313,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500733",
+        "date": "2026-02-05",
+        "league": "NBA",
+        "home": "DET",
+        "away": "WAS",
+        "score": "117-126",
+        "probability_home": 0.9022,
+        "outcome": 0,
+        "log_loss": 2.3248,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022401190",
+        "date": "2025-04-13",
+        "league": "NBA",
+        "home": "MIA",
+        "away": "WAS",
+        "score": "118-119",
+        "probability_home": 0.8941,
+        "outcome": 0,
+        "log_loss": 2.2452,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500274",
+        "date": "2025-11-22",
+        "league": "NBA",
+        "home": "DEN",
+        "away": "SAC",
+        "score": "123-128",
+        "probability_home": 0.8921,
+        "outcome": 0,
+        "log_loss": 2.2266,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022400001",
+        "date": "2024-11-12",
+        "league": "NBA",
+        "home": "BOS",
+        "away": "ATL",
+        "score": "116-117",
+        "probability_home": 0.8871,
+        "outcome": 0,
+        "log_loss": 2.1809,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500083",
+        "date": "2025-10-22",
+        "league": "NBA",
+        "home": "BOS",
+        "away": "PHI",
+        "score": "116-117",
+        "probability_home": 0.8832,
+        "outcome": 0,
+        "log_loss": 2.147,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022400524",
+        "date": "2025-02-19",
+        "league": "NBA",
+        "home": "LAL",
+        "away": "CHA",
+        "score": "97-100",
+        "probability_home": 0.8819,
+        "outcome": 0,
+        "log_loss": 2.136,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500049",
+        "date": "2025-11-21",
+        "league": "NBA",
+        "home": "BOS",
+        "away": "BKN",
+        "score": "105-113",
+        "probability_home": 0.8794,
+        "outcome": 0,
+        "log_loss": 2.1149,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nba-0022500977",
+        "date": "2026-03-15",
+        "league": "NBA",
+        "home": "CLE",
+        "away": "DAL",
+        "score": "120-130",
+        "probability_home": 0.8774,
+        "outcome": 0,
+        "log_loss": 2.099,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "rugby": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 73,
+        "predicted": 0.2807,
+        "actual": 0.1781,
+        "gap": -0.1026
+      },
+      {
+        "bucket": "40-50",
+        "n": 438,
+        "predicted": 0.4347,
+        "actual": 0.468,
+        "gap": 0.0333
+      },
+      {
+        "bucket": "50-60",
+        "n": 349,
+        "predicted": 0.5347,
+        "actual": 0.6848,
+        "gap": 0.1501
+      },
+      {
+        "bucket": "60-70",
+        "n": 21,
+        "predicted": 0.6552,
+        "actual": 0.6667,
+        "gap": 0.0115
+      },
+      {
+        "bucket": "70-100",
+        "n": 1101,
+        "predicted": 0.782,
+        "actual": 0.8247,
+        "gap": 0.0427
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 1471,
+        "accuracy": 0.7893,
+        "log_loss": 0.5076,
+        "brier": 0.166
+      },
+      "high_confidence": {
+        "n": 1164,
+        "accuracy": 0.8265,
+        "log_loss": 0.4533,
+        "brier": 0.1416
+      },
+      "rest_uneven": {
+        "n": 294,
+        "accuracy": 0.7041,
+        "log_loss": 0.5475,
+        "brier": 0.1843
+      },
+      "cold_start": {
+        "n": 15,
+        "accuracy": 0.7333,
+        "log_loss": 0.5025,
+        "brier": 0.1719
+      },
+      "league:Challenge Cup": {
+        "n": 159,
+        "accuracy": 0.7358,
+        "log_loss": 0.5634,
+        "brier": 0.189
+      },
+      "league:Champions Cup": {
+        "n": 199,
+        "accuracy": 0.8141,
+        "log_loss": 0.5267,
+        "brier": 0.1735
+      },
+      "league:Premiership Rugby": {
+        "n": 286,
+        "accuracy": 0.6853,
+        "log_loss": 0.5746,
+        "brier": 0.1967
+      },
+      "league:Super Rugby Pacific": {
+        "n": 245,
+        "accuracy": 0.7306,
+        "log_loss": 0.5567,
+        "brier": 0.1875
+      },
+      "league:Top 14": {
+        "n": 580,
+        "accuracy": 0.731,
+        "log_loss": 0.5382,
+        "brier": 0.1795
+      },
+      "league:United Rugby Championship": {
+        "n": 448,
+        "accuracy": 0.7388,
+        "log_loss": 0.5341,
+        "brier": 0.1791
+      },
+      "season:2024": {
+        "n": 644,
+        "accuracy": 0.722,
+        "log_loss": 0.554,
+        "brier": 0.1875
+      },
+      "season:2025": {
+        "n": 607,
+        "accuracy": 0.7315,
+        "log_loss": 0.5534,
+        "brier": 0.1854
+      },
+      "season:2026": {
+        "n": 601,
+        "accuracy": 0.7438,
+        "log_loss": 0.5314,
+        "brier": 0.1768
+      },
+      "season:2027": {
+        "n": 130,
+        "accuracy": 0.7538,
+        "log_loss": 0.5379,
+        "brier": 0.1802
+      }
+    },
+    "tags": {
+      "coin_flip": 414,
+      "cold_start": 15,
+      "high_confidence_miss": 202,
+      "rest_mismatch": 294
+    },
+    "worst_losses": [
+      {
+        "event_id": "espn-rugby-602967",
+        "date": "2026-04-05",
+        "league": "Challenge Cup",
+        "home": "Stade Francais Paris",
+        "away": "Dragons",
+        "score": "31-36",
+        "probability_home": 0.92,
+        "outcome": 0,
+        "log_loss": 2.5257,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-603205",
+        "date": "2026-05-30",
+        "league": "Super Rugby Pacific",
+        "home": "Brumbies",
+        "away": "Moana Pasifika",
+        "score": "19-21",
+        "probability_home": 0.8704,
+        "outcome": 0,
+        "log_loss": 2.0431,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-599277",
+        "date": "2025-02-14",
+        "league": "United Rugby Championship",
+        "home": "Edinburgh",
+        "away": "Zebre",
+        "score": "17-22",
+        "probability_home": 0.8704,
+        "outcome": 0,
+        "log_loss": 2.0431,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-599709",
+        "date": "2025-01-25",
+        "league": "Top 14",
+        "home": "Bordeaux Begles",
+        "away": "Lyon",
+        "score": "20-22",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-599276",
+        "date": "2025-01-26",
+        "league": "United Rugby Championship",
+        "home": "Ulster",
+        "away": "Zebre",
+        "score": "14-15",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-599280",
+        "date": "2025-02-15",
+        "league": "United Rugby Championship",
+        "home": "Bulls",
+        "away": "Sharks",
+        "score": "19-29",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-597214",
+        "date": "2024-03-02",
+        "league": "Super Rugby Pacific",
+        "home": "Crusaders",
+        "away": "New South Wales Waratahs",
+        "score": "24-37",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-602860",
+        "date": "2026-06-06",
+        "league": "Top 14",
+        "home": "Bordeaux Begles",
+        "away": "Clermont Auvergne",
+        "score": "31-34",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-600357",
+        "date": "2025-02-22",
+        "league": "Super Rugby Pacific",
+        "home": "Brumbies",
+        "away": "Western Force",
+        "score": "42-45",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-602426",
+        "date": "2025-06-07",
+        "league": "Super Rugby Pacific",
+        "home": "Chiefs",
+        "away": "Blues",
+        "score": "19-20",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-599632",
+        "date": "2024-09-29",
+        "league": "Top 14",
+        "home": "Stade Toulousain",
+        "away": "Bordeaux Begles",
+        "score": "12-16",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-rugby-597838",
+        "date": "2024-02-17",
+        "league": "Top 14",
+        "home": "Bordeaux Begles",
+        "away": "Pau",
+        "score": "10-20",
+        "probability_home": 0.8672,
+        "outcome": 0,
+        "log_loss": 2.019,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "handball": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 585,
+        "predicted": 0.2658,
+        "actual": 0.2291,
+        "gap": -0.0367
+      },
+      {
+        "bucket": "40-50",
+        "n": 322,
+        "predicted": 0.4513,
+        "actual": 0.4472,
+        "gap": -0.0041
+      },
+      {
+        "bucket": "50-60",
+        "n": 418,
+        "predicted": 0.549,
+        "actual": 0.5263,
+        "gap": -0.0227
+      },
+      {
+        "bucket": "60-70",
+        "n": 382,
+        "predicted": 0.6504,
+        "actual": 0.6466,
+        "gap": -0.0038
+      },
+      {
+        "bucket": "70-100",
+        "n": 603,
+        "predicted": 0.8187,
+        "actual": 0.8557,
+        "gap": 0.037
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 1403,
+        "accuracy": 0.7006,
+        "log_loss": 0.5551,
+        "brier": 0.1885
+      },
+      "high_confidence": {
+        "n": 937,
+        "accuracy": 0.8602,
+        "log_loss": 0.3974,
+        "brier": 0.1196
+      },
+      "rest_uneven": {
+        "n": 303,
+        "accuracy": 0.7228,
+        "log_loss": 0.551,
+        "brier": 0.1867
+      },
+      "cold_start": {
+        "n": 60,
+        "accuracy": 0.8167,
+        "log_loss": 0.4933,
+        "brier": 0.1622
+      },
+      "league:1. Handball-Bundesliga": {
+        "n": 918,
+        "accuracy": 0.7418,
+        "log_loss": 0.5164,
+        "brier": 0.1721
+      },
+      "league:2. Handball-Bundesliga": {
+        "n": 918,
+        "accuracy": 0.6318,
+        "log_loss": 0.6161,
+        "brier": 0.2145
+      },
+      "league:EHF Champions League Men": {
+        "n": 474,
+        "accuracy": 0.7405,
+        "log_loss": 0.5329,
+        "brier": 0.1785
+      },
+      "season:2023-2024": {
+        "n": 612,
+        "accuracy": 0.6732,
+        "log_loss": 0.5849,
+        "brier": 0.201
+      },
+      "season:2023-24": {
+        "n": 132,
+        "accuracy": 0.7652,
+        "log_loss": 0.5285,
+        "brier": 0.1756
+      },
+      "season:2024-2025": {
+        "n": 612,
+        "accuracy": 0.6748,
+        "log_loss": 0.5473,
+        "brier": 0.1869
+      },
+      "season:2024-25": {
+        "n": 132,
+        "accuracy": 0.6515,
+        "log_loss": 0.601,
+        "brier": 0.209
+      },
+      "season:2025-2026": {
+        "n": 612,
+        "accuracy": 0.7124,
+        "log_loss": 0.5665,
+        "brier": 0.1921
+      },
+      "season:2025-26": {
+        "n": 132,
+        "accuracy": 0.7576,
+        "log_loss": 0.5147,
+        "brier": 0.1696
+      },
+      "season:2026-27": {
+        "n": 78,
+        "accuracy": 0.8205,
+        "log_loss": 0.4558,
+        "brier": 0.1464
+      }
+    },
+    "tags": {
+      "coin_flip": 369,
+      "cold_start": 60,
+      "draw": 211,
+      "high_confidence_miss": 131,
+      "rest_mismatch": 303
+    },
+    "worst_losses": [
+      {
+        "event_id": "hbl-d0c9999e-5ca6-11f0-808d-6f751d203d7c",
+        "date": "2026-04-25",
+        "league": "1. Handball-Bundesliga",
+        "home": "THW Kiel",
+        "away": "SC DHfK Leipzig",
+        "score": "28-28",
+        "probability_home": 0.924,
+        "outcome": 0,
+        "log_loss": 2.5772,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-84ec9976-3961-11ef-9c3b-9d9e873b24f2",
+        "date": "2023-09-10",
+        "league": "1. Handball-Bundesliga",
+        "home": "THW Kiel",
+        "away": "MT Melsungen",
+        "score": "30-35",
+        "probability_home": 0.9152,
+        "outcome": 0,
+        "log_loss": 2.468,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "hbl-ab66afc3-3961-11ef-9c27-4f9b0a263832",
+        "date": "2024-05-30",
+        "league": "1. Handball-Bundesliga",
+        "home": "F\u00fcchse Berlin",
+        "away": "Bergischer HC",
+        "score": "29-30",
+        "probability_home": 0.9146,
+        "outcome": 0,
+        "log_loss": 2.4609,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "hbl-90fd6d00-4374-11ef-8627-5fab4221e9e9",
+        "date": "2025-05-28",
+        "league": "1. Handball-Bundesliga",
+        "home": "TSV Hannover-Burgdorf",
+        "away": "1. VfL Potsdam",
+        "score": "26-27",
+        "probability_home": 0.9064,
+        "outcome": 0,
+        "log_loss": 2.3685,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "hbl-db256317-5ca5-11f0-8e10-51a43a77a48d",
+        "date": "2025-09-04",
+        "league": "1. Handball-Bundesliga",
+        "home": "SG Flensburg-Handewitt",
+        "away": "TVB Stuttgart",
+        "score": "29-29",
+        "probability_home": 0.9035,
+        "outcome": 0,
+        "log_loss": 2.3381,
+        "tags": [
+          "high_confidence_miss",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-ebf508fc-5ca6-11f0-9fdf-fb95b19d8a7d",
+        "date": "2026-05-21",
+        "league": "1. Handball-Bundesliga",
+        "home": "F\u00fcchse Berlin",
+        "away": "TSV Hannover-Burgdorf",
+        "score": "30-30",
+        "probability_home": 0.9021,
+        "outcome": 0,
+        "log_loss": 2.3241,
+        "tags": [
+          "high_confidence_miss",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-da386541-5ca6-11f0-b185-ff240139c628",
+        "date": "2026-05-01",
+        "league": "1. Handball-Bundesliga",
+        "home": "TBV Lemgo Lippe",
+        "away": "GWD Minden",
+        "score": "28-32",
+        "probability_home": 0.8967,
+        "outcome": 0,
+        "log_loss": 2.2704,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "hbl-92ed8c68-3961-11ef-94d3-2d4c63b0970e",
+        "date": "2023-12-10",
+        "league": "1. Handball-Bundesliga",
+        "home": "F\u00fcchse Berlin",
+        "away": "FRISCH AUF! G\u00f6ppingen",
+        "score": "29-29",
+        "probability_home": 0.8937,
+        "outcome": 0,
+        "log_loss": 2.2411,
+        "tags": [
+          "high_confidence_miss",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-68db6c2d-5ca6-11f0-8e31-5b651c08d00d",
+        "date": "2025-12-27",
+        "league": "1. Handball-Bundesliga",
+        "home": "TSV Hannover-Burgdorf",
+        "away": "GWD Minden",
+        "score": "26-26",
+        "probability_home": 0.8934,
+        "outcome": 0,
+        "log_loss": 2.2386,
+        "tags": [
+          "high_confidence_miss",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-44af1a9e-5ca6-11f0-a705-bd9ca2574a08",
+        "date": "2025-12-05",
+        "league": "1. Handball-Bundesliga",
+        "home": "VfL Gummersbach",
+        "away": "Bergischer HC",
+        "score": "29-29",
+        "probability_home": 0.8847,
+        "outcome": 0,
+        "log_loss": 2.1603,
+        "tags": [
+          "high_confidence_miss",
+          "draw"
+        ]
+      },
+      {
+        "event_id": "hbl-9d29f7b7-3961-11ef-bbdb-2d4c63b0970e",
+        "date": "2024-02-18",
+        "league": "1. Handball-Bundesliga",
+        "home": "TSV Hannover-Burgdorf",
+        "away": "SC Magdeburg",
+        "score": "28-27",
+        "probability_home": 0.1185,
+        "outcome": 1,
+        "log_loss": 2.1332,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "hbl-a98af607-3961-11ef-9aa9-4f9b0a263832",
+        "date": "2024-05-16",
+        "league": "1. Handball-Bundesliga",
+        "home": "THW Kiel",
+        "away": "Rhein-Neckar L\u00f6wen",
+        "score": "26-30",
+        "probability_home": 0.8758,
+        "outcome": 0,
+        "log_loss": 2.0862,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  }
+}

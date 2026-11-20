@@ -181,11 +181,130 @@ def _best_threshold(y, p):
     return best_t, best_acc
 
 
+def _segment_stats(frame, y, p, mask):
+    n = int(mask.sum())
+    if n == 0:
+        return None
+    return {
+        "n": n,
+        "accuracy": round(float(accuracy_score(y[mask], (p[mask] >= 0.5).astype(int))), 4),
+        "log_loss": round(float(log_loss(y[mask], _clip(p[mask]), labels=[0, 1])), 4),
+        "brier": round(float(brier_score_loss(y[mask], _clip(p[mask]))), 4),
+    }
+
+
+def _segment_calibration(dev, mask, oof_raw, oof_y, test, test_cal, test_raw, y_test, method, min_rows=300):
+    leagues = dev.loc[mask, "league"].fillna("").to_numpy()
+    test_leagues = test["league"].fillna("").to_numpy()
+    segmented = np.array(test_cal, dtype=float, copy=True)
+    used = []
+    for league in pd.unique(test_leagues):
+        train_mask = leagues == league
+        test_mask = test_leagues == league
+        if train_mask.sum() < min_rows or test_mask.sum() < 50:
+            continue
+        calibrator = fit_calibrator(oof_raw[train_mask], oof_y[train_mask], method)
+        segmented[test_mask] = calibrator.predict(test_raw[test_mask])
+        used.append(league)
+    global_ll = float(log_loss(y_test, _clip(test_cal)))
+    segmented_ll = float(log_loss(y_test, _clip(segmented)))
+    return {
+        "leagues": used,
+        "global_log_loss": round(global_ll, 4),
+        "segmented_log_loss": round(segmented_ll, 4),
+        "delta": round(segmented_ll - global_ll, 4),
+        "adopt": bool(segmented_ll < global_ll - 0.002),
+    }
+
+
+def _review(test, y, p):
+    frame = test.reset_index(drop=True)
+    probabilities = _clip(p)
+    losses = -(y * np.log(probabilities) + (1 - y) * np.log(1 - probabilities))
+    buckets = []
+    edges = [0.0, 0.4, 0.5, 0.6, 0.7, 1.0]
+    for low, high in zip(edges, edges[1:]):
+        mask = (probabilities >= low) & (
+            probabilities < high if high < 1.0 else probabilities <= high
+        )
+        if mask.any():
+            buckets.append({
+                "bucket": f"{int(low * 100)}-{int(high * 100)}",
+                "n": int(mask.sum()),
+                "predicted": round(float(probabilities[mask].mean()), 4),
+                "actual": round(float(y[mask].mean()), 4),
+                "gap": round(float(y[mask].mean() - probabilities[mask].mean()), 4),
+            })
+
+    segments = {}
+    for name, mask in (
+        ("predicted_home", probabilities >= 0.5),
+        ("high_confidence", (probabilities >= 0.7) | (probabilities <= 0.3)),
+        ("rest_uneven", frame["rest_diff"].abs().fillna(0).to_numpy() >= 3),
+        ("cold_start", ((frame.get("home_cold", 0) == 1) | (frame.get("away_cold", 0) == 1)).to_numpy()),
+    ):
+        stats = _segment_stats(frame, y, probabilities, mask)
+        if stats:
+            segments[name] = stats
+    if frame["league"].nunique() > 1:
+        for league, group in frame.groupby("league"):
+            if len(group) < 100:
+                continue
+            idx = group.index.to_numpy()
+            stats = _segment_stats(frame, y, probabilities, np.isin(np.arange(len(frame)), idx))
+            if stats:
+                segments[f"league:{league}"] = stats
+    if frame["season"].nunique() > 1:
+        for season, group in frame.groupby("season"):
+            idx = group.index.to_numpy()
+            stats = _segment_stats(frame, y, probabilities, np.isin(np.arange(len(frame)), idx))
+            if stats:
+                segments[f"season:{season}"] = stats
+
+    tags = []
+    for index, row in frame.iterrows():
+        tags.extend(_tags(row, probabilities[index], y[index]))
+    tag_counts = {tag: tags.count(tag) for tag in sorted(set(tags))}
+
+    worst = []
+    for index in np.argsort(-losses)[:12]:
+        row = frame.iloc[int(index)]
+        worst.append({
+            "event_id": row.get("event_id"),
+            "date": row.get("date"),
+            "league": row.get("league"),
+            "home": row.get("home_team"),
+            "away": row.get("away_team"),
+            "score": f"{row.get('home_score')}-{row.get('away_score')}",
+            "probability_home": round(float(probabilities[index]), 4),
+            "outcome": int(y[index]),
+            "log_loss": round(float(losses[index]), 4),
+            "tags": _tags(row, probabilities[index], y[index]),
+        })
+    return {"calibration_buckets": buckets, "segments": segments, "tags": tag_counts, "worst_losses": worst}
+
+
+def _tags(row, probability, outcome):
+    tags = []
+    correct = (probability >= 0.5) == bool(outcome)
+    if not correct and max(probability, 1 - probability) >= 0.7:
+        tags.append("high_confidence_miss")
+    if 0.45 <= probability <= 0.55:
+        tags.append("coin_flip")
+    if row.get("home_cold") == 1 or row.get("away_cold") == 1:
+        tags.append("cold_start")
+    if abs(float(row.get("rest_diff") or 0)) >= 3:
+        tags.append("rest_mismatch")
+    if row.get("target_result") == "D":
+        tags.append("draw")
+    return tags
+
+
 def evaluate(sport):
     frame = pd.read_csv(f"{DATA}/{sport}.csv")
     train = frame[frame["split"] == "train"]
     val = frame[frame["split"] == "val"]
-    test = frame[frame["split"] == "test"]
+    test = frame[frame["split"] == "test"].reset_index(drop=True)
     features = _features(frame)
     y_train = train["target_home_win"].to_numpy()
     y_val = val["target_home_win"].to_numpy()
@@ -226,9 +345,10 @@ def evaluate(sport):
             selected, model, best_loss = name, candidate, loss
 
     val_raw = model.predict_proba(val[features])[:, 1]
-    x_dev = pd.concat([train[features], val[features]], ignore_index=True)
+    dev = pd.concat([train, val], ignore_index=True)
+    x_dev = dev[features]
     y_dev = np.concatenate([y_train, y_val])
-    oof_raw, oof_y, _mask = _expanding_oof(lambda: clone(model), x_dev, y_dev)
+    oof_raw, oof_y, oof_mask = _expanding_oof(lambda: clone(model), x_dev, y_dev)
     cut = max(30, int(len(oof_raw) * 0.6))
     if len(oof_raw) - cut >= 20:
         fit_idx = np.arange(cut)
@@ -253,6 +373,11 @@ def evaluate(sport):
     elo.fit(train[["elo_diff"]], y_train)
     elo_test = elo.predict_proba(test[["elo_diff"]])[:, 1]
 
+    segment_calibration = _segment_calibration(
+        dev, oof_mask, oof_raw, oof_y, test, test_cal, test_raw, y_test, best_method
+    )
+    review = _review(test, y_test, test_cal)
+
     return {
         "sport": sport,
         "rows": {"train": len(train), "val": len(val), "test": len(test)},
@@ -260,23 +385,63 @@ def evaluate(sport):
         "selected_model": selected,
         "validation_log_loss": val_scores,
         "calibration": {"method": best_method, "validation_log_loss": round(best_cal_loss, 4)},
+        "segment_calibration": segment_calibration,
         "test_raw": _score(y_test, test_raw),
         "test_calibrated": _score(y_test, test_cal),
         "elo": _score(y_test, elo_test),
         "threshold": {"value": round(threshold, 3), "validation_accuracy": round(val_acc, 4), "test_accuracy": round(test_acc_tuned, 4)},
         "calibrated_minus_elo_ci95": _bootstrap_delta(y_test, test_cal, elo_test),
+        "review": review,
     }
 
 
+def _review_markdown(reviews):
+    lines = [
+        "# Post-event review — Kaggle holdout",
+        "",
+        "Test seasons only. Tags: high-confidence miss, coin flip, cold start, rest mismatch, draw.",
+        "",
+    ]
+    for sport, review in reviews.items():
+        lines += [f"## {sport}", "", "### Calibration buckets", "", "| Bucket | N | Predicted | Actual | Gap |", "|---|---:|---:|---:|---:|"]
+        for row in review["calibration_buckets"]:
+            lines.append(
+                f"| {row['bucket']} | {row['n']} | {row['predicted']} | {row['actual']} | {row['gap']} |"
+            )
+        lines += ["", "### Segments", "", "| Segment | N | Accuracy | Log loss | Brier |", "|---|---:|---:|---:|---:|"]
+        for name, row in review["segments"].items():
+            lines.append(
+                f"| {name} | {row['n']} | {row['accuracy']} | {row['log_loss']} | {row['brier']} |"
+            )
+        lines += ["", "### Error tags", "", "| Tag | Count |", "|---|---:|"]
+        for tag, count in review["tags"].items():
+            lines.append(f"| {tag} | {count} |")
+        lines += ["", "### Worst losses", "", "| Date | League | Match | Score | P(home) | Result | Tags |", "|---|---|---|---|---:|---|---|"]
+        for row in review["worst_losses"]:
+            lines.append(
+                f"| {row['date']} | {row['league']} | {row['home']} vs {row['away']} | "
+                f"{row['score']} | {row['probability_home']} | {row['outcome']} | {', '.join(row['tags'])} |"
+            )
+        lines.append("")
+    return lines
+
+
 def main():
+    os.makedirs(OUT, exist_ok=True)
     results = []
+    reviews = {}
     for sport in ("soccer", "baseball", "americanfootball", "basketball", "rugby", "handball"):
         result = evaluate(sport)
+        reviews[sport] = result.pop("review")
         results.append(result)
         print(json.dumps(result, indent=2))
 
     with open(f"{OUT}/multisport_gbm_results.json", "w") as handle:
         json.dump(results, handle, indent=2)
+    with open(f"{OUT}/post_event_review.json", "w") as handle:
+        json.dump(reviews, handle, indent=2)
+    with open(f"{OUT}/post_event_review.md", "w") as handle:
+        handle.write("\n".join(_review_markdown(reviews)) + "\n")
 
     lines = [
         "# sportsprd multisport v2 — calibrated experiment",
@@ -298,7 +463,19 @@ def main():
     lines += [
         "",
         "Acc@0.5 uses the natural threshold; Acc@T uses the threshold tuned on validation.",
+        "",
+        "## Segment calibration",
+        "",
+        "| Sport | Leagues calibrated | Global LL | Segmented LL | Delta | Adopt |",
+        "|---|---|---:|---:|---:|---|",
     ]
+    for r in results:
+        seg = r["segment_calibration"]
+        lines.append(
+            f"| {r['sport']} | {', '.join(seg['leagues']) or 'none'} | "
+            f"{seg['global_log_loss']} | {seg['segmented_log_loss']} | "
+            f"{seg['delta']} | {'yes' if seg['adopt'] else 'no'} |"
+        )
     with open(f"{OUT}/multisport_gbm_results.md", "w") as handle:
         handle.write("\n".join(lines) + "\n")
     print("\n".join(lines))

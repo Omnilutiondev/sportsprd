@@ -12,3 +12,14 @@ Walk-forward split; test seasons only. Calibration fitted on expanding out-of-fo
 | handball | logistic | beta | 17 | 0.5594 | 0.5769 | [-0.0245, -0.0097] | 0.1903 | 0.6978 | 0.6991 | 0.455 | 1.198 |
 
 Acc@0.5 uses the natural threshold; Acc@T uses the threshold tuned on validation.
+
+## Segment calibration
+
+| Sport | Leagues calibrated | Global LL | Segmented LL | Delta | Adopt |
+|---|---|---:|---:|---:|---|
+| soccer | Pro League, 2. Bundesliga, Championship, League One, League Two, National League, Ligue 2, Premiership, Premier League, Ligue 1, Eredivisie, Primeira Liga, La Liga, Segunda Division, Super Lig, Bundesliga, Super League, Serie B, Serie A | 0.6331 | 0.6332 | 0.0001 | no |
+| baseball | MLB | 0.6794 | 0.6794 | 0.0 | no |
+| americanfootball | NFL | 0.6259 | 0.6259 | 0.0 | no |
+| basketball | NBA, NBA Playoffs | 0.6078 | 0.6082 | 0.0004 | no |
+| rugby | Top 14, Premiership Rugby, United Rugby Championship, Super Rugby Pacific | 0.5459 | 0.5454 | -0.0005 | no |
+| handball | 1. Handball-Bundesliga, 2. Handball-Bundesliga | 0.5594 | 0.5605 | 0.0011 | no |

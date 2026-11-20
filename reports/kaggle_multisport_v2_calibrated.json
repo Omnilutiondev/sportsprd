@@ -40,6 +40,33 @@
       "method": "platt",
       "validation_log_loss": 0.6362
     },
+    "segment_calibration": {
+      "leagues": [
+        "Pro League",
+        "2. Bundesliga",
+        "Championship",
+        "League One",
+        "League Two",
+        "National League",
+        "Ligue 2",
+        "Premiership",
+        "Premier League",
+        "Ligue 1",
+        "Eredivisie",
+        "Primeira Liga",
+        "La Liga",
+        "Segunda Division",
+        "Super Lig",
+        "Bundesliga",
+        "Super League",
+        "Serie B",
+        "Serie A"
+      ],
+      "global_log_loss": 0.6331,
+      "segmented_log_loss": 0.6332,
+      "delta": 0.0001,
+      "adopt": false
+    },
     "test_raw": {
       "n": 22046,
       "log_loss": 0.6334,
@@ -121,6 +148,15 @@
     "calibration": {
       "method": "beta",
       "validation_log_loss": 0.6786
+    },
+    "segment_calibration": {
+      "leagues": [
+        "MLB"
+      ],
+      "global_log_loss": 0.6794,
+      "segmented_log_loss": 0.6794,
+      "delta": 0.0,
+      "adopt": false
     },
     "test_raw": {
       "n": 4859,
@@ -204,6 +240,15 @@
       "method": "beta",
       "validation_log_loss": 0.6384
     },
+    "segment_calibration": {
+      "leagues": [
+        "NFL"
+      ],
+      "global_log_loss": 0.6259,
+      "segmented_log_loss": 0.6259,
+      "delta": 0.0,
+      "adopt": false
+    },
     "test_raw": {
       "n": 719,
       "log_loss": 0.6297,
@@ -279,6 +324,16 @@
     "calibration": {
       "method": "beta",
       "validation_log_loss": 0.6295
+    },
+    "segment_calibration": {
+      "leagues": [
+        "NBA",
+        "NBA Playoffs"
+      ],
+      "global_log_loss": 0.6078,
+      "segmented_log_loss": 0.6082,
+      "delta": 0.0004,
+      "adopt": false
     },
     "test_raw": {
       "n": 2619,
@@ -356,6 +411,18 @@
       "method": "isotonic",
       "validation_log_loss": 0.5551
     },
+    "segment_calibration": {
+      "leagues": [
+        "Top 14",
+        "Premiership Rugby",
+        "United Rugby Championship",
+        "Super Rugby Pacific"
+      ],
+      "global_log_loss": 0.5459,
+      "segmented_log_loss": 0.5454,
+      "delta": -0.0005,
+      "adopt": false
+    },
     "test_raw": {
       "n": 1982,
       "log_loss": 0.537,
@@ -431,6 +498,16 @@
     "calibration": {
       "method": "beta",
       "validation_log_loss": 0.5753
+    },
+    "segment_calibration": {
+      "leagues": [
+        "1. Handball-Bundesliga",
+        "2. Handball-Bundesliga"
+      ],
+      "global_log_loss": 0.5594,
+      "segmented_log_loss": 0.5605,
+      "delta": 0.0011,
+      "adopt": false
     },
     "test_raw": {
       "n": 2310,

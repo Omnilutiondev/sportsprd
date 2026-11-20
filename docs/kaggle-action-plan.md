@@ -23,6 +23,9 @@ Status: active
   is best for rugby (0.5333, 74.8%, slope 0.983), handball (0.5619, slope 1.044)
   and basketball (0.6053, slope 0.997); the NFL MLP clears log loss but its slope
   is 1.301, so the CPU logistic is preferred there.
+- Review: the CPU kernel now emits a tagged post-event review per sport
+  (`reports/kaggle_post_event_review.md`). League-specific calibration did not
+  clear the 0.002 bar on the Kaggle holdout, so global calibration stays.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -246,6 +249,89 @@ this server for the rest of the session; the CDX list of 512 daily captures was
 retrieved and 56 snapshots were parsed before the block. The collector resumes
 from the cache when access returns. Tavily/Firecrawl stay within the existing
 search budget.
+
+## 8D. Post-event review and accuracy program
+
+Every holdout and every live settled event is reviewed against the same ledger.
+
+**Event ledger:** event, sport, league/title, date, model version, probability,
+predicted side, outcome, log loss, Brier, calibration bin, information state
+(T-24h, T-2h, confirmed lineup), data-quality flags, error tags, feature hash.
+
+**Error tags:** calibration, close-game variance, availability surprise, data
+gap, data error, schedule context, format/rule, segment/small sample, model
+mismatch.
+
+**Cadence:** daily flags; weekly 20–50 event review per sport; monthly segment
+calibration and feature ablation; post-season retrain and rule-change review.
+No single-game model changes. Minimum 100–200 events per segment and a
+bootstrap interval before acting.
+
+**Per-sport review focus**
+
+| Sport | Review focus | Data to capture | Lever |
+|---|---|---|---|
+| Hockey | Goalie scratch, B2B/3-in-4, special teams, OT/SO, travel | DailyFaceoff, MoneyPuck, NHL API | Goalie, rest, special teams |
+| Tennis | Retirement, surface, fatigue, qualifier, hands | Sackmann, TheRundown | Surface Elo, fatigue |
+| Volleyball | Setter/libero, neutral site, NCAA vs AVSL | NCAA, AVSL, CEV/FIVB | Roster availability |
+| Esports | Patch, roster, map veto, side, LAN/online | OpenDota, PandaScore, Liquipedia | Lineup, map pool |
+| Soccer | Draws, red cards, penalties, xG, congestion | football-data form, weather, injuries | Draw model, xG, rest |
+| Baseball | Starter, bullpen, park, weather, doubleheaders | Retrosheet, park factors, Open-Meteo | Pitcher, park |
+| NFL | Designations, rest, weather, dome, division | nflverse, ESPN injuries | Availability, rest |
+| Basketball | Rest/B2B, travel, load management, pace | NBA box scores, ESPN injuries | Availability, pace |
+| Rugby | Travel, rest, stage, weather, red cards | ESPN | Rest, competition strength |
+| Handball | Rest, cup congestion, venue, draws | HBL/EHF | Rest, venue |
+
+**Accuracy levers, ranked**
+
+1. Time-stamped injuries and availability (largest measured gain).
+2. Starting pitcher, goalie, setter, lineup continuity.
+3. Rest, travel, congestion, weather, venue.
+4. Glicko-2/TrueSkill/Bayesian shrinkage and per-league HFA/K.
+5. Per-league/title models and segment calibration.
+6. Ensembling and OOF calibration.
+7. More seasons, leagues and competitions.
+8. Player-level and tracking data (high effort).
+
+**Program phases**
+
+| Phase | Work | Gate |
+|---|---|---|
+| A | Review ledger and error tags; backfill holdout reviews | Every test event tagged |
+| B | Availability/injury, weather, venue, starter data | As-of timestamps and coverage report |
+| C | Feature blocks: schedule/travel, availability, ratings | Paired bootstrap and calibration gate |
+| D | Model ladder: logistic, GBM, blend, Glicko/Bayesian | Validation selection, holdout CI |
+| E | OOF and segment calibration; rolling-origin evaluation | Calibration slope 0.8–1.2 |
+| F | Weekly review cadence and experiment register updates | Action items tracked |
+| G | Promotion packets only after out-of-sample evidence | Human approval |
+
+**Realistic targets:** soccer 64–66%, baseball 57–59%, NFL 66–68%, basketball
+68–70%, rugby 74–76%, handball 71–73%, hockey 66–68%, tennis 66–68%, volleyball
+76–78%, esports 66–68%. Accuracy is secondary to log loss, Brier and slope.
+
+**First review findings (2026-11-20 holdout):**
+
+- Soccer: 5,784 draws dominate the error profile; weakest leagues are Segunda
+  Division (57.7%), League Two (59.5%) and Ligue 2 (60.2%); cold-start games
+  fall to 59.2% versus 63.7% overall.
+- Baseball: 2,067 coin-flip games and only one high-confidence miss; the model
+  is close to its information ceiling without pitcher/bullpen data.
+- NFL: 37 high-confidence misses and 162 rest-mismatch games; 2025 is the
+  weakest season at 63.0%.
+- Basketball: 205 high-confidence misses and 58 rest-mismatch games; 2024-25 is
+  the weakest season at 66.4%.
+- Rugby: 202 high-confidence misses; Premiership is weakest at 68.5%; rest
+  mismatch drops accuracy to 70.4% from 73.4%.
+- Handball: 2. HBL is weakest at 63.2%; 211 draws and 131 high-confidence misses.
+- Segment calibration did not clear the 0.002 bar on Kaggle; rugby improved
+  only 0.0005, so global calibration stays.
+
+Next experiments: a soccer three-way/draw model, availability data for NFL/NBA,
+and league-specific calibration revisited only when a segment has enough rows.
+
+**Do not:** chase accuracy with threshold tuning, use final lineups in an
+earlier forecast, use odds or market-implied probabilities, promote on a small
+segment, or add a feature without an out-of-sample interval.
 
 ## 9. Rules
 
