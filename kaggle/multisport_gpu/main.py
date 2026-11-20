@@ -190,6 +190,14 @@ def evaluate(sport):
             best_method, best_loss = method, loss
     calibrator = _fit_calibrator(y_val, val_probs, best_method)
     test_probs = _apply_calibrator(calibrator, test_raw, best_method)
+    val_probs_cal = _apply_calibrator(calibrator, val_probs, best_method)
+    os.makedirs(f"{OUT}/preds", exist_ok=True)
+    pd.DataFrame({
+        "event_id": pd.concat([val["event_id"], test["event_id"]]).to_numpy(),
+        "split": ["val"] * len(val) + ["test"] * len(test),
+        "target": np.concatenate([y_val, y_test]),
+        "p": np.concatenate([val_probs_cal, test_probs]),
+    }).to_csv(f"{OUT}/preds/{sport}.csv", index=False)
     slope, intercept = _calibration(y_test, test_probs)
     lo, hi = _bootstrap_delta(y_test, test_probs, elo_test, 42)
     threshold, val_acc = _threshold(y_val, _apply_calibrator(calibrator, val_probs, best_method))

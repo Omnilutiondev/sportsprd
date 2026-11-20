@@ -549,6 +549,14 @@ def _evaluate_frame(sport, frame):
     dev_model = clone(model).fit(x_dev, y_dev)
     test_raw = dev_model.predict_proba(test[features])[:, 1]
     test_cal = calibrator.predict(test_raw)
+    val_cal = calibrator.predict(val_raw)
+    os.makedirs(f"{OUT}/preds", exist_ok=True)
+    pd.DataFrame({
+        "event_id": pd.concat([val["event_id"], test["event_id"]]).to_numpy(),
+        "split": ["val"] * len(val) + ["test"] * len(test),
+        "target": np.concatenate([y_val, y_test]),
+        "p": np.concatenate([val_cal, test_cal]),
+    }).to_csv(f"{OUT}/preds/{sport}.csv", index=False)
     check_slope = (
         _slope_coefficient(calibrator.predict(oof_raw[check_idx]), oof_y[check_idx])
         if len(check_idx) >= 30

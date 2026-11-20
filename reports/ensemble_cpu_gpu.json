@@ -1,0 +1,446 @@
+{
+  "soccer": {
+    "rows": {
+      "val": 7470,
+      "test": 22046
+    },
+    "cpu": {
+      "n": 22046,
+      "log_loss": 0.6331,
+      "brier": 0.2217,
+      "accuracy": 0.6372,
+      "auc": 0.6745
+    },
+    "gpu": {
+      "n": 22046,
+      "log_loss": 0.6341,
+      "brier": 0.2221,
+      "accuracy": 0.6358,
+      "auc": 0.6734
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.55,
+      "n": 22046,
+      "log_loss": 0.6331,
+      "brier": 0.2217,
+      "accuracy": 0.6376,
+      "auc": 0.6746
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0004,
+      0.0005
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0014,
+      -0.0006
+    ]
+  },
+  "baseball": {
+    "rows": {
+      "val": 2430,
+      "test": 4859
+    },
+    "cpu": {
+      "n": 4859,
+      "log_loss": 0.6794,
+      "brier": 0.2432,
+      "accuracy": 0.5674,
+      "auc": 0.5856
+    },
+    "gpu": {
+      "n": 4859,
+      "log_loss": 0.6798,
+      "brier": 0.2434,
+      "accuracy": 0.562,
+      "auc": 0.5838
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.55,
+      "n": 4859,
+      "log_loss": 0.6794,
+      "brier": 0.2432,
+      "accuracy": 0.5662,
+      "auc": 0.585
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0007,
+      0.0007
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.001,
+      0.0001
+    ]
+  },
+  "americanfootball": {
+    "rows": {
+      "val": 285,
+      "test": 719
+    },
+    "cpu": {
+      "n": 719,
+      "log_loss": 0.6259,
+      "brier": 0.2185,
+      "accuracy": 0.6495,
+      "auc": 0.7033
+    },
+    "gpu": {
+      "n": 719,
+      "log_loss": 0.628,
+      "brier": 0.2194,
+      "accuracy": 0.6412,
+      "auc": 0.7063
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.0,
+      "n": 719,
+      "log_loss": 0.6259,
+      "brier": 0.2185,
+      "accuracy": 0.6495,
+      "auc": 0.7033
+    },
+    "blend_minus_cpu_ci95": [
+      0.0,
+      0.0
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.008,
+      0.0035
+    ]
+  },
+  "basketball": {
+    "rows": {
+      "val": 1312,
+      "test": 2619
+    },
+    "cpu": {
+      "n": 2619,
+      "log_loss": 0.6078,
+      "brier": 0.2098,
+      "accuracy": 0.672,
+      "auc": 0.7261
+    },
+    "gpu": {
+      "n": 2619,
+      "log_loss": 0.6053,
+      "brier": 0.2088,
+      "accuracy": 0.6697,
+      "auc": 0.728
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.55,
+      "n": 2619,
+      "log_loss": 0.6058,
+      "brier": 0.2089,
+      "accuracy": 0.6732,
+      "auc": 0.7276
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0038,
+      -0.0006
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0007,
+      0.0018
+    ]
+  },
+  "rugby": {
+    "rows": {
+      "val": 692,
+      "test": 1982
+    },
+    "cpu": {
+      "n": 1982,
+      "log_loss": 0.5459,
+      "brier": 0.1831,
+      "accuracy": 0.7336,
+      "auc": 0.7373
+    },
+    "gpu": {
+      "n": 1982,
+      "log_loss": 0.5333,
+      "brier": 0.1782,
+      "accuracy": 0.7477,
+      "auc": 0.7403
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.5,
+      "n": 1982,
+      "log_loss": 0.5351,
+      "brier": 0.1789,
+      "accuracy": 0.7386,
+      "auc": 0.744
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0146,
+      -0.0069
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0021,
+      0.0056
+    ]
+  },
+  "handball": {
+    "rows": {
+      "val": 818,
+      "test": 2310
+    },
+    "cpu": {
+      "n": 2310,
+      "log_loss": 0.5594,
+      "brier": 0.1903,
+      "accuracy": 0.6978,
+      "auc": 0.7788
+    },
+    "gpu": {
+      "n": 2310,
+      "log_loss": 0.5619,
+      "brier": 0.1918,
+      "accuracy": 0.6991,
+      "auc": 0.7733
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.0,
+      "n": 2310,
+      "log_loss": 0.5594,
+      "brier": 0.1903,
+      "accuracy": 0.6978,
+      "auc": 0.7788
+    },
+    "blend_minus_cpu_ci95": [
+      0.0,
+      0.0
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.006,
+      0.001
+    ]
+  },
+  "hockey": {
+    "rows": {
+      "val": 2717,
+      "test": 3739
+    },
+    "cpu": {
+      "n": 3739,
+      "log_loss": 0.6704,
+      "brier": 0.2388,
+      "accuracy": 0.5798,
+      "auc": 0.6137
+    },
+    "gpu": {
+      "n": 3739,
+      "log_loss": 0.6727,
+      "brier": 0.24,
+      "accuracy": 0.5785,
+      "auc": 0.6103
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.55,
+      "n": 3739,
+      "log_loss": 0.671,
+      "brier": 0.2392,
+      "accuracy": 0.5822,
+      "auc": 0.6135
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0007,
+      0.0019
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0027,
+      -0.0006
+    ]
+  },
+  "tennis": {
+    "rows": {
+      "val": 5950,
+      "test": 9072
+    },
+    "cpu": {
+      "n": 9072,
+      "log_loss": 0.6238,
+      "brier": 0.2176,
+      "accuracy": 0.6443,
+      "auc": 0.7055
+    },
+    "gpu": {
+      "n": 9072,
+      "log_loss": 0.6253,
+      "brier": 0.2186,
+      "accuracy": 0.6354,
+      "auc": 0.7008
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.6,
+      "n": 9072,
+      "log_loss": 0.6236,
+      "brier": 0.2178,
+      "accuracy": 0.6424,
+      "auc": 0.7037
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0013,
+      0.0009
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0025,
+      -0.001
+    ]
+  },
+  "volleyball": {
+    "rows": {
+      "val": 2786,
+      "test": 4775
+    },
+    "cpu": {
+      "n": 4775,
+      "log_loss": 0.5308,
+      "brier": 0.1789,
+      "accuracy": 0.7248,
+      "auc": 0.8044
+    },
+    "gpu": {
+      "n": 4775,
+      "log_loss": 0.5387,
+      "brier": 0.1817,
+      "accuracy": 0.7198,
+      "auc": 0.8004
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.55,
+      "n": 4775,
+      "log_loss": 0.5299,
+      "brier": 0.1787,
+      "accuracy": 0.7242,
+      "auc": 0.8055
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0039,
+      0.002
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0116,
+      -0.0062
+    ]
+  },
+  "esports_dota2": {
+    "rows": {
+      "val": 211,
+      "test": 1080
+    },
+    "cpu": {
+      "n": 1080,
+      "log_loss": 0.6602,
+      "brier": 0.2339,
+      "accuracy": 0.612,
+      "auc": 0.6641
+    },
+    "gpu": {
+      "n": 1080,
+      "log_loss": 0.6702,
+      "brier": 0.2387,
+      "accuracy": 0.5935,
+      "auc": 0.6362
+    },
+    "blend": {
+      "method": "linear",
+      "weight": 0.5,
+      "n": 1080,
+      "log_loss": 0.6641,
+      "brier": 0.2357,
+      "accuracy": 0.6083,
+      "auc": 0.6597
+    },
+    "blend_minus_cpu_ci95": [
+      0.0014,
+      0.0067
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.009,
+      -0.0036
+    ]
+  },
+  "esports_cs2": {
+    "rows": {
+      "val": 2181,
+      "test": 5471
+    },
+    "cpu": {
+      "n": 5471,
+      "log_loss": 0.6539,
+      "brier": 0.2309,
+      "accuracy": 0.6173,
+      "auc": 0.6478
+    },
+    "gpu": {
+      "n": 5471,
+      "log_loss": 0.6574,
+      "brier": 0.2324,
+      "accuracy": 0.6134,
+      "auc": 0.6434
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.8,
+      "n": 5471,
+      "log_loss": 0.6555,
+      "brier": 0.2316,
+      "accuracy": 0.6165,
+      "auc": 0.6456
+    },
+    "blend_minus_cpu_ci95": [
+      -0.0011,
+      0.0041
+    ],
+    "blend_minus_gpu_ci95": [
+      -0.0026,
+      -0.0013
+    ]
+  },
+  "esports_lol": {
+    "rows": {
+      "val": 599,
+      "test": 1519
+    },
+    "cpu": {
+      "n": 1519,
+      "log_loss": 0.6494,
+      "brier": 0.2195,
+      "accuracy": 0.6682,
+      "auc": 0.7169
+    },
+    "gpu": {
+      "n": 1519,
+      "log_loss": 0.6227,
+      "brier": 0.2146,
+      "accuracy": 0.6708,
+      "auc": 0.7228
+    },
+    "blend": {
+      "method": "logit",
+      "weight": 0.4,
+      "n": 1519,
+      "log_loss": 0.6352,
+      "brier": 0.2167,
+      "accuracy": 0.6662,
+      "auc": 0.7207
+    },
+    "blend_minus_cpu_ci95": [
+      -0.019,
+      -0.0095
+    ],
+    "blend_minus_gpu_ci95": [
+      0.0052,
+      0.0196
+    ]
+  }
+}

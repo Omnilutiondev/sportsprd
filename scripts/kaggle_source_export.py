@@ -262,6 +262,8 @@ def baseball_matches(session: requests.Session) -> list[dict]:
             except ValueError:
                 continue
             game = fields[1].strip() or "1"
+            home_starter = fields[103].strip() if len(fields) > 103 else ""
+            away_starter = fields[101].strip() if len(fields) > 101 else ""
             matches.append(
                 {
                     "event_id": f"retro-{played.isoformat()}-{home}-{away}-{game}",
@@ -277,8 +279,8 @@ def baseball_matches(session: requests.Session) -> list[dict]:
                     "home_score": home_score,
                     "away_score": away_score,
                     "neutral_site": 0,
-                    "home_starter": fields[103].strip() if len(fields) > 103 else "",
-                    "away_starter": fields[101].strip() if len(fields) > 101 else "",
+                    "home_starter": home_starter,
+                    "away_starter": away_starter,
                 }
             )
     return matches

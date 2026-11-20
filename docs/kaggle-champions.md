@@ -29,6 +29,13 @@ listed only when it cleared its pre-registered interval on the untouched test.
   v4, and the shrink factor chose no adjustment.
 - Two-stage soccer draw model (EXP-42): 1.0475 three-way vs 1.0126 softmax, and
   a worse binary transfer.
+- Margin-weighted Elo (EXP-43), league base rates and H2H (EXP-44), and
+  prior-season hockey quality (EXP-45): all fail validation.
+- CPU+GPU ensemble (EXP-47): never beats the better single model.
+- Tuned logistic/GBM weight (EXP-48): marginal and the calibration validation
+  regresses.
+- Baseball pitcher/team quality (EXP-46) is directionally positive but its
+  interval includes zero; not adopted.
 
 ## Build sports
 
