@@ -9,7 +9,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 from sklearn.base import clone
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, VotingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
@@ -60,8 +60,13 @@ def main() -> int:
     parser.add_argument("--sport", required=True, choices=sorted(SPORT_LABEL))
     parser.add_argument("--title", help="restrict to one esports title and do not touch the live model")
     parser.add_argument("--research", action="store_true", help="write metrics only; never register")
+    parser.add_argument("--advanced", action="store_true", help="research-only advanced feature set")
+    parser.add_argument("--calibration-mode", choices=["legacy", "oof"])
+    parser.add_argument("--calibration-method", choices=["isotonic", "platt", "beta"])
     parser.add_argument("--promote", action="store_true")
     args = parser.parse_args()
+    if (args.advanced or args.calibration_mode or args.calibration_method) and not args.research:
+        parser.error("research overrides require --research")
     sport = args.sport
 
     db.init_db()
@@ -78,6 +83,8 @@ def main() -> int:
         if titles:
             events = [e for e in events if (e.get("title") or "") in titles]
         structure = sport_profile.model_structure(sport)
+        if args.advanced:
+            structure["features"] = "advanced"
         feature_names = (
             TEAM_ADVANCED_FEATURES if structure["features"] == "advanced" else TEAM_FEATURES
         )
@@ -130,6 +137,27 @@ def main() -> int:
             "logistic": Pipeline(
                 [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
             ),
+            "blend": VotingClassifier(
+                estimators=[
+                    (
+                        "logistic",
+                        Pipeline(
+                            [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
+                        ),
+                    ),
+                    (
+                        "gbm",
+                        HistGradientBoostingClassifier(
+                            max_iter=300,
+                            learning_rate=0.05,
+                            max_leaf_nodes=15,
+                            min_samples_leaf=40,
+                            random_state=42,
+                        ),
+                    ),
+                ],
+                voting="soft",
+            ),
         }
         best_name, best_model, best_loss, report = None, None, float("inf"), {}
         for name, candidate in candidates.items():
@@ -164,6 +192,10 @@ def main() -> int:
         y_dev = np.concatenate([y_train, y_val])
 
         calibration_config = sport_profile.calibration_config(sport)
+        if args.calibration_mode:
+            calibration_config["mode"] = args.calibration_mode
+        if args.calibration_method:
+            calibration_config["method"] = args.calibration_method
         served_calibrator = calibrator
         calibration_used = "legacy"
         oof_test_metrics = None
@@ -262,6 +294,7 @@ def main() -> int:
                 "gate": gate,
                 "n": {"train": len(train), "val": len(val), "test": len(test)},
                 "test": metrics_all["test_calibrated"],
+                "test_oof": metrics_all["test_oof_calibrated"],
                 "baselines": metrics_all["baselines"],
             }
             (settings.reports_dir / f"research_{sport}{suffix}.json").write_text(

@@ -16,10 +16,11 @@ import re
 import sys
 import time
 import zipfile
-from collections import defaultdict
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
+from statistics import pstdev
 
 import requests
 
@@ -111,6 +112,30 @@ FIELDS = [
     "rest_diff",
     "matches_diff",
     "month",
+    "season_matches_diff",
+    "margin_diff",
+    "home_cold",
+    "away_cold",
+    "games_last_7_diff",
+    "games_last_14_diff",
+    "win_streak_diff",
+    "margin_volatility_diff",
+    "home_starter_rest",
+    "away_starter_rest",
+    "starter_rest_diff",
+    "home_starter_win_rate",
+    "away_starter_win_rate",
+    "starter_win_rate_diff",
+    "div_game",
+    "roof_dome",
+    "surface_grass",
+    "temp_f",
+    "wind_mph",
+    "form_gf_diff",
+    "form_ga_diff",
+    "form_sot_diff",
+    "form_corners_diff",
+    "form_cards_diff",
 ]
 FEATURES = FIELDS[FIELDS.index("elo_diff"):]
 
@@ -139,6 +164,13 @@ def _parse_date(text: str) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def _int(value) -> int | None:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
 
 
 def soccer_matches(session: requests.Session) -> list[dict]:
@@ -176,6 +208,12 @@ def soccer_matches(session: requests.Session) -> list[dict]:
                         "home_score": home_score,
                         "away_score": away_score,
                         "neutral_site": 0,
+                        "home_sot": _int(row.get("HST")),
+                        "away_sot": _int(row.get("AST")),
+                        "home_corners": _int(row.get("HC")),
+                        "away_corners": _int(row.get("AC")),
+                        "home_cards": (_int(row.get("HY")) or 0) + (_int(row.get("HR")) or 0),
+                        "away_cards": (_int(row.get("AY")) or 0) + (_int(row.get("AR")) or 0),
                     }
                 )
     return matches
@@ -218,6 +256,8 @@ def baseball_matches(session: requests.Session) -> list[dict]:
                     "home_score": home_score,
                     "away_score": away_score,
                     "neutral_site": 0,
+                    "home_starter": fields[103].strip() if len(fields) > 103 else "",
+                    "away_starter": fields[101].strip() if len(fields) > 101 else "",
                 }
             )
     return matches
@@ -251,6 +291,13 @@ def nfl_matches(session: requests.Session) -> list[dict]:
                 "home_score": home_score,
                 "away_score": away_score,
                 "neutral_site": int((row.get("location") or "").lower() == "neutral"),
+                "home_rest": _int(row.get("home_rest")),
+                "away_rest": _int(row.get("away_rest")),
+                "div_game": _int(row.get("div_game")),
+                "roof_dome": int((row.get("roof") or "").lower() in ("dome", "closed")),
+                "surface_grass": int((row.get("surface") or "").lower() == "grass"),
+                "temp_f": _int(row.get("temp")),
+                "wind_mph": _int(row.get("wind")),
             }
         )
     return matches
@@ -592,6 +639,10 @@ def _points(sport: str, scored: int, conceded: int) -> tuple[float, float]:
     return 0.0, 0.0
 
 
+def _mean(values) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
 def build_rows(matches: list[dict]) -> list[dict]:
     """Compute pre-match features; every value uses only earlier matches."""
     by_sport: dict[str, list[dict]] = defaultdict(list)
@@ -608,6 +659,19 @@ def build_rows(matches: list[dict]) -> list[dict]:
         season_games: dict[str, int] = defaultdict(int)
         season_wins: dict[str, float] = defaultdict(float)
         current_season: dict[str, str] = {}
+        career: dict[str, int] = defaultdict(int)
+        margins: dict[str, deque] = defaultdict(lambda: deque(maxlen=10))
+        dates: dict[str, deque] = defaultdict(lambda: deque(maxlen=30))
+        streaks: dict[str, int] = defaultdict(int)
+        gf: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        ga: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        sot_for: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        sot_against: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        corners_for: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        cards_for: dict[str, deque] = defaultdict(lambda: deque(maxlen=5))
+        starter_last: dict[str, date] = {}
+        starter_starts: dict[str, int] = defaultdict(int)
+        starter_wins: dict[str, int] = defaultdict(int)
 
         for game in games:
             home, away = game["home_team_id"], game["away_team_id"]
@@ -628,22 +692,72 @@ def build_rows(matches: list[dict]) -> list[dict]:
 
             def rest(team: str) -> int:
                 previous = last_played.get(team)
-                return min((game["date"] - previous).days, 30) if previous else 7
+                return min((game["date"] - previous).days, 21) if previous else 7
 
             def rate(team: str, wins: dict[str, float], played: dict[str, int]) -> float | None:
                 return wins[team] / played[team] if played[team] else None
+
+            def games_last(team: str, days: int) -> int:
+                return sum(1 for played in dates[team] if 0 < (game["date"] - played).days <= days)
+
+            def volatility(team: str) -> float:
+                values = list(margins[team])
+                return pstdev(values) if len(values) >= 2 else 0.0
 
             form5_h, form5_a = form(home, 5), form(away, 5)
             form10_h, form10_a = form(home, 10), form(away, 10)
             rate_h = rate(home, season_wins, season_games)
             rate_a = rate(away, season_wins, season_games)
+            margin_h = _mean(margins[home])
+            margin_a = _mean(margins[away])
+
+            home_stats = (
+                _mean(gf[home]),
+                _mean(ga[home]),
+                _mean(sot_for[home]),
+                _mean(sot_against[home]),
+                _mean(corners_for[home]),
+                _mean(cards_for[home]),
+            )
+            away_stats = (
+                _mean(gf[away]),
+                _mean(ga[away]),
+                _mean(sot_for[away]),
+                _mean(sot_against[away]),
+                _mean(corners_for[away]),
+                _mean(cards_for[away]),
+            )
+
+            home_starter = game.get("home_starter") or ""
+            away_starter = game.get("away_starter") or ""
+
+            def starter_rest(pitcher: str) -> int | None:
+                if not pitcher:
+                    return None
+                previous = starter_last.get(pitcher)
+                return min((game["date"] - previous).days, 30) if previous else 7
+
+            def starter_rate(pitcher: str) -> float | None:
+                starts = starter_starts.get(pitcher, 0)
+                return starter_wins.get(pitcher, 0) / starts if starts else None
 
             if game["home_score"] > game["away_score"]:
                 result, target, elo_result = "H", 1, 1.0
+                home_won = True
             elif game["home_score"] < game["away_score"]:
                 result, target, elo_result = "A", 0, 0.0
+                home_won = False
             else:
                 result, target, elo_result = ("D", 0, 0.5) if cfg["draws"] else ("", 0, 0.0)
+                home_won = False
+
+            rest_home = game.get("home_rest")
+            rest_away = game.get("away_rest")
+            rest_diff = (
+                min(int(rest_home), 21) - min(int(rest_away), 21)
+                if rest_home is not None and rest_away is not None
+                else rest(home) - rest(away)
+            )
 
             row = {
                 "event_id": game["event_id"],
@@ -668,9 +782,61 @@ def build_rows(matches: list[dict]) -> list[dict]:
                 "form5_diff": None if form5_h is None or form5_a is None else round(form5_h - form5_a, 4),
                 "form10_diff": None if form10_h is None or form10_a is None else round(form10_h - form10_a, 4),
                 "win_rate_diff": None if rate_h is None or rate_a is None else round(rate_h - rate_a, 4),
-                "rest_diff": rest(home) - rest(away),
-                "matches_diff": season_games[home] - season_games[away],
+                "rest_diff": rest_diff,
+                "matches_diff": career[home] - career[away],
                 "month": game["date"].month,
+                "season_matches_diff": season_games[home] - season_games[away],
+                "margin_diff": None if margin_h is None or margin_a is None else round(margin_h - margin_a, 3),
+                "home_cold": 1 if career[home] < 5 else 0,
+                "away_cold": 1 if career[away] < 5 else 0,
+                "games_last_7_diff": games_last(home, 7) - games_last(away, 7),
+                "games_last_14_diff": games_last(home, 14) - games_last(away, 14),
+                "win_streak_diff": streaks[home] - streaks[away],
+                "margin_volatility_diff": round(volatility(home) - volatility(away), 4),
+                "home_starter_rest": starter_rest(home_starter),
+                "away_starter_rest": starter_rest(away_starter),
+                "starter_rest_diff": (
+                    starter_rest(home_starter) - starter_rest(away_starter)
+                    if starter_rest(home_starter) is not None and starter_rest(away_starter) is not None
+                    else None
+                ),
+                "home_starter_win_rate": starter_rate(home_starter),
+                "away_starter_win_rate": starter_rate(away_starter),
+                "starter_win_rate_diff": (
+                    starter_rate(home_starter) - starter_rate(away_starter)
+                    if starter_rate(home_starter) is not None and starter_rate(away_starter) is not None
+                    else None
+                ),
+                "div_game": game.get("div_game"),
+                "roof_dome": game.get("roof_dome"),
+                "surface_grass": game.get("surface_grass"),
+                "temp_f": game.get("temp_f"),
+                "wind_mph": game.get("wind_mph"),
+                "form_gf_diff": (
+                    round(home_stats[0] - away_stats[0], 3)
+                    if home_stats[0] is not None and away_stats[0] is not None
+                    else None
+                ),
+                "form_ga_diff": (
+                    round(home_stats[1] - away_stats[1], 3)
+                    if home_stats[1] is not None and away_stats[1] is not None
+                    else None
+                ),
+                "form_sot_diff": (
+                    round(home_stats[2] - away_stats[2], 3)
+                    if home_stats[2] is not None and away_stats[2] is not None
+                    else None
+                ),
+                "form_corners_diff": (
+                    round(home_stats[4] - away_stats[4], 3)
+                    if home_stats[4] is not None and away_stats[4] is not None
+                    else None
+                ),
+                "form_cards_diff": (
+                    round(home_stats[5] - away_stats[5], 3)
+                    if home_stats[5] is not None and away_stats[5] is not None
+                    else None
+                ),
             }
             rows.append(row)
 
@@ -682,8 +848,46 @@ def build_rows(matches: list[dict]) -> list[dict]:
             season_games[away] += 1
             season_wins[home] += home_wins
             season_wins[away] += away_wins
+            career[home] += 1
+            career[away] += 1
             last_played[home] = game["date"]
             last_played[away] = game["date"]
+            dates[home].append(game["date"])
+            dates[away].append(game["date"])
+            margin_value = game["home_score"] - game["away_score"]
+            margins[home].append(float(margin_value))
+            margins[away].append(float(-margin_value))
+            if result == "H":
+                streaks[home] += 1
+                streaks[away] = 0
+            elif result == "A":
+                streaks[away] += 1
+                streaks[home] = 0
+            else:
+                streaks[home] = streaks[away] = 0
+
+            if game.get("home_sot") is not None:
+                gf[home].append(float(game["home_score"]))
+                ga[home].append(float(game["away_score"]))
+                gf[away].append(float(game["away_score"]))
+                ga[away].append(float(game["home_score"]))
+                sot_for[home].append(float(game["home_sot"]))
+                sot_against[home].append(float(game.get("away_sot") or 0))
+                sot_for[away].append(float(game.get("away_sot") or 0))
+                sot_against[away].append(float(game["home_sot"]))
+                corners_for[home].append(float(game.get("home_corners") or 0))
+                corners_for[away].append(float(game.get("away_corners") or 0))
+                cards_for[home].append(float(game.get("home_cards") or 0))
+                cards_for[away].append(float(game.get("away_cards") or 0))
+
+            if home_starter:
+                starter_last[home_starter] = game["date"]
+                starter_starts[home_starter] += 1
+                starter_wins[home_starter] += 1 if home_won else 0
+            if away_starter:
+                starter_last[away_starter] = game["date"]
+                starter_starts[away_starter] += 1
+                starter_wins[away_starter] += 0 if home_won else 1
 
             margin = 1.0
             if sport == "soccer":

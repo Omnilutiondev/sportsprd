@@ -6,24 +6,19 @@ import os
 import numpy as np
 import pandas as pd
 import torch
+from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
 from torch import nn
 
 OUT = "/kaggle/working"
-FEATURES = [
-    "elo_diff",
-    "elo_home",
-    "elo_away",
-    "form5_diff",
-    "form10_diff",
-    "win_rate_diff",
-    "rest_diff",
-    "matches_diff",
-    "month",
-]
 BOOTSTRAP = 1000
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+META = {
+    "event_id", "sport", "league", "country", "date", "season",
+    "home_team_id", "away_team_id", "home_team", "away_team",
+    "home_score", "away_score", "target_home_win", "target_result", "split",
+}
 
 
 def _data_dir():
@@ -53,16 +48,52 @@ class MLP(nn.Module):
         return self.net(x).squeeze(-1)
 
 
-def _prepare(train, val, test):
-    medians = train[FEATURES].median()
-    means = train[FEATURES].fillna(medians).mean()
-    stds = train[FEATURES].fillna(medians).std().replace(0, 1)
+def _features(frame):
+    selected = []
+    for column in frame.columns:
+        if column in META or not pd.api.types.is_numeric_dtype(frame[column]):
+            continue
+        if frame[column].notna().mean() < 0.2 or frame[column].nunique(dropna=True) < 2:
+            continue
+        selected.append(column)
+    return selected
+
+
+def _prepare(train, val, test, features):
+    medians = train[features].median()
+    means = train[features].fillna(medians).mean()
+    stds = train[features].fillna(medians).std().replace(0, 1)
 
     def frame(part):
-        filled = part[FEATURES].fillna(medians)
+        filled = part[features].fillna(medians)
         return torch.tensor(((filled - means) / stds).to_numpy(), dtype=torch.float32)
 
     return frame(train), frame(val), frame(test)
+
+
+def _fit_calibrator(y, probs, method):
+    raw = np.clip(probs, 1e-6, 1 - 1e-6)
+    if method == "isotonic":
+        return IsotonicRegression(out_of_bounds="clip").fit(raw, y)
+    logits = np.log(raw / (1 - raw))
+    return LogisticRegression(C=1e6, solver="lbfgs").fit(logits.reshape(-1, 1), y)
+
+
+def _apply_calibrator(estimator, probs, method):
+    raw = np.clip(probs, 1e-6, 1 - 1e-6)
+    if method == "isotonic":
+        return np.clip(estimator.predict(raw), 1e-4, 1 - 1e-4)
+    logits = np.log(raw / (1 - raw))
+    return estimator.predict_proba(logits.reshape(-1, 1))[:, 1]
+
+
+def _threshold(y, p):
+    best_t, best_acc = 0.5, -1.0
+    for value in np.linspace(0.3, 0.7, 81):
+        acc = float(np.mean((p >= value).astype(int) == y))
+        if acc > best_acc:
+            best_t, best_acc = float(value), acc
+    return best_t, best_acc
 
 
 def _calibration(y, probs):
@@ -132,10 +163,11 @@ def evaluate(sport):
     train = frame[frame["split"] == "train"]
     val = frame[frame["split"] == "val"]
     test = frame[frame["split"] == "test"]
+    features = _features(frame)
     y_train = train["target_home_win"].to_numpy()
     y_val = val["target_home_win"].to_numpy()
     y_test = test["target_home_win"].to_numpy()
-    train_x, val_x, test_x = _prepare(train, val, test)
+    train_x, val_x, test_x = _prepare(train, val, test, features)
 
     elo = LogisticRegression(C=1.0, solver="lbfgs")
     elo.fit(train[["elo_diff"]], y_train)
@@ -143,16 +175,35 @@ def evaluate(sport):
 
     model = _train(train_x, y_train, val_x, y_val)
     val_probs = _predict(model, val_x)
-    test_probs = _predict(model, test_x)
+    test_raw = _predict(model, test_x)
+
+    cut = max(30, int(len(val) * 0.6))
+    if len(val) - cut >= 20:
+        fit_idx, check_idx = np.arange(cut), np.arange(cut, len(val))
+    else:
+        fit_idx = check_idx = np.arange(len(val))
+    best_method, best_loss = "isotonic", float("inf")
+    for method in ("isotonic", "platt"):
+        estimator = _fit_calibrator(y_val[fit_idx], val_probs[fit_idx], method)
+        loss = float(log_loss(y_val[check_idx], _apply_calibrator(estimator, val_probs[check_idx], method)))
+        if loss < best_loss:
+            best_method, best_loss = method, loss
+    calibrator = _fit_calibrator(y_val, val_probs, best_method)
+    test_probs = _apply_calibrator(calibrator, test_raw, best_method)
     slope, intercept = _calibration(y_test, test_probs)
     lo, hi = _bootstrap_delta(y_test, test_probs, elo_test, 42)
+    threshold, val_acc = _threshold(y_val, _apply_calibrator(calibrator, val_probs, best_method))
+    test_acc = float(np.mean((test_probs >= threshold).astype(int) == y_test))
 
     return {
         "sport": sport,
         "device": DEVICE,
         "rows": {"train": len(train), "val": len(val), "test": len(test)},
+        "features": features,
+        "calibration": {"method": best_method, "validation_log_loss": round(best_loss, 4)},
         "log_loss": {
             "elo": round(float(log_loss(y_test, elo_test)), 4),
+            "mlp_raw": round(float(log_loss(y_test, test_raw)), 4),
             "mlp": round(float(log_loss(y_test, test_probs)), 4),
         },
         "brier": {
@@ -163,9 +214,11 @@ def evaluate(sport):
             "elo": round(float(roc_auc_score(y_test, elo_test)), 4),
             "mlp": round(float(roc_auc_score(y_test, test_probs)), 4),
         },
-        "val_log_loss": {
-            "elo": round(float(log_loss(y_val, elo.predict_proba(val[["elo_diff"]])[:, 1])), 4),
-            "mlp": round(float(log_loss(y_val, val_probs)), 4),
+        "accuracy": {
+            "at_half": round(float(accuracy_score(y_test, (test_probs >= 0.5).astype(int))), 4),
+            "threshold": round(threshold, 3),
+            "tuned": round(test_acc, 4),
+            "validation_tuned": round(val_acc, 4),
         },
         "calibration_slope": round(slope, 3),
         "calibration_intercept": round(intercept, 3),
@@ -189,15 +242,16 @@ def main():
         "",
         f"Device: {DEVICE}. Walk-forward split; test seasons only.",
         "",
-        "| Sport | Elo LL | MLP LL | MLP−Elo CI95 | MLP AUC | Elo AUC | MLP slope |",
-        "|---|---:|---:|---|---:|---:|---:|",
+        "| Sport | Cal | Elo LL | MLP raw | MLP cal | MLP−Elo CI95 | MLP AUC | Acc@0.5 | Acc@T | T | Slope |",
+        "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|",
     ]
     for r in results:
         ci = r["mlp_minus_elo_log_loss_ci95"]
         lines.append(
-            f"| {r['sport']} | {r['log_loss']['elo']} | {r['log_loss']['mlp']} | "
-            f"[{ci[0]}, {ci[1]}] | {r['auc']['mlp']} | {r['auc']['elo']} | "
-            f"{r['calibration_slope']} |"
+            f"| {r['sport']} | {r['calibration']['method']} | {r['log_loss']['elo']} | "
+            f"{r['log_loss']['mlp_raw']} | {r['log_loss']['mlp']} | [{ci[0]}, {ci[1]}] | "
+            f"{r['auc']['mlp']} | {r['accuracy']['at_half']} | {r['accuracy']['tuned']} | "
+            f"{r['accuracy']['threshold']} | {r['calibration_slope']} |"
         )
     with open(f"{OUT}/multisport_gpu_results.md", "w") as handle:
         handle.write("\n".join(lines) + "\n")

@@ -97,7 +97,7 @@ def test_given_sport_profiles_when_calibration_config_read_then_tennis_and_volle
     assert sport_profile.calibration_config("tennis") == {"mode": "oof", "method": "isotonic"}
     assert sport_profile.calibration_config("volleyball") == {"mode": "oof", "method": "beta"}
     assert sport_profile.calibration_config("hockey")["mode"] == "legacy"
-    assert sport_profile.calibration_config("esports")["mode"] == "legacy"
+    assert sport_profile.calibration_config("esports") == {"mode": "oof", "method": "isotonic"}
 
 
 def test_fit_oof_pair_returns_bounded_development_and_served_calibrators():

@@ -88,7 +88,7 @@ PROFILES: dict[str, dict] = {
         "market_available": False,
         "model_titles": ["Dota 2"],
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
-        "calibration": {"mode": "legacy", "method": "isotonic"},
+        "calibration": {"mode": "oof", "method": "isotonic"},
         "model_structure": {"features": "base", "time_decay": False, "half_life_days": 120},
         "retraining": {
             "min_settled": 50,

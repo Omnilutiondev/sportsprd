@@ -6,22 +6,23 @@ Status: active
 
 ## 0. Status 2026-11-20
 
-- Source audit: football-data.co.uk conditional; Retrosheet, nflverse, NBA Stats
-  and ESPN rugby cleared; handball blocked (no keyless bulk history).
+- Source audit: football-data.co.uk conditional; Retrosheet, nflverse, NBA Stats,
+  ESPN rugby, HBL and EHF cleared. Handball is no longer blocked.
 - Exports: soccer 144,042 rows, baseball 61,628, NFL 7,411, basketball 33,400,
   rugby 5,505, handball 19,487; season-based walk-forward splits, leakage test,
-  manifest hashes.
-- Kaggle: private `omnilution01/sportsprd-multisport-v2` created and versioned;
-  per-sport GBM kernel complete.
-- Result: basketball beats Elo by 0.0051 log loss, CI [−0.0087, −0.0015], slope
-  1.074 — the only promotion candidate. Soccer's edge disappeared after the
-  Elo draw fix; baseball, NFL, rugby and handball show no gain (rugby is
-  materially worse than Elo). Factor and reasoning expansion is planned in
-  section 8B (EXP-21).
+  manifest hashes, app-parity advanced features, NFL rest/weather, baseball
+  starter and soccer shot-form blocks.
+- Kaggle: private `omnilution01/sportsprd-multisport-v2` at version 5; calibrated
+  CPU kernel and CUDA MLP kernel complete.
+- Result (CPU, calibrated): soccer 0.6331 vs 0.6362 Elo, 63.7% accuracy, slope
+  0.997; NFL 0.6259 vs 0.6428, 65.0%, slope 1.142; basketball 0.6078 vs 0.6221,
+  67.2%, slope 1.033; rugby 0.5459 vs 0.5588, 73.4%, slope 1.125; handball
+  0.5594 vs 0.5769, 69.8%, slope 1.198. Baseball is neutral (0.6794 vs 0.6803).
+  Five of six sports now beat Elo with a confidence interval excluding zero.
 - GPU: `sportsprd-multisport-gpu-mlp` ran on CUDA (torch 2.11.0+cu130). The MLP
-  clears the Elo gate for the NFL (0.6227 vs 0.6428, CI [−0.0305, −0.0098]) and
-  basketball (0.6152 vs 0.6221), but the NFL has only 719 test rows and a
-  calibration slope of 1.199, so it is provisional. Other sports show no gain.
+  is best for rugby (0.5333, 74.8%, slope 0.983), handball (0.5619, slope 1.044)
+  and basketball (0.6053, slope 0.997); the NFL MLP clears log loss but its slope
+  is 1.301, so the CPU logistic is preferred there.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -133,39 +134,46 @@ compressed.
 - GitHub Actions stays CI-only.
 - ClodHost runs the export and control loop only; no heavy training.
 
-## 8A. Promotion packet — basketball
+## 8A. Promotion packet — calibrated research candidates
 
-Basketball clears the pre-registered gate on the Kaggle holdout:
+With app-parity features, model selection and OOF calibration, five of six
+sports clear the pre-registered gate on the Kaggle holdout:
 
-| Sport | GBM log loss | Elo log loss | Paired-bootstrap 95% CI | Calibration slope |
-|---|---:|---:|---|---:|
-| Basketball | 0.6170 | 0.6221 | [−0.0087, −0.0015] | 1.074 |
+| Sport | Best model | Test LL | Elo LL | Paired-bootstrap 95% CI | Accuracy | Slope |
+|---|---|---:|---:|---|---:|---:|
+| Soccer | CPU blend + Platt | 0.6331 | 0.6362 | [−0.0042, −0.0018] | 63.7% | 0.997 |
+| NFL | CPU logistic + beta | 0.6259 | 0.6428 | [−0.0309, −0.0035] | 65.0% | 1.142 |
+| Basketball | GPU MLP + Platt | 0.6053 | 0.6221 | [−0.0233, −0.0107] | 67.0% | 0.997 |
+| Rugby | GPU MLP + Platt | 0.5333 | 0.5588 | [−0.0344, −0.0165] | 74.8% | 0.983 |
+| Handball | CPU logistic + beta | 0.5594 | 0.5769 | [−0.0245, −0.0097] | 69.8% | 1.198 |
+| Baseball | CPU blend + beta | 0.6794 | 0.6803 | [−0.0021, +0.0003] | 56.7% | 1.040 |
 
-Soccer no longer clears the gate after the Elo draw fix (0.6361 vs 0.6362,
-CI [−0.0009, +0.0009]); its earlier edge was an artefact of treating draws as
-away wins. Handball's Elo is strong (AUC 0.768) but the shared features add
-nothing (0.5778 vs 0.5769). Baseball, the NFL and rugby remain rejected.
+Baseball is neutral, not a candidate. The NFL test set has only 719 rows, so its
+result is the least stable. No sport has a production adapter, board or served
+model; this packet is evidence for approval, not a deployment. Required before
+promotion: human approval, a production adapter, a live calibration window, and
+the normal champion/challenger gate.
 
-Basketball has no production adapter, board or served model; this packet is
-evidence for approval, not a deployment. Required before promotion: human
-approval, a production adapter, a live calibration window, and the normal
-champion/challenger gate.
+The build itself has already adopted the transferable parts: the logistic + GBM
+blend is active for tennis and esports, and esports moved to OOF isotonic
+calibration. Those changes cleared the build's own validation gate.
 
 ## 8B. Factor and reasoning expansion
 
-The app already exposes per-sport factors and a reasoning checklist, but the
-Kaggle contract currently carries only shared schedule/Elo/form features. The
-Research Pod will add sport-specific factor blocks in three tranches:
+The app already exposes per-sport factors and a reasoning checklist. The Kaggle
+contract now carries the app's advanced team features and the first source
+blocks; the remaining work is sport-specific enrichment.
 
-1. **Schedule-derived (all sports, no new source):** back-to-back, three games
-   in four nights, road-trip length, fixture congestion, look-ahead spots, and
-   rest asymmetry. These are computable from the existing dates and home/away
-   flags and are leakage-safe by construction.
-2. **Sport-specific historical sources:** hockey goalie quality and 5v5 xG from
-   MoneyPuck; tennis surface record, handedness, match duration and head-to-head
-   from Sackmann; esports map/side/draft/economy and lineup continuity from
-   OpenDota; basketball pace and offensive/defensive ratings from NBA box
-   scores; handball venue, travel and European-cup congestion from HBL/EHF.
+1. **Schedule-derived (all sports, done):** margin, cold start, career and
+   season match counts, games in the last 7 and 14 days, win streak, margin
+   volatility and rest asymmetry. These are leakage-safe by construction.
+2. **Sport-specific historical sources (partly done):** NFL rest, division,
+   roof, surface, temperature and wind; baseball starting-pitcher rest and
+   prior start win rate; soccer goals, shots on target, corners and cards form.
+   Remaining: hockey goalie quality and 5v5 xG from MoneyPuck; tennis surface
+   record, handedness, duration and H2H from Sackmann; esports map/side/draft/
+   economy and lineup continuity from OpenDota; basketball pace and ratings
+   from NBA box scores; handball venue, travel and cup congestion from HBL/EHF.
 3. **Reasoning as explanation, not input:** the reasoning checklist stays a
    UI and audit layer. Only numeric, pre-match factor values enter the dataset.
    Confirmation-dependent items (starting goalie, lineups) are not historical

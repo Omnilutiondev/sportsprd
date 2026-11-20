@@ -1,0 +1,475 @@
+[
+  {
+    "sport": "soccer",
+    "rows": {
+      "train": 114526,
+      "val": 7470,
+      "test": 22046
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff",
+      "form_gf_diff",
+      "form_ga_diff",
+      "form_sot_diff",
+      "form_corners_diff",
+      "form_cards_diff"
+    ],
+    "selected_model": "blend",
+    "validation_log_loss": {
+      "logistic": 0.6341,
+      "gbm": 0.6341,
+      "blend": 0.6334
+    },
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6362
+    },
+    "test_raw": {
+      "n": 22046,
+      "log_loss": 0.6334,
+      "brier": 0.2219,
+      "auc": 0.6745,
+      "accuracy": 0.6381,
+      "calibration_slope": 0.987,
+      "calibration_intercept": -0.057,
+      "ece": 0.0124
+    },
+    "test_calibrated": {
+      "n": 22046,
+      "log_loss": 0.6331,
+      "brier": 0.2217,
+      "auc": 0.6745,
+      "accuracy": 0.6372,
+      "calibration_slope": 0.997,
+      "calibration_intercept": 0.018,
+      "ece": 0.0082
+    },
+    "elo": {
+      "n": 22046,
+      "log_loss": 0.6362,
+      "brier": 0.2231,
+      "auc": 0.6695,
+      "accuracy": 0.632,
+      "calibration_slope": 0.995,
+      "calibration_intercept": -0.068,
+      "ece": 0.0155
+    },
+    "threshold": {
+      "value": 0.5,
+      "validation_accuracy": 0.6368,
+      "test_accuracy": 0.6372
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0042,
+      -0.0018
+    ]
+  },
+  {
+    "sport": "baseball",
+    "rows": {
+      "train": 54339,
+      "val": 2430,
+      "test": 4859
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff",
+      "home_starter_rest",
+      "away_starter_rest",
+      "starter_rest_diff",
+      "home_starter_win_rate",
+      "away_starter_win_rate",
+      "starter_win_rate_diff"
+    ],
+    "selected_model": "blend",
+    "validation_log_loss": {
+      "logistic": 0.6825,
+      "gbm": 0.6824,
+      "blend": 0.682
+    },
+    "calibration": {
+      "method": "beta",
+      "validation_log_loss": 0.6786
+    },
+    "test_raw": {
+      "n": 4859,
+      "log_loss": 0.6794,
+      "brier": 0.2432,
+      "auc": 0.5856,
+      "accuracy": 0.5672,
+      "calibration_slope": 1.062,
+      "calibration_intercept": -0.032,
+      "ece": 0.0076
+    },
+    "test_calibrated": {
+      "n": 4859,
+      "log_loss": 0.6794,
+      "brier": 0.2432,
+      "auc": 0.5856,
+      "accuracy": 0.5674,
+      "calibration_slope": 1.04,
+      "calibration_intercept": -0.016,
+      "ece": 0.0047
+    },
+    "elo": {
+      "n": 4859,
+      "log_loss": 0.6803,
+      "brier": 0.2437,
+      "auc": 0.5814,
+      "accuracy": 0.5612,
+      "calibration_slope": 0.963,
+      "calibration_intercept": -0.021,
+      "ece": 0.0079
+    },
+    "threshold": {
+      "value": 0.55,
+      "validation_accuracy": 0.5733,
+      "test_accuracy": 0.5509
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0021,
+      0.0003
+    ]
+  },
+  {
+    "sport": "americanfootball",
+    "rows": {
+      "train": 6407,
+      "val": 285,
+      "test": 719
+    },
+    "features": [
+      "neutral_site",
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff",
+      "div_game",
+      "roof_dome",
+      "surface_grass",
+      "temp_f",
+      "wind_mph"
+    ],
+    "selected_model": "logistic",
+    "validation_log_loss": {
+      "logistic": 0.6459,
+      "gbm": 0.6721,
+      "blend": 0.654
+    },
+    "calibration": {
+      "method": "beta",
+      "validation_log_loss": 0.6384
+    },
+    "test_raw": {
+      "n": 719,
+      "log_loss": 0.6297,
+      "brier": 0.2202,
+      "auc": 0.7033,
+      "accuracy": 0.6467,
+      "calibration_slope": 1.075,
+      "calibration_intercept": -0.189,
+      "ece": 0.0577
+    },
+    "test_calibrated": {
+      "n": 719,
+      "log_loss": 0.6259,
+      "brier": 0.2185,
+      "auc": 0.7033,
+      "accuracy": 0.6495,
+      "calibration_slope": 1.142,
+      "calibration_intercept": -0.119,
+      "ece": 0.0466
+    },
+    "elo": {
+      "n": 719,
+      "log_loss": 0.6428,
+      "brier": 0.2259,
+      "auc": 0.6849,
+      "accuracy": 0.6398,
+      "calibration_slope": 1.133,
+      "calibration_intercept": -0.196,
+      "ece": 0.0499
+    },
+    "threshold": {
+      "value": 0.48,
+      "validation_accuracy": 0.6421,
+      "test_accuracy": 0.6495
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0309,
+      -0.0035
+    ]
+  },
+  {
+    "sport": "basketball",
+    "rows": {
+      "train": 29469,
+      "val": 1312,
+      "test": 2619
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "selected_model": "logistic",
+    "validation_log_loss": {
+      "logistic": 0.6134,
+      "gbm": 0.6178,
+      "blend": 0.6148
+    },
+    "calibration": {
+      "method": "beta",
+      "validation_log_loss": 0.6295
+    },
+    "test_raw": {
+      "n": 2619,
+      "log_loss": 0.6096,
+      "brier": 0.2106,
+      "auc": 0.7261,
+      "accuracy": 0.6667,
+      "calibration_slope": 0.984,
+      "calibration_intercept": -0.172,
+      "ece": 0.0368
+    },
+    "test_calibrated": {
+      "n": 2619,
+      "log_loss": 0.6078,
+      "brier": 0.2098,
+      "auc": 0.7261,
+      "accuracy": 0.672,
+      "calibration_slope": 1.033,
+      "calibration_intercept": -0.108,
+      "ece": 0.0293
+    },
+    "elo": {
+      "n": 2619,
+      "log_loss": 0.6221,
+      "brier": 0.2163,
+      "auc": 0.7095,
+      "accuracy": 0.6552,
+      "calibration_slope": 1.024,
+      "calibration_intercept": -0.206,
+      "ece": 0.0421
+    },
+    "threshold": {
+      "value": 0.45,
+      "validation_accuracy": 0.6585,
+      "test_accuracy": 0.6625
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0189,
+      -0.0096
+    ]
+  },
+  {
+    "sport": "rugby",
+    "rows": {
+      "train": 2831,
+      "val": 692,
+      "test": 1982
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "selected_model": "blend",
+    "validation_log_loss": {
+      "logistic": 0.543,
+      "gbm": 0.564,
+      "blend": 0.5405
+    },
+    "calibration": {
+      "method": "isotonic",
+      "validation_log_loss": 0.5551
+    },
+    "test_raw": {
+      "n": 1982,
+      "log_loss": 0.537,
+      "brier": 0.1797,
+      "auc": 0.7399,
+      "accuracy": 0.7407,
+      "calibration_slope": 0.878,
+      "calibration_intercept": 0.27,
+      "ece": 0.0448
+    },
+    "test_calibrated": {
+      "n": 1982,
+      "log_loss": 0.5459,
+      "brier": 0.1831,
+      "auc": 0.7373,
+      "accuracy": 0.7336,
+      "calibration_slope": 1.125,
+      "calibration_intercept": 0.227,
+      "ece": 0.0619
+    },
+    "elo": {
+      "n": 1982,
+      "log_loss": 0.5588,
+      "brier": 0.1881,
+      "auc": 0.7251,
+      "accuracy": 0.724,
+      "calibration_slope": 0.767,
+      "calibration_intercept": 0.435,
+      "ece": 0.0706
+    },
+    "threshold": {
+      "value": 0.495,
+      "validation_accuracy": 0.7355,
+      "test_accuracy": 0.7331
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0237,
+      -0.0022
+    ]
+  },
+  {
+    "sport": "handball",
+    "rows": {
+      "train": 16359,
+      "val": 818,
+      "test": 2310
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "selected_model": "logistic",
+    "validation_log_loss": {
+      "logistic": 0.5776,
+      "gbm": 0.5846,
+      "blend": 0.5791
+    },
+    "calibration": {
+      "method": "beta",
+      "validation_log_loss": 0.5753
+    },
+    "test_raw": {
+      "n": 2310,
+      "log_loss": 0.5657,
+      "brier": 0.1932,
+      "auc": 0.7788,
+      "accuracy": 0.6948,
+      "calibration_slope": 1.069,
+      "calibration_intercept": -0.33,
+      "ece": 0.0572
+    },
+    "test_calibrated": {
+      "n": 2310,
+      "log_loss": 0.5594,
+      "brier": 0.1903,
+      "auc": 0.7788,
+      "accuracy": 0.6978,
+      "calibration_slope": 1.198,
+      "calibration_intercept": -0.058,
+      "ece": 0.0255
+    },
+    "elo": {
+      "n": 2310,
+      "log_loss": 0.5769,
+      "brier": 0.1976,
+      "auc": 0.7684,
+      "accuracy": 0.6848,
+      "calibration_slope": 1.09,
+      "calibration_intercept": -0.341,
+      "ece": 0.0589
+    },
+    "threshold": {
+      "value": 0.455,
+      "validation_accuracy": 0.7017,
+      "test_accuracy": 0.6991
+    },
+    "calibrated_minus_elo_ci95": [
+      -0.0245,
+      -0.0097
+    ]
+  }
+]

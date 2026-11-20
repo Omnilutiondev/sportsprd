@@ -157,3 +157,71 @@ def test_ehf_row_parses_finished_match():
 
 def test_ehf_row_skips_unfinished_match():
     assert export._ehf_row({"isFinished": False}, "2025-26") is None
+
+
+def test_advanced_team_features_use_prior_matches():
+    matches = [
+        _match("2024-08-01", "a", "b", 4, 1),
+        _match("2024-08-08", "a", "b", 2, 2),
+        _match("2024-08-15", "a", "b", 1, 0),
+    ]
+    rows = export.build_rows(matches)
+    assert rows[0]["home_cold"] == 1
+    assert rows[0]["away_cold"] == 1
+    assert rows[0]["margin_diff"] is None
+    assert rows[2]["home_cold"] == 1
+    assert rows[2]["margin_diff"] > 0
+    assert rows[2]["games_last_7_diff"] == 0
+    assert rows[2]["games_last_14_diff"] == 0
+    assert rows[2]["win_streak_diff"] == 0
+
+
+def test_win_streak_uses_actual_results():
+    matches = [
+        _match("2024-08-01", "a", "b", 2, 0),
+        _match("2024-08-08", "a", "b", 1, 0),
+        _match("2024-08-15", "a", "b", 0, 1),
+    ]
+    rows = export.build_rows(matches)
+    assert rows[2]["win_streak_diff"] == 2
+
+
+def test_soccer_shot_form_is_causal():
+    first = _match("2024-08-01", "a", "b", 2, 0)
+    first.update({"home_sot": 6, "away_sot": 2, "home_corners": 7, "away_corners": 3})
+    second = _match("2024-08-08", "a", "b", 1, 1)
+    second.update({"home_sot": 4, "away_sot": 5, "home_corners": 2, "away_corners": 6})
+    rows = export.build_rows([first, second])
+    assert rows[1]["form_sot_diff"] == 4.0
+    assert rows[1]["form_corners_diff"] == 4.0
+
+
+def test_baseball_starter_rest_and_record():
+    first = _match("2024-04-01", "a", "b", 5, 2, sport="baseball")
+    first.update({"home_starter": "p1", "away_starter": "p2"})
+    second = _match("2024-04-06", "a", "b", 3, 4, sport="baseball")
+    second.update({"home_starter": "p1", "away_starter": "p3"})
+    rows = export.build_rows([first, second])
+    assert rows[1]["home_starter_rest"] == 5
+    assert rows[1]["home_starter_win_rate"] == 1.0
+    assert rows[1]["away_starter_win_rate"] is None
+
+
+def test_nfl_rest_and_weather_fields():
+    game = _match("2024-09-08", "a", "b", 24, 17, sport="americanfootball")
+    game.update(
+        {
+            "home_rest": 10,
+            "away_rest": 4,
+            "div_game": 1,
+            "roof_dome": 1,
+            "surface_grass": 0,
+            "temp_f": 72,
+            "wind_mph": 8,
+        }
+    )
+    row = export.build_rows([game])[0]
+    assert row["rest_diff"] == 6
+    assert row["div_game"] == 1
+    assert row["roof_dome"] == 1
+    assert row["temp_f"] == 72

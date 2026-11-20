@@ -7,7 +7,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, VotingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
@@ -102,6 +102,27 @@ def main() -> int:
             ),
             "logistic": Pipeline(
                 [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
+            ),
+            "blend": VotingClassifier(
+                estimators=[
+                    (
+                        "logistic",
+                        Pipeline(
+                            [("scale", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=2000))]
+                        ),
+                    ),
+                    (
+                        "gbm",
+                        HistGradientBoostingClassifier(
+                            max_iter=300,
+                            learning_rate=0.05,
+                            max_leaf_nodes=15,
+                            min_samples_leaf=40,
+                            random_state=42,
+                        ),
+                    ),
+                ],
+                voting="soft",
             ),
         }
         best_name, best_model, best_loss, report = None, None, float("inf"), {}
