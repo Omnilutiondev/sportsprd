@@ -4,6 +4,19 @@ Date amended: 2026-11-20
 Supersedes: the 2026-11-19 Kaggle Multi-Sport Research Program plan
 Status: active
 
+## 0. Status 2026-11-20
+
+- Source audit: football-data.co.uk conditional; Retrosheet, nflverse, NBA Stats
+  and ESPN rugby cleared; handball blocked (no keyless bulk history).
+- Exports: soccer 144,042 rows, baseball 61,628, NFL 7,411, basketball 33,400,
+  rugby 5,505; season-based walk-forward splits, leakage test, manifest hashes.
+- Kaggle: private `omnilution01/sportsprd-multisport-v2` created and versioned;
+  per-sport GBM kernel complete.
+- Result: soccer beats Elo by 0.0010 log loss, CI [−0.0020, −0.0001], slope
+  1.004; basketball by 0.0051, CI [−0.0087, −0.0015], slope 1.074 — both
+  promotion candidates. Baseball and NFL show no gain and are rejected.
+- Next: rugby file and version update, weekly automation and quota guard.
+
 ## 1. What changed
 
 The original plan assumed every new sport needed a production adapter before it
@@ -107,6 +120,24 @@ compressed.
 - Sessions under 6 hours; dataset target under 2 GB.
 - GitHub Actions stays CI-only.
 - ClodHost runs the export and control loop only; no heavy training.
+
+## 8A. Promotion packet — soccer and basketball
+
+Both sports clear the pre-registered gate on the Kaggle holdout:
+
+| Sport | GBM log loss | Elo log loss | Paired-bootstrap 95% CI | Calibration slope |
+|---|---:|---:|---|---:|
+| Soccer | 0.6363 | 0.6373 | [−0.0020, −0.0001] | 1.004 |
+| Basketball | 0.6170 | 0.6221 | [−0.0087, −0.0015] | 1.074 |
+
+The soccer gain is small (0.0010) and sits at the edge of the interval, so it
+needs a second holdout before any adapter work. Basketball has the stronger
+effect (0.0051). Neither has a production adapter, board or served model; this
+packet is evidence for approval, not a deployment. Baseball and the NFL remain
+rejected on the same gate.
+
+Required before promotion: human approval, a production adapter, a live
+calibration window, and the normal champion/challenger gate.
 
 ## 9. Rules
 

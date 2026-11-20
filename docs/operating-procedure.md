@@ -61,9 +61,9 @@ Kaggle research sources (bulk history, private dataset only; not live app feeds)
 | football-data.co.uk | Soccer | free CSV per league/season | No explicit licence; site states copyright/all rights reserved with a liability disclaimer | Conditional: private derived features only, attribution, no odds columns, no redistribution assumption. 20 divisions, 2000–2025, ~400 files. |
 | Retrosheet game logs | Baseball | free ZIP per season | Retrosheet notice permits use and redistribution with an attribution statement | Cleared: 2000–2025, ~2,430 games/season, scores and home/away in fixed columns. |
 | nflverse data releases (`schedules`) | American football | free CSV on GitHub releases | CC BY 4.0 | Cleared: 7,548 games 1999–2026 incl. playoffs; drop all moneyline/spread/total columns. |
-| NBA Stats via `nba_api` | Basketball | free JSON/CSV | Non-commercial; rate limits | Pending audit. |
-| rugbyAPI / API-Sports Rugby | Rugby | free-tier key | Attribution; coverage varies | Pending audit. |
-| API-Sports Handball / EHF | Handball | free-tier key | Free-tier limits; thinnest coverage | Pending audit. |
+| NBA Stats via `nba_api` | Basketball | free JSON/CSV | Non-commercial; rate limits | Cleared for private research: 2000–2026 regular season and playoffs, 2 rows/game, ~1s between calls. |
+| ESPN public scoreboard (rugby) | Rugby | free, no key | Unofficial public API; attribution; research use | Cleared: 9 union competitions (URC, Premiership, Top 14, Champions/Challenge Cup, Super Rugby Pacific, Six Nations, Rugby Championship, World Cup), monthly queries 2018–2026. |
+| API-Sports Handball / EHF | Handball | free-tier key | Free tiers expose ~7 days of history; bulk history needs a paid plan | Blocked: no keyless bulk source; needs a user-provided key or paid plan. |
 
 Bulk research files are normalized event rows and derived pre-match features
 only; no raw provider dump is uploaded, and the Kaggle dataset stays private.
@@ -121,6 +121,7 @@ Blocked or unusable at time of writing:
 | DailyFaceoff projected lines and starting goalies | 6 h | Data Engineer |
 | Challenger diagnostics and model monitor windows | 1 h | MLOps |
 | Internal closing snapshots (hockey/tennis, mode-gated) | 5 min | MLOps |
+| Kaggle dataset refresh and GBM kernel (only on hash change; six-day guard) | weekly Sun 05:20 | Research Pod |
 | Evidence-backed context signals (mode-gated) | 2 h | AI/Search Engineer |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |

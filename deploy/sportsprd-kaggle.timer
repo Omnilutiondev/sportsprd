@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly sportsprd Kaggle dataset refresh
+
+[Timer]
+OnCalendar=Sun 05:20
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

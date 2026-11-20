@@ -127,7 +127,7 @@ def evaluate(sport):
 
 def main():
     results = []
-    for sport in ("soccer", "baseball", "americanfootball"):
+    for sport in ("soccer", "baseball", "americanfootball", "basketball", "rugby"):
         result = evaluate(sport)
         results.append(result)
         print(json.dumps(result, indent=2))

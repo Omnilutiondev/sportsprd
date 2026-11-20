@@ -1,0 +1,10 @@
+[Unit]
+Description=sportsprd weekly Kaggle dataset refresh and GBM kernel
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/sports-prediction
+ExecStart=/opt/sports-prediction/scripts/kaggle_weekly.sh
+Nice=10

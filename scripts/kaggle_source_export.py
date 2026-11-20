@@ -11,17 +11,20 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import sys
+import time
 import zipfile
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
 
 import requests
 
 OUT = Path("/tmp/kaggle-multisport-v2")
-CACHE = Path("/tmp/kaggle-source-cache")
+CACHE = Path(os.environ.get("KAGGLE_SOURCE_CACHE", "/tmp/kaggle-source-cache"))
 TIMEOUT = 60
 
 SOCCER_BASE = "https://www.football-data.co.uk/mmz4281/{season}/{division}.csv"
@@ -55,6 +58,23 @@ MLB_ALIASES = {"MON": "WAS", "FLO": "MIA", "OAK": "ATH"}
 
 NFL_URL = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
 NFL_ALIASES = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
+
+NBA_SEASONS = [f"{year}-{(year + 1) % 100:02d}" for year in range(2000, 2026)]
+NBA_ALIASES = {"CHH": "CHA", "NJN": "BKN", "NOH": "NOP", "NOK": "NOP", "SEA": "OKC", "VAN": "MEM"}
+
+ESPN_RUGBY = "https://site.api.espn.com/apis/site/v2/sports/rugby/{league}/scoreboard?dates={month}"
+RUGBY_LEAGUES = {
+    "270557": ("United Rugby Championship", "Europe"),
+    "267979": ("Premiership Rugby", "England"),
+    "270559": ("Top 14", "France"),
+    "271937": ("Champions Cup", "Europe"),
+    "272073": ("Challenge Cup", "Europe"),
+    "242041": ("Super Rugby Pacific", "Oceania"),
+    "180659": ("Six Nations", "Europe"),
+    "244293": ("Rugby Championship", "International"),
+    "164205": ("Rugby World Cup", "International"),
+}
+RUGBY_YEARS = range(2018, 2027)
 
 FIELDS = [
     "event_id",
@@ -227,10 +247,151 @@ def nfl_matches(session: requests.Session) -> list[dict]:
     return matches
 
 
+def basketball_matches(session: requests.Session) -> list[dict]:
+    from nba_api.stats.endpoints import leaguegamelog
+
+    matches = []
+    for season in NBA_SEASONS:
+        for season_type, league in (("Regular Season", "NBA"), ("Playoffs", "NBA Playoffs")):
+            tag = "reg" if league == "NBA" else "post"
+            path = CACHE / "basketball" / f"{season}_{tag}.csv"
+            if not path.exists():
+                frame = leaguegamelog.LeagueGameLog(
+                    season=season,
+                    season_type_all_star=season_type,
+                    timeout=TIMEOUT,
+                ).get_data_frames()[0]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                frame.to_csv(path, index=False)
+                time.sleep(1.0)
+            games: dict[str, dict] = {}
+            for row in csv.DictReader(path.open(encoding="utf-8")):
+                game = games.setdefault(row["GAME_ID"], {})
+                side = "home" if " vs. " in row["MATCHUP"] else "away"
+                game[side] = row
+            for game_id, sides in games.items():
+                if "home" not in sides or "away" not in sides:
+                    continue
+                played = _parse_date(sides["home"].get("GAME_DATE", ""))
+                if not played:
+                    continue
+                try:
+                    home_score = int(sides["home"]["PTS"])
+                    away_score = int(sides["away"]["PTS"])
+                except (KeyError, ValueError):
+                    continue
+                home = sides["home"]["TEAM_ABBREVIATION"].strip()
+                away = sides["away"]["TEAM_ABBREVIATION"].strip()
+                matches.append(
+                    {
+                        "event_id": f"nba-{game_id}",
+                        "sport": "basketball",
+                        "league": league,
+                        "country": "USA",
+                        "date": played,
+                        "season": season,
+                        "home_team": home,
+                        "away_team": away,
+                        "home_team_id": f"nba-{_slug(NBA_ALIASES.get(home, home))}",
+                        "away_team_id": f"nba-{_slug(NBA_ALIASES.get(away, away))}",
+                        "home_score": home_score,
+                        "away_score": away_score,
+                        "neutral_site": 0,
+                    }
+                )
+    return matches
+
+
+def _fetch(url: str, path: Path, session: requests.Session) -> None:
+    if path.exists():
+        return
+    try:
+        resp = session.get(url, timeout=TIMEOUT)
+    except requests.RequestException:
+        return
+    if resp.status_code == 200:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(resp.content)
+
+
+def rugby_matches(session: requests.Session) -> list[dict]:
+    jobs = []
+    for league_id in RUGBY_LEAGUES:
+        for year in RUGBY_YEARS:
+            for month in range(1, 13):
+                stamp = f"{year}{month:02d}"
+                path = CACHE / "rugby" / f"{league_id}_{stamp}.json"
+                if not path.exists():
+                    url = ESPN_RUGBY.format(league=league_id, month=stamp)
+                    jobs.append((url, path))
+    session.mount(
+        "https://",
+        requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16),
+    )
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(lambda job: _fetch(job[0], job[1], session), jobs))
+
+    matches = []
+    for league_id, (league, country) in RUGBY_LEAGUES.items():
+        for year in RUGBY_YEARS:
+            for month in range(1, 13):
+                stamp = f"{year}{month:02d}"
+                path = CACHE / "rugby" / f"{league_id}_{stamp}.json"
+                if not path.exists():
+                    continue
+                try:
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                except json.JSONDecodeError:
+                    continue
+                for event in payload.get("events", []):
+                    competition = (event.get("competitions") or [{}])[0]
+                    if not competition.get("status", {}).get("type", {}).get("completed"):
+                        continue
+                    sides = {}
+                    for competitor in competition.get("competitors", []):
+                        side = competitor.get("homeAway")
+                        score = competitor.get("score")
+                        team = (competitor.get("team") or {}).get("displayName", "").strip()
+                        if side not in ("home", "away") or not team or score in (None, ""):
+                            continue
+                        try:
+                            sides[side] = (team, int(score))
+                        except (TypeError, ValueError):
+                            continue
+                    if "home" not in sides or "away" not in sides:
+                        continue
+                    played = _parse_date((event.get("date") or "")[:10])
+                    if not played:
+                        continue
+                    home, home_score = sides["home"]
+                    away, away_score = sides["away"]
+                    season = str((event.get("season") or {}).get("year") or played.year)
+                    matches.append(
+                        {
+                            "event_id": f"espn-rugby-{event.get('id')}",
+                            "sport": "rugby",
+                            "league": league,
+                            "country": country,
+                            "date": played,
+                            "season": season,
+                            "home_team": home,
+                            "away_team": away,
+                            "home_team_id": f"rugby-{_slug(home)}",
+                            "away_team_id": f"rugby-{_slug(away)}",
+                            "home_score": home_score,
+                            "away_score": away_score,
+                            "neutral_site": int(bool(competition.get("neutralSite"))),
+                        }
+                    )
+    return matches
+
+
 SPORT_CONFIG = {
     "soccer": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
     "baseball": {"hfa": 24.0, "k": 4.0, "draws": False, "cut": (2022, 2023)},
     "americanfootball": {"hfa": 55.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
+    "basketball": {"hfa": 70.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
+    "rugby": {"hfa": 60.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
 }
 
 
@@ -409,6 +570,16 @@ def write_dataset(rows: list[dict], out: Path) -> dict:
             "source_url": NFL_URL,
             "licence": "CC BY 4.0",
         },
+        "basketball": {
+            "source": "NBA Stats via nba_api",
+            "source_url": "https://www.nba.com/stats",
+            "licence": "NBA Stats terms: non-commercial research use; attribution",
+        },
+        "rugby": {
+            "source": "ESPN public scoreboard",
+            "source_url": "https://site.api.espn.com/apis/site/v2/sports/rugby",
+            "licence": "ESPN public API: free, unofficial; attribution; research use only",
+        },
     }
     by_sport: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
@@ -481,7 +652,11 @@ def write_dataset(rows: list[dict], out: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sport", choices=["soccer", "baseball", "americanfootball", "all"], default="all")
+    parser.add_argument(
+        "--sport",
+        choices=["soccer", "baseball", "americanfootball", "basketball", "rugby", "all"],
+        default="all",
+    )
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
 
@@ -494,6 +669,10 @@ def main() -> int:
         matches += baseball_matches(session)
     if args.sport in ("americanfootball", "all"):
         matches += nfl_matches(session)
+    if args.sport in ("basketball", "all"):
+        matches += basketball_matches(session)
+    if args.sport in ("rugby", "all"):
+        matches += rugby_matches(session)
 
     rows = build_rows(matches)
     problems = validate(rows)

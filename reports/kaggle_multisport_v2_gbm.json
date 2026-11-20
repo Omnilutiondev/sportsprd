@@ -1,0 +1,184 @@
+[
+  {
+    "sport": "soccer",
+    "rows": {
+      "train": 114526,
+      "val": 7470,
+      "test": 22046
+    },
+    "test_home_rate": 0.4332,
+    "train_home_rate": 0.447,
+    "log_loss": {
+      "constant": 0.6846,
+      "elo": 0.6373,
+      "gbm": 0.6363
+    },
+    "brier": {
+      "constant": 0.2457,
+      "elo": 0.2237,
+      "gbm": 0.2232
+    },
+    "auc": {
+      "elo": 0.6674,
+      "gbm": 0.6688
+    },
+    "val_log_loss": {
+      "elo": 0.6367,
+      "gbm": 0.6368
+    },
+    "calibration_slope": {
+      "elo": 1.012,
+      "gbm": 1.004
+    },
+    "calibration_intercept": -0.062,
+    "gbm_minus_elo_log_loss_ci95": [
+      -0.002,
+      -0.0001
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.052,
+      -0.0443
+    ],
+    "test_seasons": [
+      "2023-2024",
+      "2024-2025",
+      "2025-2026"
+    ]
+  },
+  {
+    "sport": "baseball",
+    "rows": {
+      "train": 54339,
+      "val": 2430,
+      "test": 4859
+    },
+    "test_home_rate": 0.5322,
+    "train_home_rate": 0.5389,
+    "log_loss": {
+      "constant": 0.6912,
+      "elo": 0.6803,
+      "gbm": 0.6816
+    },
+    "brier": {
+      "constant": 0.249,
+      "elo": 0.2437,
+      "gbm": 0.2443
+    },
+    "auc": {
+      "elo": 0.5814,
+      "gbm": 0.5783
+    },
+    "val_log_loss": {
+      "elo": 0.6834,
+      "gbm": 0.6843
+    },
+    "calibration_slope": {
+      "elo": 0.963,
+      "gbm": 0.973
+    },
+    "calibration_intercept": -0.02,
+    "gbm_minus_elo_log_loss_ci95": [
+      -0.0002,
+      0.0028
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.0137,
+      -0.0054
+    ],
+    "test_seasons": [
+      "2024",
+      "2025"
+    ]
+  },
+  {
+    "sport": "americanfootball",
+    "rows": {
+      "train": 6407,
+      "val": 285,
+      "test": 719
+    },
+    "test_home_rate": 0.5285,
+    "train_home_rate": 0.5663,
+    "log_loss": {
+      "constant": 0.6944,
+      "elo": 0.6428,
+      "gbm": 0.6396
+    },
+    "brier": {
+      "constant": 0.2506,
+      "elo": 0.2259,
+      "gbm": 0.2239
+    },
+    "auc": {
+      "elo": 0.6849,
+      "gbm": 0.6926
+    },
+    "val_log_loss": {
+      "elo": 0.6625,
+      "gbm": 0.6793
+    },
+    "calibration_slope": {
+      "elo": 1.133,
+      "gbm": 0.781
+    },
+    "calibration_intercept": -0.149,
+    "gbm_minus_elo_log_loss_ci95": [
+      -0.0255,
+      0.0206
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.0851,
+      -0.0252
+    ],
+    "test_seasons": [
+      "2024",
+      "2025",
+      "2026"
+    ]
+  },
+  {
+    "sport": "basketball",
+    "rows": {
+      "train": 29469,
+      "val": 1312,
+      "test": 2619
+    },
+    "test_home_rate": 0.5502,
+    "train_home_rate": 0.592,
+    "log_loss": {
+      "constant": 0.6917,
+      "elo": 0.6221,
+      "gbm": 0.617
+    },
+    "brier": {
+      "constant": 0.2492,
+      "elo": 0.2163,
+      "gbm": 0.214
+    },
+    "auc": {
+      "elo": 0.7095,
+      "gbm": 0.7173
+    },
+    "val_log_loss": {
+      "elo": 0.6197,
+      "gbm": 0.6218
+    },
+    "calibration_slope": {
+      "elo": 1.024,
+      "gbm": 1.074
+    },
+    "calibration_intercept": -0.215,
+    "gbm_minus_elo_log_loss_ci95": [
+      -0.0087,
+      -0.0015
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.0873,
+      -0.0614
+    ],
+    "test_seasons": [
+      "2024-25",
+      "2025-26"
+    ]
+  }
+]
