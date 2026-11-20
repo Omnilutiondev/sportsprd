@@ -58,6 +58,17 @@ def _sides(event: dict) -> tuple[dict | None, dict | None]:
     return home, away
 
 
+def _set_detail(score: dict) -> str | None:
+    home = score.get("score_home_by_period") or []
+    away = score.get("score_away_by_period") or []
+    tokens = []
+    for home_games, away_games in zip(home, away):
+        if home_games is None or away_games is None:
+            continue
+        tokens.append(f"{int(home_games)}-{int(away_games)}")
+    return " ".join(tokens) or None
+
+
 def _duplicate(conn, home_id: str, away_id: str, start: datetime) -> bool:
     for row in conn.execute(
         "SELECT home_team_id, away_team_id, start_time_utc FROM events "
@@ -129,17 +140,23 @@ def refresh(conn, days: int = 1, days_back: int = 2) -> dict:
                         home_score, away_score = 1, 0
                     elif score.get("winner_away"):
                         home_score, away_score = 0, 1
+                detail = _set_detail(score) if final else None
 
                 event_id = f"rundown-{event.get('event_id')}"
                 existing = conn.execute(
-                    "SELECT is_final, home_score, away_score, start_time_utc FROM events WHERE id = ?",
+                    "SELECT is_final, home_score, away_score, start_time_utc, score_detail FROM events WHERE id = ?",
                     (event_id,),
                 ).fetchone()
                 if existing:
                     if final and home_score is not None:
+                        missing_detail = detail is not None and (
+                            not existing["score_detail"]
+                            or existing["score_detail"].startswith("{")
+                        )
                         changed = (
                             existing["home_score"] != home_score
                             or existing["away_score"] != away_score
+                            or missing_detail
                         )
                         if existing["is_final"] and not changed:
                             skipped += 1
@@ -151,7 +168,8 @@ def refresh(conn, days: int = 1, days_back: int = 2) -> dict:
                                 home_score,
                                 away_score,
                                 "final",
-                                json.dumps({"source": SOURCE, "status": status}),
+                                detail
+                                or json.dumps({"source": SOURCE, "status": status}),
                                 now,
                                 event_id,
                             ),
@@ -204,7 +222,7 @@ def refresh(conn, days: int = 1, days_back: int = 2) -> dict:
                         1 if final else 0,
                         home_score,
                         away_score,
-                        json.dumps({"source": SOURCE, "status": status})
+                        (detail or json.dumps({"source": SOURCE, "status": status}))
                         if final
                         else None,
                         SOURCE,

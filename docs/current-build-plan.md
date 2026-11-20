@@ -81,7 +81,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 1. **Esports props (Phase 2)** — Dota 2 map/kill/objective markets. Separate project; needs per-map OpenDota detail, labels, sample and calibration gates.
 2. **Totals promotion** — either promote totals after a passing gate or keep the board copy as win estimates. The copy currently says win estimates because totals are shadow.
-3. **Result-source coverage** — the Run Pod retries Liiga/SHL/DEL and Dota results every 6 hours and abandons unresolved rows after 7 days; the remaining gap is tennis finals without set detail.
+3. **Result-source coverage** — the Run Pod retries Liiga/SHL/DEL and Dota results every 6 hours and abandons unresolved rows after 7 days. TheRundown period arrays now populate tennis set detail, so the tennis set-detail gap is closed.
 
 ### Optional / deferred
 

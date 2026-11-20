@@ -87,6 +87,37 @@ def test_refresh_settles_finished_event(conn, monkeypatch):
     assert json.loads(row["score_detail"])["status"] == "STATUS_FINAL"
 
 
+def test_set_detail_uses_period_games():
+    assert therundown._set_detail(
+        {"score_home_by_period": [6, 4, 7], "score_away_by_period": [3, 6, 5]}
+    ) == "6-3 4-6 7-5"
+    assert therundown._set_detail({"score_home_by_period": [], "score_away_by_period": []}) is None
+    assert therundown._set_detail({"score_home_by_period": [6, None], "score_away_by_period": [3, 4]}) == "6-3"
+
+
+def test_refresh_stores_period_scores_as_set_detail(conn, monkeypatch):
+    _seed_players(conn)
+    monkeypatch.setattr(therundown, "configured", lambda: True)
+    scheduled = _event("e4", "Jannik Sinner", "Carlos Alcaraz")
+    monkeypatch.setattr(
+        therundown, "_events", lambda sport_id, day: [scheduled] if sport_id == 38 else []
+    )
+    therundown.refresh(conn, days=0)
+
+    final = _event("e4", "Jannik Sinner", "Carlos Alcaraz", status="STATUS_FINAL", winner_home=1)
+    final["score"].update(
+        {"score_home_by_period": [6, 4, 7], "score_away_by_period": [3, 6, 5]}
+    )
+    monkeypatch.setattr(
+        therundown, "_events", lambda sport_id, day: [final] if sport_id == 38 else []
+    )
+    result = therundown.refresh(conn, days=0)
+
+    assert result["updated"] == 1
+    row = conn.execute("SELECT score_detail FROM events WHERE id = 'rundown-e4'").fetchone()
+    assert row["score_detail"] == "6-3 4-6 7-5"
+
+
 def test_refresh_skips_match_already_ingested_from_odds_feed(conn, monkeypatch):
     _seed_players(conn)
     now = db.utcnow()

@@ -37,7 +37,7 @@ that file still apply.
 | Natural Stat Trick | advanced 5v5 and special-teams metrics | free web; Cloudflare 403 | on demand | future advanced hockey checks |
 | Hockey Reference | historical team/player tables and splits | free web | on demand | historical splits |
 | The Odds API | internal market snapshots (h2h, spreads, totals) | key, free tier | 12 h | **no prices**; directional market signal only |
-| TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores |
+| TheRundown | tennis fixtures and results | key, free tier | 6 h | fixtures, scores, per-set games |
 | Live Tennis API | tennis tournament geography and recent results | key, free tier | 24 h | host city/country, gap fill |
 | Sackmann tennis archive | results, surface, duration, round, entries, serve stats, handedness | free, CC BY-NC-SA 4.0 | on re-ingest | surface/Elo/serve/fatigue checks |
 | Tennis Abstract | ace-based court-speed ratings | free web, browser fetch | 24 h | court-speed check |
@@ -314,6 +314,10 @@ from accumulating between feature builds.
 - Tennis court speed is populated from Tennis Abstract for tour-level events and
   feeds the conditions factor. Challenger and WTA-only venues may not appear.
   Unforced-error data is not in the Sackmann archive.
+- TheRundown's daily event payload carries `score_home_by_period` and
+  `score_away_by_period`; the adapter stores them as a home-first set string
+  (for example `6-3 4-6 7-5`). Recent finals therefore have set detail even when
+  the Sackmann archive has not published that month.
 - Dota 2 side, patch, objective, economy and hero-ban checks are populated from
   OpenDota match details. Ping and LAN/online signals have no reliable feed.
 - Public-sentiment and scrim-rumour signals have no reliable feed.
