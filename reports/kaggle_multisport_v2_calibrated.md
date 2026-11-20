@@ -1,6 +1,6 @@
 # sportsprd multisport v2 — calibrated experiment
 
-Walk-forward split; test seasons only. Calibration fitted on validation.
+Walk-forward split; test seasons only. Calibration fitted on expanding out-of-fold train+validation predictions.
 
 | Sport | Model | Cal | Features | Test LL | Elo LL | Δ CI95 | Brier | Acc@0.5 | Acc@T | T | Slope |
 |---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
