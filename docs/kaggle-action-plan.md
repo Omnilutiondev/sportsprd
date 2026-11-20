@@ -13,10 +13,11 @@ Status: active
   manifest hashes.
 - Kaggle: private `omnilution01/sportsprd-multisport-v2` created and versioned;
   per-sport GBM kernel complete.
-- Result: soccer beats Elo by 0.0010 log loss, CI [−0.0020, −0.0001], slope
-  1.004; basketball by 0.0051, CI [−0.0087, −0.0015], slope 1.074 — both
-  promotion candidates. Baseball and NFL show no gain; rugby is materially
-  worse than Elo (0.6446 vs 0.5588, slope 0.406). All three are rejected.
+- Result: basketball beats Elo by 0.0051 log loss, CI [−0.0087, −0.0015], slope
+  1.074 — the only promotion candidate. Soccer's edge disappeared after the
+  Elo draw fix; baseball, NFL, rugby and handball show no gain (rugby is
+  materially worse than Elo). Factor and reasoning expansion is planned in
+  section 8B (EXP-21).
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -128,23 +129,63 @@ compressed.
 - GitHub Actions stays CI-only.
 - ClodHost runs the export and control loop only; no heavy training.
 
-## 8A. Promotion packet — soccer and basketball
+## 8A. Promotion packet — basketball
 
-Both sports clear the pre-registered gate on the Kaggle holdout:
+Basketball clears the pre-registered gate on the Kaggle holdout:
 
 | Sport | GBM log loss | Elo log loss | Paired-bootstrap 95% CI | Calibration slope |
 |---|---:|---:|---|---:|
-| Soccer | 0.6363 | 0.6373 | [−0.0020, −0.0001] | 1.004 |
 | Basketball | 0.6170 | 0.6221 | [−0.0087, −0.0015] | 1.074 |
 
-The soccer gain is small (0.0010) and sits at the edge of the interval, so it
-needs a second holdout before any adapter work. Basketball has the stronger
-effect (0.0051). Neither has a production adapter, board or served model; this
-packet is evidence for approval, not a deployment. Baseball, the NFL and rugby
-remain rejected on the same gate; rugby Elo alone is the stronger baseline.
+Soccer no longer clears the gate after the Elo draw fix (0.6361 vs 0.6362,
+CI [−0.0009, +0.0009]); its earlier edge was an artefact of treating draws as
+away wins. Handball's Elo is strong (AUC 0.768) but the shared features add
+nothing (0.5778 vs 0.5769). Baseball, the NFL and rugby remain rejected.
 
-Required before promotion: human approval, a production adapter, a live
-calibration window, and the normal champion/challenger gate.
+Basketball has no production adapter, board or served model; this packet is
+evidence for approval, not a deployment. Required before promotion: human
+approval, a production adapter, a live calibration window, and the normal
+champion/challenger gate.
+
+## 8B. Factor and reasoning expansion
+
+The app already exposes per-sport factors and a reasoning checklist, but the
+Kaggle contract currently carries only shared schedule/Elo/form features. The
+Research Pod will add sport-specific factor blocks in three tranches:
+
+1. **Schedule-derived (all sports, no new source):** back-to-back, three games
+   in four nights, road-trip length, fixture congestion, look-ahead spots, and
+   rest asymmetry. These are computable from the existing dates and home/away
+   flags and are leakage-safe by construction.
+2. **Sport-specific historical sources:** hockey goalie quality and 5v5 xG from
+   MoneyPuck; tennis surface record, handedness, match duration and head-to-head
+   from Sackmann; esports map/side/draft/economy and lineup continuity from
+   OpenDota; basketball pace and offensive/defensive ratings from NBA box
+   scores; handball venue, travel and European-cup congestion from HBL/EHF.
+3. **Reasoning as explanation, not input:** the reasoning checklist stays a
+   UI and audit layer. Only numeric, pre-match factor values enter the dataset.
+   Confirmation-dependent items (starting goalie, lineups) are not historical
+   and are excluded unless a dated source can be joined.
+
+Each block is pre-registered as an experiment and must beat the shared-feature
+GBM on the same walk-forward holdout with a paired-bootstrap interval excluding
+zero. Factor blocks that fail are recorded and dropped. Basketball is included
+in the same `sportsprd-multisport-v2` dataset and the same six-sport kernel as
+the rest; it is not a separate track.
+
+First Research Pod matrix:
+
+| Sport | In the dataset now | Historically available next | Not historical |
+|---|---|---|---|
+| Hockey | Elo, form, rest, matches | b2b, road 3-in-4, look-ahead, MoneyPuck xG and goalie quality, NHL PP/PK and shot volume | Confirmed starting goalie, line combinations |
+| Tennis | Not in v2; v1 has surface/Elo/form | Surface record, handedness, duration, H2H, defending points | Unforced errors, full court-speed history |
+| Volleyball | Elo, form, rest, matches | Home/away splits, NCAA serve and transition rates where archived | Setter/libero availability, historical heights |
+| Esports | Elo, form, rest, matches | OpenDota map/side/draft/economy, lineup continuity, LAN/online | Ping, scrim intent, confirmed rosters |
+| Basketball | Elo, form, rest, matches | Pace, offensive/defensive ratings, back-to-backs, travel | Confirmed lineups, injuries |
+| Handball | Elo, form, rest, matches | Venue/travel, European-cup congestion, attendance | Confirmed rosters |
+
+The reasoning checklist's text and status labels are not model inputs. Only a
+numeric value that was known before the match can enter a factor block.
 
 ## 9. Rules
 

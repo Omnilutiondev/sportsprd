@@ -86,6 +86,11 @@ def test_validate_flags_duplicates():
     assert any("duplicate event_id" in problem for problem in problems)
 
 
+def test_validate_accepts_historical_dates():
+    rows = export.build_rows([_match("1966-10-15", "a", "b", 20, 18, sport="handball")])
+    assert export.validate(rows) == []
+
+
 def test_coverage_tiers():
     assert export.coverage_tier(25000, 12) == "A"
     assert export.coverage_tier(6000, 6) == "B"

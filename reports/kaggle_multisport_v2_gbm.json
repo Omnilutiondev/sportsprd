@@ -10,34 +10,34 @@
     "train_home_rate": 0.447,
     "log_loss": {
       "constant": 0.6846,
-      "elo": 0.6373,
-      "gbm": 0.6363
+      "elo": 0.6362,
+      "gbm": 0.6361
     },
     "brier": {
       "constant": 0.2457,
-      "elo": 0.2237,
-      "gbm": 0.2232
+      "elo": 0.2231,
+      "gbm": 0.2231
     },
     "auc": {
-      "elo": 0.6674,
-      "gbm": 0.6688
+      "elo": 0.6695,
+      "gbm": 0.6691
     },
     "val_log_loss": {
-      "elo": 0.6367,
-      "gbm": 0.6368
+      "elo": 0.6359,
+      "gbm": 0.6358
     },
     "calibration_slope": {
-      "elo": 1.012,
-      "gbm": 1.004
+      "elo": 0.995,
+      "gbm": 0.984
     },
-    "calibration_intercept": -0.062,
+    "calibration_intercept": -0.064,
     "gbm_minus_elo_log_loss_ci95": [
-      -0.002,
-      -0.0001
+      -0.0009,
+      0.0009
     ],
     "gbm_minus_constant_log_loss_ci95": [
-      -0.052,
-      -0.0443
+      -0.0522,
+      -0.0444
     ],
     "test_seasons": [
       "2023-2024",
@@ -226,6 +226,56 @@
       "2025",
       "2026",
       "2027"
+    ]
+  },
+  {
+    "sport": "handball",
+    "rows": {
+      "train": 16359,
+      "val": 818,
+      "test": 2310
+    },
+    "test_home_rate": 0.5459,
+    "train_home_rate": 0.603,
+    "log_loss": {
+      "constant": 0.6957,
+      "elo": 0.5769,
+      "gbm": 0.5778
+    },
+    "brier": {
+      "constant": 0.2512,
+      "elo": 0.1976,
+      "gbm": 0.1976
+    },
+    "auc": {
+      "elo": 0.7684,
+      "gbm": 0.7647
+    },
+    "val_log_loss": {
+      "elo": 0.5852,
+      "gbm": 0.5911
+    },
+    "calibration_slope": {
+      "elo": 1.09,
+      "gbm": 1.007
+    },
+    "calibration_intercept": -0.263,
+    "gbm_minus_elo_log_loss_ci95": [
+      -0.0048,
+      0.0069
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.1358,
+      -0.1007
+    ],
+    "test_seasons": [
+      "2023-2024",
+      "2023-24",
+      "2024-2025",
+      "2024-25",
+      "2025-2026",
+      "2025-26",
+      "2026-27"
     ]
   }
 ]
