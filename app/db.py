@@ -10,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def utcnow() -> str:
@@ -225,6 +225,7 @@ def init_db(path: Path | None = None) -> None:
                 ("region", "TEXT"),
                 ("country", "TEXT"),
                 ("merged_into", "TEXT"),
+                ("title", "TEXT"),
             ):
                 if column not in event_columns:
                     conn.execute(f"ALTER TABLE events ADD COLUMN {column} {kind}")
@@ -280,6 +281,10 @@ def init_db(path: Path | None = None) -> None:
             current_version = int(row["v"] or 0) if row else 0
             if current_version < 9:
                 _fix_tennis_score_orientation(conn)
+            if current_version < 11:
+                conn.execute(
+                    "UPDATE events SET title = 'Dota 2' WHERE sport = 'esports' AND title IS NULL"
+                )
             if current_version < SCHEMA_VERSION:
                 conn.execute(
                     "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",

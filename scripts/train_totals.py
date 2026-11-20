@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import db  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.services import model_registry  # noqa: E402
+from app.services import model_registry, sport_profile  # noqa: E402
 from app.services.features import (  # noqa: E402
     TENNIS_TOTAL_FEATURES,
     TOTAL_FEATURES,
@@ -80,6 +80,9 @@ def metrics(y: np.ndarray, p: np.ndarray) -> dict:
 
 def build_rows(conn, sport: str) -> tuple[list[dict], list[str]]:
     events = [dict(r) for r in conn.execute("SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)).fetchall()]
+    titles = sport_profile.model_titles(sport)
+    if titles:
+        events = [e for e in events if (e.get("title") or "") in titles]
     if sport == "tennis":
         records = build_tennis_features(events)
         features = TENNIS_TOTAL_FEATURES

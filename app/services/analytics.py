@@ -262,6 +262,31 @@ def backtest(conn, sport: str, market: str = "moneyline") -> dict:
     return {"sport": sport, "market": market, **summary, "bins": bins}
 
 
+def _score_detail(conn, sport: str, cutoff: str) -> tuple[str, str]:
+    finals = conn.execute(
+        "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 AND start_time_utc >= ?",
+        (sport, cutoff),
+    ).fetchone()["n"]
+    if sport == "hockey":
+        detailed = conn.execute(
+            "SELECT COUNT(*) AS n FROM events e WHERE e.sport = 'hockey' AND e.is_final = 1 "
+            "AND e.start_time_utc >= ? AND (e.score_detail IS NOT NULL OR EXISTS ("
+            "SELECT 1 FROM hockey_game_stats h WHERE h.event_id = e.id AND h.period_scores IS NOT NULL))",
+            (cutoff,),
+        ).fetchone()["n"]
+    else:
+        detailed = conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 "
+            "AND start_time_utc >= ? AND score_detail IS NOT NULL",
+            (sport, cutoff),
+        ).fetchone()["n"]
+    ratio = (detailed / finals) if finals else 1.0
+    return (
+        "ok" if ratio >= 0.8 else "warn",
+        f"{detailed}/{finals} recent completed events with score detail",
+    )
+
+
 def data_quality(conn) -> dict:
     from ..services.model_registry import sha256_file
     from pathlib import Path
@@ -390,22 +415,7 @@ def data_quality(conn) -> dict:
         else:
             add(f"calibration_drift:{sport}", "ok", f"insufficient live settlements ({live.get('n', 0)})")
         recent_cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
-        finals = conn.execute(
-            "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 "
-            "AND start_time_utc >= ?",
-            (sport, recent_cutoff),
-        ).fetchone()["n"]
-        detailed = conn.execute(
-            "SELECT COUNT(*) AS n FROM events WHERE sport = ? AND is_final = 1 "
-            "AND start_time_utc >= ? AND score_detail IS NOT NULL",
-            (sport, recent_cutoff),
-        ).fetchone()["n"]
-        ratio = (detailed / finals) if finals else 1.0
-        add(
-            f"score_detail:{sport}",
-            "ok" if ratio >= 0.8 else "warn",
-            f"{detailed}/{finals} recent completed events with score detail",
-        )
+        add(f"score_detail:{sport}", *_score_detail(conn, sport, recent_cutoff))
 
     from . import runpod
 

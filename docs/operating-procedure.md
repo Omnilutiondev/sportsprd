@@ -50,7 +50,7 @@ that file still apply.
 | Liquipedia | Dota 2 upcoming fixtures | free, CC-BY-SA 3.0, rate-limited | 6 h | fixtures |
 | HLTV | CS2 results, rankings and match stats | browser fetch; Cloudflare | on demand | future CS2 checks |
 | Oracle's Elixir | LoL pro match CSVs | Cloudflare; GitHub mirrors | on demand | future LoL checks |
-| PandaScore | Dota 2 fixtures/results | key, free tier | 6 h | fixtures, results |
+| PandaScore | Dota 2, CS2 and LoL fixtures/results | key, free tier | 6 h | fixtures, results; titles partitioned |
 | Polymarket | event context | free web | on demand | **internal only**; prices never displayed |
 | Tavily / Firecrawl | event previews and news | keys, free tier | 12 h + on demand | cited source notes only |
 
@@ -252,6 +252,12 @@ are the interfaces each pod can rely on.
   from the account IDs in recent match details. The esports checklist adds a
   roster-continuity item; it stays unavailable until the 24-hour profile refresh
   has run for both teams.
+- PandaScore ingestion now covers Dota 2, CS2 and LoL. Every esports event stores
+  a `title`; CS2 and LoL teams are created with title-scoped ids and no prices are
+  stored. The esports profile lists `model_titles: ["Dota 2"]`, so predictions
+  and training stay on Dota 2 until a per-title model is registered. The CS2 and
+  LoL rows are dataset groundwork for the Kaggle multi-title work, not published
+  estimates.
 - `scripts/data_gap_report.py` records event coverage, missing fields, tennis
   stats gaps, label anomalies and advanced-fact freshness. The current known gap is
   tennis results after 2026-05-25: the upstream archive has not published newer

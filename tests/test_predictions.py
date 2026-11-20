@@ -84,6 +84,34 @@ def test_generate_skips_past_events(conn, tmp_path):
     assert conn.execute("SELECT COUNT(*) AS n FROM predictions").fetchone()["n"] == 0
 
 
+def test_generate_skips_esports_titles_without_a_model(conn, tmp_path):
+    now = db.utcnow()
+    start = (
+        (datetime.now(timezone.utc) + timedelta(days=1))
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    path = _artifact(tmp_path, 0.6)
+    with db.tx(conn):
+        for event_id, title in (("dota1", "Dota 2"), ("cs1", "CS2")):
+            conn.execute(
+                "INSERT INTO events (id, sport, league, title, season, start_time_utc, home_team_id, "
+                "away_team_id, status, is_final, source, ingested_at, updated_at) "
+                "VALUES (?, 'esports', ?, ?, '2026', ?, ?, ?, 'scheduled', 0, 'test', ?, ?)",
+                (event_id, title, title, start, f"{event_id}-h", f"{event_id}-a", now, now),
+            )
+        conn.execute(
+            "INSERT INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, "
+            "train_start, train_end, metrics_json, status) "
+            "VALUES ('v-es','esports','moneyline',?,?,?,?,?,'{}','active')",
+            (str(path), "0" * 64, now, "2020-01-01", "2026-01-01"),
+        )
+    predictions.generate(conn)
+    rows = conn.execute("SELECT event_id FROM predictions WHERE sport = 'esports'").fetchall()
+    assert {row["event_id"] for row in rows} == {"dota1"}
+
+
 def test_generate_without_active_model_is_a_noop(conn, tmp_path):
     result = predictions.generate(conn)
     assert result == {"created": 0, "reason": "no active models"}

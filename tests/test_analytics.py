@@ -17,6 +17,27 @@ def _insert(conn, rows):
         )
 
 
+def test_score_detail_counts_hockey_period_stats(conn):
+    now = db.utcnow()
+    start = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
+    with db.tx(conn):
+        conn.execute(
+            "INSERT INTO events (id, sport, league, start_time_utc, home_team_id, away_team_id, "
+            "status, is_final, source, ingested_at, updated_at) "
+            "VALUES ('h1','hockey','NHL',?,'a','b','final',1,'test',?,?)",
+            (start, now, now),
+        )
+        conn.execute(
+            "INSERT INTO hockey_game_stats (event_id, period_scores, source, updated_at) "
+            "VALUES ('h1','[{\"period\":1,\"home\":1,\"away\":0}]','test',?)",
+            (now,),
+        )
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
+    status, detail = analytics._score_detail(conn, "hockey", cutoff)
+    assert status == "ok"
+    assert detail == "1/1 recent completed events with score detail"
+
+
 def test_backtest_bins_use_selected_side_probability(conn):
     now = db.utcnow()
     rows = [

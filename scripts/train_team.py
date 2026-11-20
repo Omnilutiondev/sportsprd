@@ -71,6 +71,9 @@ def main() -> int:
                 "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
             ).fetchall()
         ]
+        titles = sport_profile.model_titles(sport)
+        if titles:
+            events = [e for e in events if (e.get("title") or "") in titles]
         structure = sport_profile.model_structure(sport)
         feature_names = (
             TEAM_ADVANCED_FEATURES if structure["features"] == "advanced" else TEAM_FEATURES

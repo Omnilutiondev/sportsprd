@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS events (
     id TEXT PRIMARY KEY,
     sport TEXT NOT NULL,
     league TEXT NOT NULL,
+    title TEXT,
     competition_id TEXT,
     region TEXT,
     country TEXT,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import numpy as np
@@ -92,6 +92,41 @@ def test_pandascore_match_helpers():
     assert pandascore._league(match) == "The International"
     assert pandascore._start(match) == datetime(2026, 11, 16, 12, tzinfo=timezone.utc)
     assert pandascore._start({"begin_at": "not-a-date"}) is None
+
+
+def test_pandascore_refresh_ingests_cs2_with_title_and_teams(conn, monkeypatch):
+    start = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat().replace("+00:00", "Z")
+    match = {
+        "id": 555,
+        "begin_at": start,
+        "number_of_games": 3,
+        "league": {"name": "ESL Pro League"},
+        "serie": {"full_name": "ESL Pro League Season 21"},
+        "opponents": [
+            {"opponent": {"id": 11, "name": "Team Alpha", "acronym": "TA"}},
+            {"opponent": {"id": 12, "name": "Team Beta", "acronym": "TB"}},
+        ],
+    }
+
+    def fake_get(path, params=None, timeout=25):
+        if path == "/csgo/matches/upcoming":
+            return [match]
+        return []
+
+    monkeypatch.setattr(pandascore, "configured", lambda: True)
+    monkeypatch.setattr(pandascore, "_get", fake_get)
+    result = pandascore.refresh(conn)
+
+    assert result["inserted"] == 1
+    event = conn.execute("SELECT * FROM events WHERE id = 'ps-csgo-555'").fetchone()
+    assert event["sport"] == "esports"
+    assert event["title"] == "CS2"
+    assert event["league"] == "ESL Pro League Season 21"
+    teams = {
+        row["id"]
+        for row in conn.execute("SELECT id FROM teams WHERE id LIKE 'ps-csgo-team-%'")
+    }
+    assert teams == {"ps-csgo-team-11", "ps-csgo-team-12"}
 
 
 def test_tennis_match_files_excludes_doubles_futures_and_old_years(tmp_path):

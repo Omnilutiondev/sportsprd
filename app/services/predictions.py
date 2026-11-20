@@ -10,7 +10,7 @@ import joblib
 
 from .. import db
 from ..adapters import subq
-from . import factors, live_calibration, prediction_diagnostics, reasoning
+from . import factors, live_calibration, prediction_diagnostics, reasoning, sport_profile
 from .common import parse_iso as _parse
 from ..config import settings
 from ..services import game
@@ -191,6 +191,9 @@ def generate(conn, horizon_days: int = 10) -> dict:
                 (sport,),
             ).fetchall()
         ]
+        titles = sport_profile.model_titles(sport)
+        if titles:
+            events = [e for e in events if (e.get("title") or "") in titles]
         event_by_id = {e["id"]: e for e in events}
         records = builder(events)
         upcoming = [

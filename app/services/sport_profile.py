@@ -86,6 +86,7 @@ PROFILES: dict[str, dict] = {
         "state_dynamics": {"reset": 0.20, "snowball": 0.85, "attrition": 0.30},
         "baseline_family": "elo",
         "market_available": False,
+        "model_titles": ["Dota 2"],
         "context_sources": ["pandascore", "opendota", "liquipedia", "hltv"],
         "calibration": {"mode": "legacy", "method": "isotonic"},
         "model_structure": {"features": "base", "time_decay": False, "half_life_days": 120},
@@ -234,6 +235,11 @@ def training_command(sport: str, market: str) -> dict | None:
     if market == "totals":
         return {"script": "train_totals.py", "args": ["--sport", sport]}
     return None
+
+
+def model_titles(sport: str) -> list[str]:
+    profile = PROFILES.get(sport)
+    return list((profile or {}).get("model_titles") or [])
 
 
 def cooldown_hours(sport: str) -> int:
