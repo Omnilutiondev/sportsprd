@@ -145,6 +145,18 @@ FIELDS = [
     "form_sot_diff",
     "form_corners_diff",
     "form_cards_diff",
+    "court_hard",
+    "court_clay",
+    "court_grass",
+    "court_carpet",
+    "surface_elo_diff",
+    "surface_elo_home",
+    "surface_elo_away",
+    "surface_matches_diff",
+    "surface_cold",
+    "home_left",
+    "away_left",
+    "left_diff",
 ]
 FEATURES = FIELDS[FIELDS.index("elo_diff"):]
 
@@ -639,7 +651,9 @@ def build_sport_matches(sports: list[str]) -> list[dict]:
         """
         select e.id, e.sport, e.league, e.season, e.start_time_utc,
                e.home_team_id, e.away_team_id, e.home_score, e.away_score,
-               e.country, e.title, th.name as home_name, ta.name as away_name
+               e.country, e.title, e.surface,
+               th.name as home_name, ta.name as away_name,
+               th.hand as home_hand, ta.hand as away_hand
         from events e
         join teams th on th.id = e.home_team_id
         join teams ta on ta.id = e.away_team_id
@@ -674,6 +688,9 @@ def build_sport_matches(sports: list[str]) -> list[dict]:
             "home_score": int(row["home_score"]),
             "away_score": int(row["away_score"]),
             "neutral_site": sport == "tennis",
+            "surface": (row["surface"] or "").lower(),
+            "home_hand": row["home_hand"],
+            "away_hand": row["away_hand"],
         })
     return matches
 
@@ -730,6 +747,8 @@ def build_rows(matches: list[dict]) -> list[dict]:
         cfg = SPORT_CONFIG[sport]
         games.sort(key=lambda g: (g["date"], g["event_id"]))
         elo: dict[str, float] = defaultdict(lambda: 1500.0)
+        surface_elo: dict[tuple[str, str], float] = defaultdict(lambda: 1500.0)
+        surface_games: dict[tuple[str, str], int] = defaultdict(int)
         history: dict[str, list[tuple[float, float]]] = defaultdict(list)
         last_played: dict[str, date] = {}
         season_games: dict[str, int] = defaultdict(int)
@@ -827,6 +846,20 @@ def build_rows(matches: list[dict]) -> list[dict]:
                 result, target, elo_result = ("D", 0, 0.5) if cfg["draws"] else ("", 0, 0.0)
                 home_won = False
 
+            surface = (game.get("surface") or "").lower()
+            if surface:
+                s_elo_home = surface_elo[(home, surface)]
+                s_elo_away = surface_elo[(away, surface)]
+                s_games_home = surface_games[(home, surface)]
+                s_games_away = surface_games[(away, surface)]
+            else:
+                s_elo_home = s_elo_away = None
+                s_games_home = s_games_away = None
+            home_hand = (game.get("home_hand") or "").upper()
+            away_hand = (game.get("away_hand") or "").upper()
+            home_left = 1 if home_hand == "L" else 0 if home_hand == "R" else None
+            away_left = 1 if away_hand == "L" else 0 if away_hand == "R" else None
+
             rest_home = game.get("home_rest")
             rest_away = game.get("away_rest")
             rest_diff = (
@@ -913,6 +946,32 @@ def build_rows(matches: list[dict]) -> list[dict]:
                     if home_stats[5] is not None and away_stats[5] is not None
                     else None
                 ),
+                "court_hard": 1 if surface == "hard" else 0,
+                "court_clay": 1 if surface == "clay" else 0,
+                "court_grass": 1 if surface == "grass" else 0,
+                "court_carpet": 1 if surface in ("carpet", "indoor") else 0,
+                "surface_elo_diff": (
+                    round(s_elo_home - s_elo_away, 3)
+                    if s_elo_home is not None and s_elo_away is not None
+                    else None
+                ),
+                "surface_elo_home": round(s_elo_home, 3) if s_elo_home is not None else None,
+                "surface_elo_away": round(s_elo_away, 3) if s_elo_away is not None else None,
+                "surface_matches_diff": (
+                    s_games_home - s_games_away
+                    if s_games_home is not None and s_games_away is not None
+                    else None
+                ),
+                "surface_cold": (
+                    1 if s_games_home is not None and min(s_games_home, s_games_away) < 5 else 0
+                ),
+                "home_left": home_left,
+                "away_left": away_left,
+                "left_diff": (
+                    home_left - away_left
+                    if home_left is not None and away_left is not None
+                    else None
+                ),
             }
             rows.append(row)
 
@@ -972,6 +1031,11 @@ def build_rows(matches: list[dict]) -> list[dict]:
             change = cfg["k"] * margin * (elo_result - expected)
             elo[home] += change
             elo[away] -= change
+            if surface:
+                surface_elo[(home, surface)] += change
+                surface_elo[(away, surface)] -= change
+                surface_games[(home, surface)] += 1
+                surface_games[(away, surface)] += 1
 
     rows.sort(key=lambda r: (r["sport"], r["date"], r["event_id"]))
     return rows

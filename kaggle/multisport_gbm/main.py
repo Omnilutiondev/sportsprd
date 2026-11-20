@@ -135,6 +135,14 @@ def _score(y, p):
     }
 
 
+def _slope_coefficient(p, y):
+    if len(set(y)) < 2:
+        return None
+    fit = LogisticRegression(C=1e6, solver="lbfgs")
+    fit.fit(_logit(p).reshape(-1, 1), y)
+    return float(fit.coef_[0][0])
+
+
 def _bootstrap_delta(y, candidate, baseline, seed=42):
     rng = np.random.default_rng(seed)
     deltas = []
@@ -286,6 +294,7 @@ def _anomaly_experiment(train, val, test, features, y_train, y_val, y_test, base
     calibrator = fit_calibrator(oof_raw, oof_y, best_method)
 
     dev_model = clone(model).fit(dev[columns], y_dev)
+    val_cal = calibrator.predict(model.predict_proba(va[columns])[:, 1])
     test_cal = calibrator.predict(dev_model.predict_proba(te[columns])[:, 1])
     return {
         "flags": [c for c in tr.columns if c.startswith("anom_")],
@@ -294,6 +303,8 @@ def _anomaly_experiment(train, val, test, features, y_train, y_val, y_test, base
         "validation_log_loss": round(best_loss, 4),
         "test": _score(y_test, test_cal),
         "delta_ci95": _bootstrap_delta(y_test, test_cal, base_test_cal),
+        "_val_cal": val_cal,
+        "_test_cal": test_cal,
     }
 
 
@@ -470,6 +481,10 @@ def _tags(row, probability, outcome):
 
 def evaluate(sport):
     frame = pd.read_csv(f"{DATA}/{sport}.csv")
+    return _evaluate_frame(sport, frame)
+
+
+def _evaluate_frame(sport, frame):
     train = frame[frame["split"] == "train"]
     val = frame[frame["split"] == "val"]
     test = frame[frame["split"] == "test"].reset_index(drop=True)
@@ -510,6 +525,19 @@ def evaluate(sport):
     dev_model = clone(model).fit(x_dev, y_dev)
     test_raw = dev_model.predict_proba(test[features])[:, 1]
     test_cal = calibrator.predict(test_raw)
+    check_slope = (
+        _slope_coefficient(calibrator.predict(oof_raw[check_idx]), oof_y[check_idx])
+        if len(check_idx) >= 30
+        else None
+    )
+    oof_slope = check_slope if check_slope is not None else _slope_coefficient(
+        calibrator.predict(oof_raw), oof_y
+    )
+    test_slope = (
+        _sigmoid(_logit(test_cal) * oof_slope)
+        if oof_slope is not None and oof_slope > 0
+        else test_cal
+    )
     threshold, val_acc = _best_threshold(y_val, calibrator.predict(val_raw))
     test_acc_tuned = float(np.mean((test_cal >= threshold).astype(int) == y_test))
 
@@ -527,6 +555,11 @@ def evaluate(sport):
     anomalies = _anomaly_experiment(
         train, val, test, features, y_train, y_val, y_test, test_cal
     )
+    anom_val = anomalies.pop("_val_cal")
+    anom_test = anomalies.pop("_test_cal")
+    anomalies["with_lean"] = _lean_experiment(
+        train, val, test, y_val, y_test, anom_val, anom_test
+    )
 
     return {
         "sport": sport,
@@ -541,6 +574,10 @@ def evaluate(sport):
         "elo": _score(y_test, elo_test),
         "threshold": {"value": round(threshold, 3), "validation_accuracy": round(val_acc, 4), "test_accuracy": round(test_acc_tuned, 4)},
         "calibrated_minus_elo_ci95": _bootstrap_delta(y_test, test_cal, elo_test),
+        "slope_constrained": {
+            "oof_slope": round(oof_slope, 3) if oof_slope is not None else None,
+            "test": _score(y_test, test_slope),
+        },
         "lean": lean,
         "anomalies": anomalies,
         "review": review,
@@ -676,6 +713,20 @@ def evaluate_soccer_three_way(binary_log_loss):
     }
 
 
+def evaluate_long_holdout(sport):
+    """Chronological 40/15/45 split; the last 45% is a longer test than the default."""
+    frame = pd.read_csv(f"{DATA}/{sport}.csv").sort_values(["date", "event_id"]).reset_index(drop=True)
+    n = len(frame)
+    train_end = int(n * 0.40)
+    val_end = int(n * 0.55)
+    frame["split"] = np.array(
+        ["train"] * train_end + ["val"] * (val_end - train_end) + ["test"] * (n - val_end)
+    )
+    result = _evaluate_frame(sport, frame)
+    result.pop("review", None)
+    return result
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     results = []
@@ -700,6 +751,32 @@ def main():
         json.dump(reviews, handle, indent=2)
     with open(f"{OUT}/post_event_review.md", "w") as handle:
         handle.write("\n".join(_review_markdown(reviews)) + "\n")
+
+    long_holdouts = {}
+    for sport in ("esports_dota2", "esports_cs2", "esports_lol"):
+        if os.path.exists(f"{DATA}/{sport}.csv"):
+            long_holdouts[sport] = evaluate_long_holdout(sport)
+    with open(f"{OUT}/long_holdout_esports.json", "w") as handle:
+        json.dump(long_holdouts, handle, indent=2)
+    long_lines = [
+        "# Esports long holdout",
+        "",
+        "Train before 2026-01-01, validation January-March 2026, test April-November 2026.",
+        "",
+        "| Sport | Test rows | Model | Test LL | Elo LL | Δ CI95 | Slope | Constrained LL | Constrained slope |",
+        "|---|---:|---|---:|---:|---|---:|---:|---:|",
+    ]
+    for sport, r in long_holdouts.items():
+        ci = r["calibrated_minus_elo_ci95"]
+        long_lines.append(
+            f"| {sport} | {r['rows']['test']} | {r['selected_model']} | "
+            f"{r['test_calibrated']['log_loss']} | {r['elo']['log_loss']} | "
+            f"[{ci[0]}, {ci[1]}] | {r['test_calibrated']['calibration_slope']} | "
+            f"{r['slope_constrained']['test']['log_loss']} | "
+            f"{r['slope_constrained']['test']['calibration_slope']} |"
+        )
+    with open(f"{OUT}/long_holdout_esports.md", "w") as handle:
+        handle.write("\n".join(long_lines) + "\n")
 
     soccer_binary = next(r["test_calibrated"]["log_loss"] for r in results if r["sport"] == "soccer")
     three_way = evaluate_soccer_three_way(soccer_binary)
@@ -806,6 +883,40 @@ def main():
         lines.append(
             f"| {r['sport']} | {anomaly['selected_model']} | {len(anomaly['flags'])} | "
             f"{anomaly['test']['log_loss']} | [{ci[0]}, {ci[1]}] |"
+        )
+    lines += [
+        "",
+        "## Combined lean + anomaly",
+        "",
+        "The lean layer is applied on top of the anomaly model's calibrated",
+        "probabilities. A negative delta means the combination beats anomalies alone.",
+        "",
+        "| Sport | Combined LL | Δ vs anomaly CI95 |",
+        "|---|---:|---|",
+    ]
+    for r in results:
+        combined = r["anomalies"]["with_lean"]
+        ci = combined["selected_delta_ci95"]
+        lines.append(
+            f"| {r['sport']} | {combined['selected_test']['log_loss']} | [{ci[0]}, {ci[1]}] |"
+        )
+    lines += [
+        "",
+        "## Slope-constrained calibration",
+        "",
+        "The calibrated probabilities are rescaled by the out-of-fold calibration",
+        "slope. This is the recommended fix where the served slope falls outside",
+        "0.8-1.2 (Dota 2, CS2, LoL).",
+        "",
+        "| Sport | OOF slope | Test LL | Constrained LL | Constrained slope |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for r in results:
+        constrained = r["slope_constrained"]
+        lines.append(
+            f"| {r['sport']} | {constrained['oof_slope']} | "
+            f"{r['test_calibrated']['log_loss']} | {constrained['test']['log_loss']} | "
+            f"{constrained['test']['calibration_slope']} |"
         )
     with open(f"{OUT}/multisport_gbm_results.md", "w") as handle:
         handle.write("\n".join(lines) + "\n")
