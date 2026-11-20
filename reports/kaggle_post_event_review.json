@@ -2021,111 +2021,97 @@
     "calibration_buckets": [
       {
         "bucket": "0-40",
-        "n": 2394,
-        "predicted": 0.2953,
-        "actual": 0.2623,
-        "gap": -0.033
+        "n": 2397,
+        "predicted": 0.2893,
+        "actual": 0.2557,
+        "gap": -0.0336
       },
       {
         "bucket": "40-50",
-        "n": 1397,
-        "predicted": 0.4451,
-        "actual": 0.4295,
-        "gap": -0.0156
+        "n": 1773,
+        "predicted": 0.4507,
+        "actual": 0.4422,
+        "gap": -0.0085
       },
       {
         "bucket": "50-60",
-        "n": 2725,
-        "predicted": 0.5333,
-        "actual": 0.5266,
-        "gap": -0.0067
+        "n": 2138,
+        "predicted": 0.5525,
+        "actual": 0.5295,
+        "gap": -0.023
       },
       {
         "bucket": "60-70",
-        "n": 1786,
-        "predicted": 0.6572,
-        "actual": 0.6579,
-        "gap": 0.0007
+        "n": 1588,
+        "predicted": 0.6448,
+        "actual": 0.6417,
+        "gap": -0.0031
       },
       {
         "bucket": "70-100",
-        "n": 770,
-        "predicted": 0.8132,
-        "actual": 0.8195,
-        "gap": 0.0063
+        "n": 1176,
+        "predicted": 0.7644,
+        "actual": 0.7832,
+        "gap": 0.0187
       }
     ],
     "segments": {
       "predicted_home": {
-        "n": 5281,
-        "accuracy": 0.6137,
-        "log_loss": 0.6412,
-        "brier": 0.2255
+        "n": 4902,
+        "accuracy": 0.6267,
+        "log_loss": 0.6359,
+        "brier": 0.223
       },
       "high_confidence": {
-        "n": 1901,
-        "accuracy": 0.8106,
-        "log_loss": 0.4727,
-        "brier": 0.1503
+        "n": 2322,
+        "accuracy": 0.7959,
+        "log_loss": 0.4941,
+        "brier": 0.159
       },
       "rest_uneven": {
         "n": 3308,
-        "accuracy": 0.6584,
-        "log_loss": 0.6098,
+        "accuracy": 0.6587,
+        "log_loss": 0.6103,
         "brier": 0.2117
       },
       "cold_start": {
         "n": 1393,
-        "accuracy": 0.6145,
-        "log_loss": 0.6407,
-        "brier": 0.2254
+        "accuracy": 0.6167,
+        "log_loss": 0.6383,
+        "brier": 0.2243
       },
       "league:ATP": {
         "n": 4348,
-        "accuracy": 0.6433,
-        "log_loss": 0.6219,
-        "brier": 0.217
+        "accuracy": 0.6509,
+        "log_loss": 0.6192,
+        "brier": 0.2156
       },
       "league:WTA": {
         "n": 4724,
-        "accuracy": 0.6365,
-        "log_loss": 0.6286,
-        "brier": 0.2199
+        "accuracy": 0.6382,
+        "log_loss": 0.6279,
+        "brier": 0.2195
       },
       "season:2025": {
         "n": 5554,
-        "accuracy": 0.6413,
-        "log_loss": 0.6249,
-        "brier": 0.2182
+        "accuracy": 0.6449,
+        "log_loss": 0.6238,
+        "brier": 0.2176
       },
       "season:2026": {
         "n": 3518,
-        "accuracy": 0.6373,
-        "log_loss": 0.6261,
-        "brier": 0.219
+        "accuracy": 0.6433,
+        "log_loss": 0.6236,
+        "brier": 0.2177
       }
     },
     "tags": {
-      "coin_flip": 1970,
+      "coin_flip": 1891,
       "cold_start": 1393,
-      "high_confidence_miss": 360,
+      "high_confidence_miss": 474,
       "rest_mismatch": 3308
     },
     "worst_losses": [
-      {
-        "event_id": "tennis-atp-2026-520-164-20260525",
-        "date": "2026-05-25",
-        "league": "ATP",
-        "home": "Jannik Sinner",
-        "away": "Juan Manuel Cerundolo",
-        "score": "0-1",
-        "probability_home": 0.925,
-        "outcome": 0,
-        "log_loss": 2.5903,
-        "tags": [
-          "high_confidence_miss"
-        ]
-      },
       {
         "event_id": "tennis-atp-2025-5014-339-20251001",
         "date": "2025-10-01",
@@ -2133,9 +2119,23 @@
         "home": "Tallon Griekspoor",
         "away": "Jannik Sinner",
         "score": "1-0",
-        "probability_home": 0.0942,
+        "probability_home": 0.0901,
         "outcome": 1,
-        "log_loss": 2.362,
+        "log_loss": 2.4068,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2026-520-164-20260525",
+        "date": "2026-05-25",
+        "league": "ATP",
+        "home": "Jannik Sinner",
+        "away": "Juan Manuel Cerundolo",
+        "score": "0-1",
+        "probability_home": 0.9081,
+        "outcome": 0,
+        "log_loss": 2.3875,
         "tags": [
           "high_confidence_miss"
         ]
@@ -2147,23 +2147,38 @@
         "home": "Tomas Machac",
         "away": "Carlos Alcaraz",
         "score": "1-0",
-        "probability_home": 0.097,
+        "probability_home": 0.115,
         "outcome": 1,
-        "log_loss": 2.3334,
+        "log_loss": 2.1629,
         "tags": [
           "high_confidence_miss"
         ]
       },
       {
-        "event_id": "tennis-atp-2025-0500-378-20250616",
-        "date": "2025-06-16",
+        "event_id": "tennis-atp-2026-0807-355-20260223",
+        "date": "2026-02-23",
         "league": "ATP",
-        "home": "Alexander Bublik",
-        "away": "Jannik Sinner",
+        "home": "Alex De Minaur",
+        "away": "Patrick Kypson",
+        "score": "0-1",
+        "probability_home": 0.8837,
+        "outcome": 0,
+        "log_loss": 2.1513,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2025-1020-293-20250924",
+        "date": "2025-09-24",
+        "league": "WTA",
+        "home": "Emma Navarro",
+        "away": "Iga Swiatek",
         "score": "1-0",
-        "probability_home": 0.097,
+        "probability_home": 0.1178,
         "outcome": 1,
-        "log_loss": 2.3334,
+        "log_loss": 2.139,
         "tags": [
           "high_confidence_miss"
         ]
@@ -2175,81 +2190,67 @@
         "home": "David Goffin",
         "away": "Carlos Alcaraz",
         "score": "1-0",
-        "probability_home": 0.097,
+        "probability_home": 0.1308,
         "outcome": 1,
-        "log_loss": 2.3334,
+        "log_loss": 2.0343,
         "tags": [
           "high_confidence_miss",
           "rest_mismatch"
         ]
       },
       {
-        "event_id": "tennis-atp-2025-0352-358-20251027",
-        "date": "2025-10-27",
-        "league": "ATP",
-        "home": "Cameron Norrie",
-        "away": "Carlos Alcaraz",
-        "score": "1-0",
-        "probability_home": 0.097,
-        "outcome": 1,
-        "log_loss": 2.3334,
-        "tags": [
-          "high_confidence_miss",
-          "rest_mismatch"
-        ]
-      },
-      {
-        "event_id": "tennis-atp-2025-540-115-20250630",
-        "date": "2025-06-30",
-        "league": "ATP",
-        "home": "Nikoloz Basilashvili",
-        "away": "Lorenzo Musetti",
-        "score": "1-0",
-        "probability_home": 0.097,
-        "outcome": 1,
-        "log_loss": 2.3334,
-        "tags": [
-          "high_confidence_miss"
-        ]
-      },
-      {
-        "event_id": "tennis-wta-2025-1111-295-20250609",
-        "date": "2025-06-09",
+        "event_id": "tennis-wta-2025-902-294-20250318",
+        "date": "2025-03-18",
         "league": "WTA",
-        "home": "Tatjana Maria",
-        "away": "Elena Rybakina",
-        "score": "1-0",
-        "probability_home": 0.097,
-        "outcome": 1,
-        "log_loss": 2.3334,
-        "tags": [
-          "high_confidence_miss"
-        ]
-      },
-      {
-        "event_id": "tennis-atp-2026-0403-354-20260318",
-        "date": "2026-03-18",
-        "league": "ATP",
-        "home": "Sebastian Korda",
-        "away": "Carlos Alcaraz",
-        "score": "1-0",
-        "probability_home": 0.1058,
-        "outcome": 1,
-        "log_loss": 2.2465,
-        "tags": [
-          "high_confidence_miss"
-        ]
-      },
-      {
-        "event_id": "tennis-wta-2026-718-293-20260215",
-        "date": "2026-02-15",
-        "league": "WTA",
-        "home": "Elena Rybakina",
-        "away": "Antonia Ruzic",
+        "home": "Iga Swiatek",
+        "away": "Alexandra Eala",
         "score": "0-1",
-        "probability_home": 0.8922,
+        "probability_home": 0.8665,
         "outcome": 0,
-        "log_loss": 2.2279,
+        "log_loss": 2.0136,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2025-902-273-20250318",
+        "date": "2025-03-18",
+        "league": "WTA",
+        "home": "Madison Keys",
+        "away": "Alexandra Eala",
+        "score": "0-1",
+        "probability_home": 0.8621,
+        "outcome": 0,
+        "log_loss": 1.981,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2026-902-238-20260317",
+        "date": "2026-03-17",
+        "league": "WTA",
+        "home": "Magda Linette",
+        "away": "Iga Swiatek",
+        "score": "1-0",
+        "probability_home": 0.1388,
+        "outcome": 1,
+        "log_loss": 1.9746,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2025-560-174-20250825",
+        "date": "2025-08-25",
+        "league": "WTA",
+        "home": "Priscilla Hon",
+        "away": "Liudmila Samsonova",
+        "score": "1-0",
+        "probability_home": 0.1396,
+        "outcome": 1,
+        "log_loss": 1.9689,
         "tags": [
           "high_confidence_miss"
         ]
@@ -2261,25 +2262,26 @@
         "home": "Aryna Sabalenka",
         "away": "Hailey Baptiste",
         "score": "0-1",
-        "probability_home": 0.8922,
+        "probability_home": 0.8579,
         "outcome": 0,
-        "log_loss": 2.2279,
+        "log_loss": 1.951,
         "tags": [
           "high_confidence_miss"
         ]
       },
       {
-        "event_id": "tennis-wta-2025-540-147-20250630",
-        "date": "2025-06-30",
-        "league": "WTA",
-        "home": "Jessica Pegula",
-        "away": "Elisabetta Cocciaretto",
-        "score": "0-1",
-        "probability_home": 0.8922,
-        "outcome": 0,
-        "log_loss": 2.2279,
+        "event_id": "tennis-atp-2025-0407-369-20250203",
+        "date": "2025-02-03",
+        "league": "ATP",
+        "home": "Andrea Vavassori",
+        "away": "Felix Auger Aliassime",
+        "score": "1-0",
+        "probability_home": 0.1423,
+        "outcome": 1,
+        "log_loss": 1.9499,
         "tags": [
-          "high_confidence_miss"
+          "high_confidence_miss",
+          "rest_mismatch"
         ]
       }
     ]

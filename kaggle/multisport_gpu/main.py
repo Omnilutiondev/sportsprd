@@ -246,7 +246,7 @@ def main():
         json.dump(results, handle, indent=2)
 
     lines = [
-        "# sportsprd multisport v3 — GPU MLP",
+        "# sportsprd multisport v4 — GPU MLP",
         "",
         f"Device: {DEVICE}. Walk-forward split; test seasons only.",
         "",

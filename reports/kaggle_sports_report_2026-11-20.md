@@ -36,7 +36,7 @@ No odds, prices or post-match features are used.
 | Rugby | 5,505 | 1,982 | GPU MLP | Platt | **0.5333** | 0.5588 | [−0.0344, −0.0165] | 74.8% | 0.740 | 0.983 |
 | Handball | 19,487 | 2,310 | CPU logistic | Beta | **0.5594** | 0.5769 | [−0.0245, −0.0097] | 69.8% | 0.779 | 1.198 |
 | Hockey | 18,987 | 3,739 | CPU logistic | Beta | **0.6704** | 0.6727 | [−0.0041, −0.0004] | 58.0% | 0.614 | 1.070 |
-| Tennis | 34,397 | 9,072 | GPU MLP | Platt | **0.6252** | 0.6364 | [−0.0144, −0.0080] | 64.0% | 0.702 | 0.952 |
+| Tennis | 34,397 | 9,072 | CPU blend | Beta | **0.6238** | 0.6364 | [−0.0167, −0.0089] | 64.4% | 0.701 | 1.110 |
 | Volleyball | 11,419 | 4,775 | CPU blend | Platt | **0.5308** | 0.5689 | [−0.0480, −0.0282] | 72.5% | 0.804 | 0.891 |
 | Dota 2 | 8,282 | 1,080 | CPU logistic | Platt | 0.6576 | 0.6584 | [−0.0076, +0.0058] | 60.5% | 0.668 | 1.603 |
 | CS2 | 15,078 | 5,471 | GPU MLP | Platt | 0.6574 | 0.6641 | [−0.0124, −0.0012] | 61.3% | 0.643 | 0.749 |
@@ -44,7 +44,8 @@ No odds, prices or post-match features are used.
 
 Bold = the model beats Elo with an interval excluding zero. Baseball, Dota 2
 and CS2 (CPU) are statistically neutral; CS2's GPU MLP clears. Best model per
-sport is the lower of CPU and GPU test log loss; tennis is effectively tied.
+sport is the lower of CPU and GPU test log loss; tennis now favors the CPU
+blend (0.6238 vs 0.6253) after the v4 surface block.
 
 ## Per-sport notes
 
@@ -92,10 +93,11 @@ the build's flagship sport, so the thin edge matters: the app model and the
 Kaggle model agree on direction but the information ceiling is low.
 
 ### Tennis (34,397 rows; 2020–2026)
-GPU MLP + Platt, 0.6252 vs 0.6364, 64.0% accuracy, AUC 0.702, slope 0.952.
-CPU and GPU are within 0.0002. Lean and anomalies are neutral. Surface and
-handedness are not yet in the v3 contract; adding them is the obvious next
-tennis block.
+CPU blend + beta, 0.6238 vs 0.6364, 64.4% accuracy, AUC 0.701, slope 1.110.
+The v4 surface and handedness block (court one-hots, per-surface Elo, 95%
+handedness coverage) improved the CPU model from 0.6254; the GPU MLP is
+unchanged at 0.6253, so the CPU blend is now the best tennis model. Lean and
+anomalies are marginal.
 
 ### Volleyball (11,419 rows; 2024–2026)
 CPU blend + Platt, 0.5308 vs 0.5689, 72.5% accuracy, AUC 0.804, slope 0.891.
@@ -133,8 +135,8 @@ work before promotion.
    volleyball is slightly low; Dota 2 (1.60), CS2 (0.76) and LoL (0.67) are
    outside and should not be served without recalibration.
 3. **The GPU MLP is not uniformly better.** It wins for basketball, rugby,
-   CS2 and LoL, and ties tennis; the CPU logistic/blend wins for soccer,
-   baseball, NFL, handball, hockey, volleyball and Dota 2.
+   CS2 and LoL; the CPU logistic/blend wins for soccer, baseball, NFL,
+   handball, hockey, tennis, volleyball and Dota 2.
 4. **The lean helps where the model is weaker or the factor vote is more
    informative** (rugby, handball, LoL). It hurts where the model is already
    strong and the lean duplicates its inputs (volleyball, CS2).

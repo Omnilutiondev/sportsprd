@@ -392,50 +392,50 @@ Test seasons only. Tags: high-confidence miss, coin flip, cold start, rest misma
 
 | Bucket | N | Predicted | Actual | Gap |
 |---|---:|---:|---:|---:|
-| 0-40 | 2394 | 0.2953 | 0.2623 | -0.033 |
-| 40-50 | 1397 | 0.4451 | 0.4295 | -0.0156 |
-| 50-60 | 2725 | 0.5333 | 0.5266 | -0.0067 |
-| 60-70 | 1786 | 0.6572 | 0.6579 | 0.0007 |
-| 70-100 | 770 | 0.8132 | 0.8195 | 0.0063 |
+| 0-40 | 2397 | 0.2893 | 0.2557 | -0.0336 |
+| 40-50 | 1773 | 0.4507 | 0.4422 | -0.0085 |
+| 50-60 | 2138 | 0.5525 | 0.5295 | -0.023 |
+| 60-70 | 1588 | 0.6448 | 0.6417 | -0.0031 |
+| 70-100 | 1176 | 0.7644 | 0.7832 | 0.0187 |
 
 ### Segments
 
 | Segment | N | Accuracy | Log loss | Brier |
 |---|---:|---:|---:|---:|
-| predicted_home | 5281 | 0.6137 | 0.6412 | 0.2255 |
-| high_confidence | 1901 | 0.8106 | 0.4727 | 0.1503 |
-| rest_uneven | 3308 | 0.6584 | 0.6098 | 0.2117 |
-| cold_start | 1393 | 0.6145 | 0.6407 | 0.2254 |
-| league:ATP | 4348 | 0.6433 | 0.6219 | 0.217 |
-| league:WTA | 4724 | 0.6365 | 0.6286 | 0.2199 |
-| season:2025 | 5554 | 0.6413 | 0.6249 | 0.2182 |
-| season:2026 | 3518 | 0.6373 | 0.6261 | 0.219 |
+| predicted_home | 4902 | 0.6267 | 0.6359 | 0.223 |
+| high_confidence | 2322 | 0.7959 | 0.4941 | 0.159 |
+| rest_uneven | 3308 | 0.6587 | 0.6103 | 0.2117 |
+| cold_start | 1393 | 0.6167 | 0.6383 | 0.2243 |
+| league:ATP | 4348 | 0.6509 | 0.6192 | 0.2156 |
+| league:WTA | 4724 | 0.6382 | 0.6279 | 0.2195 |
+| season:2025 | 5554 | 0.6449 | 0.6238 | 0.2176 |
+| season:2026 | 3518 | 0.6433 | 0.6236 | 0.2177 |
 
 ### Error tags
 
 | Tag | Count |
 |---|---:|
-| coin_flip | 1970 |
+| coin_flip | 1891 |
 | cold_start | 1393 |
-| high_confidence_miss | 360 |
+| high_confidence_miss | 474 |
 | rest_mismatch | 3308 |
 
 ### Worst losses
 
 | Date | League | Match | Score | P(home) | Result | Tags |
 |---|---|---|---|---:|---|---|
-| 2026-05-25 | ATP | Jannik Sinner vs Juan Manuel Cerundolo | 0-1 | 0.925 | 0 | high_confidence_miss |
-| 2025-10-01 | ATP | Tallon Griekspoor vs Jannik Sinner | 1-0 | 0.0942 | 1 | high_confidence_miss |
-| 2026-04-13 | ATP | Tomas Machac vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss |
-| 2025-06-16 | ATP | Alexander Bublik vs Jannik Sinner | 1-0 | 0.097 | 1 | high_confidence_miss |
-| 2025-03-19 | ATP | David Goffin vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss, rest_mismatch |
-| 2025-10-27 | ATP | Cameron Norrie vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss, rest_mismatch |
-| 2025-06-30 | ATP | Nikoloz Basilashvili vs Lorenzo Musetti | 1-0 | 0.097 | 1 | high_confidence_miss |
-| 2025-06-09 | WTA | Tatjana Maria vs Elena Rybakina | 1-0 | 0.097 | 1 | high_confidence_miss |
-| 2026-03-18 | ATP | Sebastian Korda vs Carlos Alcaraz | 1-0 | 0.1058 | 1 | high_confidence_miss |
-| 2026-02-15 | WTA | Elena Rybakina vs Antonia Ruzic | 0-1 | 0.8922 | 0 | high_confidence_miss |
-| 2026-04-21 | WTA | Aryna Sabalenka vs Hailey Baptiste | 0-1 | 0.8922 | 0 | high_confidence_miss |
-| 2025-06-30 | WTA | Jessica Pegula vs Elisabetta Cocciaretto | 0-1 | 0.8922 | 0 | high_confidence_miss |
+| 2025-10-01 | ATP | Tallon Griekspoor vs Jannik Sinner | 1-0 | 0.0901 | 1 | high_confidence_miss |
+| 2026-05-25 | ATP | Jannik Sinner vs Juan Manuel Cerundolo | 0-1 | 0.9081 | 0 | high_confidence_miss |
+| 2026-04-13 | ATP | Tomas Machac vs Carlos Alcaraz | 1-0 | 0.115 | 1 | high_confidence_miss |
+| 2026-02-23 | ATP | Alex De Minaur vs Patrick Kypson | 0-1 | 0.8837 | 0 | high_confidence_miss, rest_mismatch |
+| 2025-09-24 | WTA | Emma Navarro vs Iga Swiatek | 1-0 | 0.1178 | 1 | high_confidence_miss |
+| 2025-03-19 | ATP | David Goffin vs Carlos Alcaraz | 1-0 | 0.1308 | 1 | high_confidence_miss, rest_mismatch |
+| 2025-03-18 | WTA | Iga Swiatek vs Alexandra Eala | 0-1 | 0.8665 | 0 | high_confidence_miss |
+| 2025-03-18 | WTA | Madison Keys vs Alexandra Eala | 0-1 | 0.8621 | 0 | high_confidence_miss |
+| 2026-03-17 | WTA | Magda Linette vs Iga Swiatek | 1-0 | 0.1388 | 1 | high_confidence_miss, rest_mismatch |
+| 2025-08-25 | WTA | Priscilla Hon vs Liudmila Samsonova | 1-0 | 0.1396 | 1 | high_confidence_miss |
+| 2026-04-21 | WTA | Aryna Sabalenka vs Hailey Baptiste | 0-1 | 0.8579 | 0 | high_confidence_miss |
+| 2025-02-03 | ATP | Andrea Vavassori vs Felix Auger Aliassime | 1-0 | 0.1423 | 1 | high_confidence_miss, rest_mismatch |
 
 ## volleyball
 

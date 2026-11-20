@@ -50,6 +50,14 @@ Status: active
   passes for basketball, rugby, CS2 and LoL. Both hurt volleyball and Dota 2
   (anomalies only) and neither clears for the build's served sports, so served
   probabilities stay model-only. See `reports/lean_anomaly_v3.md`.
+- Follow-ups (v4): tennis surface Elo and handedness improve the CPU model to
+  0.6238 (from 0.6254) and become the best tennis model. The combined
+  lean+anomaly layer passes for rugby (0.5374 vs 0.5411), LoL (0.6158 vs
+  0.6189) and handball (0.5573 vs 0.5595). Minutes-weighted NBA availability
+  is rejected (0.6080 vs 0.6080, 89.5% player matching). The longer esports
+  holdout leaves CS2 as the only title that both beats Elo and calibrates in
+  band (slope 0.828); Dota 2 (1.436) and LoL (0.561) are blocked. See
+  `reports/recommendations_v4.md`.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -404,6 +412,14 @@ and compared with the same calibrated baseline.
 **Gates.** EXP-35 (lean) and EXP-36 (anomalies) pass only if the test interval
 excludes zero and calibration is not worse. Negative results stay recorded and
 the layer is not adopted.
+
+**Follow-ups (EXP-37 to EXP-40).** The minutes-weighted NBA block is rejected
+(0.6080 vs 0.6080 with 89.5% player matching). Tennis adds court one-hots,
+surface-specific Elo and handedness in v4 and improves locally to 0.6237 from
+0.6254. The lean layer is applied on top of the anomaly model; LoL improves
+locally to 0.6158 from 0.6189. Esports use a longer 40/15/45 holdout with a
+slope diagnostic; early results show slopes from 0.56 to 1.44, which blocks any
+promotion until calibration is stable.
 
 ## 9. Rules
 

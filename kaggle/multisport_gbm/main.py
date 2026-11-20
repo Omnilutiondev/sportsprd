@@ -761,7 +761,7 @@ def main():
     long_lines = [
         "# Esports long holdout",
         "",
-        "Train before 2026-01-01, validation January-March 2026, test April-November 2026.",
+        "Chronological 40/15/45 split by date; the last 45% is the test.",
         "",
         "| Sport | Test rows | Model | Test LL | Elo LL | Δ CI95 | Slope | Constrained LL | Constrained slope |",
         "|---|---:|---|---:|---:|---|---:|---:|---:|",
@@ -813,7 +813,7 @@ def main():
         handle.write("\n".join(three_lines) + "\n")
 
     lines = [
-        "# sportsprd multisport v3 — calibrated experiment",
+        "# sportsprd multisport v4 — calibrated experiment",
         "",
         "Walk-forward split; test seasons only. Calibration fitted on expanding out-of-fold train+validation predictions.",
         "",
