@@ -220,6 +220,56 @@ def test_lean_weights_attention_items():
     assert lean["lean_score"] == pytest.approx(1.0)
 
 
+def test_model_registry_partitions_active_models_by_title(conn, tmp_path):
+    from app.services import model_registry
+
+    artifact = tmp_path / "model.joblib"
+    artifact.write_bytes(b"model")
+    metrics = {"validation_calibrated": {"log_loss": 0.65}}
+    model_registry.register(
+        conn,
+        version="d1",
+        sport="esports",
+        market="moneyline",
+        artifact=artifact,
+        metrics=metrics,
+        train_start=None,
+        train_end="2026-01-01",
+        title="Dota 2",
+    )
+    model_registry.register(
+        conn,
+        version="c1",
+        sport="esports",
+        market="moneyline",
+        artifact=artifact,
+        metrics=metrics,
+        train_start=None,
+        train_end="2026-01-01",
+        title="CS2",
+    )
+    active = model_registry.active_models(conn)
+    assert "esports:moneyline:Dota 2" in active
+    assert "esports:moneyline:CS2" in active
+
+    model_registry.register(
+        conn,
+        version="c2",
+        sport="esports",
+        market="moneyline",
+        artifact=artifact,
+        metrics=metrics,
+        train_start=None,
+        train_end="2026-02-01",
+        title="CS2",
+    )
+    statuses = {
+        row["version"]: row["status"]
+        for row in conn.execute("SELECT version, status FROM model_versions")
+    }
+    assert statuses == {"d1": "active", "c1": "archived", "c2": "active"}
+
+
 def test_totals_gate_requires_auc_and_brier():
     from app.services import model_registry
 

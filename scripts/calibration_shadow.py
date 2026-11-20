@@ -40,7 +40,7 @@ FEATURES = {
 }
 
 
-def _load_records(conn, sport: str) -> list[dict]:
+def _load_records(conn, sport: str, title: str | None = None) -> list[dict]:
     if sport == "hockey":
         events = [
             dict(row)
@@ -72,7 +72,9 @@ def _load_records(conn, sport: str) -> list[dict]:
     events = [
         dict(row)
         for row in conn.execute(
-            "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+            "SELECT * FROM events WHERE sport = ? AND (? IS NULL OR title = ?) "
+            "ORDER BY start_time_utc",
+            (sport, title, title),
         ).fetchall()
     ]
     return [
@@ -157,8 +159,8 @@ def _variant(outcomes, probabilities, baseline) -> dict:
     return result
 
 
-def run_sport(conn, sport: str) -> dict:
-    records = _load_records(conn, sport)
+def run_sport(conn, sport: str, title: str | None = None) -> dict:
+    records = _load_records(conn, sport, title)
     train, val, test = _split(records, sport)
     if min(len(train), len(val), len(test)) < 100:
         return {"error": "splits too small", "n": [len(train), len(val), len(test)]}
@@ -244,21 +246,32 @@ def _markdown(payload: dict) -> str:
 
 
 def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--title", help="esports title to evaluate on its own")
+    args = parser.parse_args()
+
     db.init_db()
     conn = db.connect()
     try:
-        results = {sport: run_sport(conn, sport) for sport in SPORTS}
+        if args.title:
+            results = {"esports": run_sport(conn, "esports", args.title)}
+        else:
+            results = {sport: run_sport(conn, sport) for sport in SPORTS}
     finally:
         conn.close()
 
+    slug = "".join(ch for ch in (args.title or "").lower() if ch.isalnum())
+    suffix = f"_{slug}" if slug else ""
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "moneyline calibration shadow experiment",
         "sports": results,
     }
     settings.reports_dir.mkdir(parents=True, exist_ok=True)
-    json_path = settings.reports_dir / "calibration_shadow.json"
-    markdown_path = settings.reports_dir / "calibration_shadow.md"
+    json_path = settings.reports_dir / f"calibration_shadow{suffix}.json"
+    markdown_path = settings.reports_dir / f"calibration_shadow{suffix}.md"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True))
     markdown_path.write_text(_markdown(payload))
     print(json.dumps({sport: result.get("variants", result) for sport, result in results.items()}))
