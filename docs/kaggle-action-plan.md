@@ -18,6 +18,10 @@ Status: active
   Elo draw fix; baseball, NFL, rugby and handball show no gain (rugby is
   materially worse than Elo). Factor and reasoning expansion is planned in
   section 8B (EXP-21).
+- GPU: `sportsprd-multisport-gpu-mlp` ran on CUDA (torch 2.11.0+cu130). The MLP
+  clears the Elo gate for the NFL (0.6227 vs 0.6428, CI [−0.0305, −0.0098]) and
+  basketball (0.6152 vs 0.6221), but the NFL has only 719 test rows and a
+  calibration slope of 1.199, so it is provisional. Other sports show no gain.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -186,6 +190,50 @@ First Research Pod matrix:
 
 The reasoning checklist's text and status labels are not model inputs. Only a
 numeric value that was known before the match can enter a factor block.
+
+## 8C. Archived pre-match context
+
+Search tools and the Wayback Machine can recover dated pre-match context that
+the bulk feeds do not carry: injuries, availability, travel, weather, referee
+assignments and team news. The rule is that a page only becomes a feature if
+its capture time is before the match and it was not written after the result.
+
+**Sources**
+
+- ESPN injury pages (`espn.com/{nba,nfl,mlb,nhl}/injuries`) are archived roughly
+  twice a day. Wayback coverage checked: NBA 2023-24 596 captures, 2024-25 236,
+  2021-22 461; MLB and NFL similar or better.
+- ESPN has no handball, rugby or soccer injury page. Those sports use league
+  previews and team-news pages found with Tavily/Firecrawl and dated through
+  Wayback, and are lower priority until a repeatable page pattern is found.
+- Weather is better sourced from the keyless Open-Meteo historical archive by
+  venue coordinates than from archived pages.
+- Search snippets are never features. They can only point at a URL; the dated
+  snapshot is the evidence.
+
+**As-of rules**
+
+1. A snapshot is usable only when `captured_at <= start_time - 60 minutes`.
+2. Stale context expires after seven days; older snapshots are not carried
+   forward.
+3. Store the URL, capture time, digest and parsed values for every snapshot.
+4. No post-match pages, recaps or result pages enter the feature store.
+5. A factor block is tested only on games where both sides have coverage, and
+   coverage is reported next to the result.
+
+**Pilot**
+
+`scripts/wayback_injuries.py` builds team injury burden from archived ESPN
+pages, joins it as-of to the basketball events, and runs a base-versus-injury
+GBM comparison on the 2024-25 test season. If the pilot clears the EXP-21
+gate, the same pattern extends to NFL and MLB, then to league previews for
+soccer, rugby and handball.
+
+**Rate limits**
+
+Wayback throttles after bursts. The collector uses one snapshot per day
+(`collapse=timestamp:8`), six workers, retry with backoff, and a persistent
+cache. Tavily/Firecrawl stay within the existing search budget.
 
 ## 9. Rules
 

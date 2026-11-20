@@ -1,0 +1,188 @@
+[
+  {
+    "sport": "soccer",
+    "device": "cuda",
+    "rows": {
+      "train": 114526,
+      "val": 7470,
+      "test": 22046
+    },
+    "log_loss": {
+      "elo": 0.6362,
+      "mlp": 0.6355
+    },
+    "brier": {
+      "elo": 0.2231,
+      "mlp": 0.2228
+    },
+    "auc": {
+      "elo": 0.6695,
+      "mlp": 0.671
+    },
+    "val_log_loss": {
+      "elo": 0.6359,
+      "mlp": 0.6358
+    },
+    "calibration_slope": 0.96,
+    "calibration_intercept": -0.076,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0015,
+      0.0001
+    ]
+  },
+  {
+    "sport": "baseball",
+    "device": "cuda",
+    "rows": {
+      "train": 54339,
+      "val": 2430,
+      "test": 4859
+    },
+    "log_loss": {
+      "elo": 0.6803,
+      "mlp": 0.6806
+    },
+    "brier": {
+      "elo": 0.2437,
+      "mlp": 0.2438
+    },
+    "auc": {
+      "elo": 0.5814,
+      "mlp": 0.5799
+    },
+    "val_log_loss": {
+      "elo": 0.6834,
+      "mlp": 0.6825
+    },
+    "calibration_slope": 1.019,
+    "calibration_intercept": -0.018,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0008,
+      0.0013
+    ]
+  },
+  {
+    "sport": "americanfootball",
+    "device": "cuda",
+    "rows": {
+      "train": 6407,
+      "val": 285,
+      "test": 719
+    },
+    "log_loss": {
+      "elo": 0.6428,
+      "mlp": 0.6227
+    },
+    "brier": {
+      "elo": 0.2259,
+      "mlp": 0.2173
+    },
+    "auc": {
+      "elo": 0.6849,
+      "mlp": 0.7137
+    },
+    "val_log_loss": {
+      "elo": 0.6625,
+      "mlp": 0.6529
+    },
+    "calibration_slope": 1.199,
+    "calibration_intercept": -0.247,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0305,
+      -0.0098
+    ]
+  },
+  {
+    "sport": "basketball",
+    "device": "cuda",
+    "rows": {
+      "train": 29469,
+      "val": 1312,
+      "test": 2619
+    },
+    "log_loss": {
+      "elo": 0.6221,
+      "mlp": 0.6152
+    },
+    "brier": {
+      "elo": 0.2163,
+      "mlp": 0.2133
+    },
+    "auc": {
+      "elo": 0.7095,
+      "mlp": 0.7168
+    },
+    "val_log_loss": {
+      "elo": 0.6197,
+      "mlp": 0.617
+    },
+    "calibration_slope": 1.037,
+    "calibration_intercept": -0.165,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0105,
+      -0.0033
+    ]
+  },
+  {
+    "sport": "rugby",
+    "device": "cuda",
+    "rows": {
+      "train": 2831,
+      "val": 692,
+      "test": 1982
+    },
+    "log_loss": {
+      "elo": 0.5588,
+      "mlp": 0.5542
+    },
+    "brier": {
+      "elo": 0.1881,
+      "mlp": 0.1869
+    },
+    "auc": {
+      "elo": 0.7251,
+      "mlp": 0.7225
+    },
+    "val_log_loss": {
+      "elo": 0.5473,
+      "mlp": 0.5462
+    },
+    "calibration_slope": 0.848,
+    "calibration_intercept": 0.368,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0107,
+      0.0016
+    ]
+  },
+  {
+    "sport": "handball",
+    "device": "cuda",
+    "rows": {
+      "train": 16359,
+      "val": 818,
+      "test": 2310
+    },
+    "log_loss": {
+      "elo": 0.5769,
+      "mlp": 0.5741
+    },
+    "brier": {
+      "elo": 0.1976,
+      "mlp": 0.1964
+    },
+    "auc": {
+      "elo": 0.7684,
+      "mlp": 0.7671
+    },
+    "val_log_loss": {
+      "elo": 0.5852,
+      "mlp": 0.5828
+    },
+    "calibration_slope": 1.015,
+    "calibration_intercept": -0.25,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0072,
+      0.0021
+    ]
+  }
+]
