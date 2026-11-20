@@ -26,6 +26,13 @@ Status: active
 - Review: the CPU kernel now emits a tagged post-event review per sport
   (`reports/kaggle_post_event_review.md`). League-specific calibration did not
   clear the 0.002 bar on the Kaggle holdout, so global calibration stays.
+- Experiments: the soccer three-way head (EXP-30) is well calibrated
+  (1.0126 vs 1.0763 base rate, draw AUC 0.551) but its binary transfer
+  (0.6336) is not better than the dedicated binary model (0.6331), so it is
+  rejected. The NFL availability block (EXP-31, nflverse weekly injury
+  report, joined pre-kickoff) clears: 0.6204 vs 0.6294, CI
+  [−0.0152, −0.0032], AUC 0.7185, 64.67% accuracy on 719 test rows. It is a
+  candidate, pending another test season.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -326,8 +333,11 @@ bootstrap interval before acting.
 - Segment calibration did not clear the 0.002 bar on Kaggle; rugby improved
   only 0.0005, so global calibration stays.
 
-Next experiments: a soccer three-way/draw model, availability data for NFL/NBA,
-and league-specific calibration revisited only when a segment has enough rows.
+Next experiments: availability data for NBA (the NFL block now clears on
+Kaggle, EXP-31; Wayback remains blocked for ESPN injury pages, so use a public
+injury dataset or retry the cached collector), draw features for soccer (the
+three-way head alone did not help, EXP-30), and league-specific calibration
+revisited only when a segment has enough rows.
 
 **Do not:** chase accuracy with threshold tuning, use final lineups in an
 earlier forecast, use odds or market-implied probabilities, promote on a small

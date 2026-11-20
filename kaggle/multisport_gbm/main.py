@@ -9,7 +9,7 @@ import os
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
+from scipy.optimize import minimize, minimize_scalar
 from sklearn.base import clone
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
@@ -426,6 +426,104 @@ def _review_markdown(reviews):
     return lines
 
 
+def _softmax(values):
+    values = np.asarray(values, dtype=float)
+    values = values - values.max(axis=1, keepdims=True)
+    exp = np.exp(values)
+    return exp / exp.sum(axis=1, keepdims=True)
+
+
+def _temperature(probabilities, y):
+    logits = np.log(_clip(probabilities))
+
+    def loss(value):
+        return float(log_loss(y, _softmax(logits / value), labels=[0, 1, 2]))
+
+    result = minimize_scalar(loss, bounds=(0.5, 3.0), method="bounded")
+    return float(result.x) if result.success else 1.0
+
+
+def _multiclass_score(y, p):
+    onehot = np.eye(3)[y]
+    return {
+        "n": int(len(y)),
+        "log_loss": round(float(log_loss(y, _clip(p), labels=[0, 1, 2])), 4),
+        "brier": round(float(np.mean(np.sum((p - onehot) ** 2, axis=1))), 4),
+        "accuracy": round(float(accuracy_score(y, p.argmax(axis=1))), 4),
+        "draw_predicted": round(float(p[:, 1].mean()), 4),
+        "draw_actual": round(float((y == 1).mean()), 4),
+        "draw_auc": round(float(roc_auc_score((y == 1).astype(int), p[:, 1])), 4)
+        if len(set((y == 1).astype(int))) > 1 else None,
+    }
+
+
+def evaluate_soccer_three_way(binary_log_loss):
+    frame = pd.read_csv(f"{DATA}/soccer.csv")
+    train = frame[frame["split"] == "train"]
+    val = frame[frame["split"] == "val"]
+    test = frame[frame["split"] == "test"]
+    features = _features(frame)
+    mapping = {"H": 0, "D": 1, "A": 2}
+    y_train = train["target_result"].map(mapping).to_numpy()
+    y_val = val["target_result"].map(mapping).to_numpy()
+    y_test = test["target_result"].map(mapping).to_numpy()
+
+    candidates = {
+        "logistic": Pipeline([
+            ("impute", SimpleImputer(strategy="median")),
+            ("scale", StandardScaler()),
+            ("clf", LogisticRegression(C=0.5, max_iter=3000)),
+        ]),
+        "gbm": HistGradientBoostingClassifier(
+            max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+            min_samples_leaf=40, random_state=42,
+        ),
+        "blend": VotingClassifier(
+            estimators=[
+                ("logistic", Pipeline([
+                    ("impute", SimpleImputer(strategy="median")),
+                    ("scale", StandardScaler()),
+                    ("clf", LogisticRegression(C=0.5, max_iter=3000)),
+                ])),
+                ("gbm", HistGradientBoostingClassifier(
+                    max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+                    min_samples_leaf=40, random_state=42,
+                )),
+            ],
+            voting="soft",
+        ),
+    }
+    selected, model, best_loss, scores = None, None, float("inf"), {}
+    for name, candidate in candidates.items():
+        candidate.fit(train[features], y_train)
+        loss = float(log_loss(y_val, candidate.predict_proba(val[features]), labels=[0, 1, 2]))
+        scores[name] = round(loss, 4)
+        if loss < best_loss:
+            selected, model, best_loss = name, candidate, loss
+
+    val_probs = model.predict_proba(val[features])
+    test_raw = model.predict_proba(test[features])
+    temperature = _temperature(val_probs, y_val)
+    test_cal = _softmax(np.log(_clip(test_raw)) / temperature)
+
+    base = np.tile(np.bincount(y_train, minlength=3) / len(y_train), (len(y_test), 1))
+    binary_from_three = log_loss((y_test == 0).astype(int), _clip(test_cal[:, 0]))
+
+    return {
+        "selected_model": selected,
+        "validation_log_loss": scores,
+        "temperature": round(temperature, 3),
+        "test_raw": _multiclass_score(y_test, test_raw),
+        "test_calibrated": _multiclass_score(y_test, test_cal),
+        "base_rate": _multiclass_score(y_test, base),
+        "binary_from_three_way_log_loss": round(float(binary_from_three), 4),
+        "binary_existing_log_loss": binary_log_loss,
+        "confusion": pd.crosstab(
+            pd.Series(y_test, name="actual"), pd.Series(test_cal.argmax(axis=1), name="predicted")
+        ).reindex(index=[0, 1, 2], columns=[0, 1, 2], fill_value=0).to_numpy().tolist(),
+    }
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     results = []
@@ -442,6 +540,40 @@ def main():
         json.dump(reviews, handle, indent=2)
     with open(f"{OUT}/post_event_review.md", "w") as handle:
         handle.write("\n".join(_review_markdown(reviews)) + "\n")
+
+    soccer_binary = next(r["test_calibrated"]["log_loss"] for r in results if r["sport"] == "soccer")
+    three_way = evaluate_soccer_three_way(soccer_binary)
+    with open(f"{OUT}/soccer_three_way.json", "w") as handle:
+        json.dump(three_way, handle, indent=2)
+    three_lines = [
+        "# Soccer three-way experiment",
+        "",
+        "H/D/A target; temperature scaling fitted on validation.",
+        "",
+        "| Variant | Log loss | Brier | Accuracy | Draw predicted | Draw actual | Draw AUC |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name in ("test_raw", "test_calibrated", "base_rate"):
+        row = three_way[name]
+        three_lines.append(
+            f"| {name} | {row['log_loss']} | {row['brier']} | {row['accuracy']} | "
+            f"{row['draw_predicted']} | {row['draw_actual']} | {row['draw_auc']} |"
+        )
+    three_lines += [
+        "",
+        f"Selected model: {three_way['selected_model']}; temperature {three_way['temperature']}.",
+        f"Binary home-win log loss from the three-way model: "
+        f"{three_way['binary_from_three_way_log_loss']} vs {three_way['binary_existing_log_loss']} "
+        "for the dedicated binary model.",
+        "",
+        "Confusion matrix (rows actual H/D/A, columns predicted):",
+        "",
+        "```json",
+        json.dumps(three_way["confusion"]),
+        "```",
+    ]
+    with open(f"{OUT}/soccer_three_way.md", "w") as handle:
+        handle.write("\n".join(three_lines) + "\n")
 
     lines = [
         "# sportsprd multisport v2 — calibrated experiment",

@@ -1,0 +1,55 @@
+{
+  "selected_model": "blend",
+  "validation_log_loss": {
+    "logistic": 1.0053,
+    "gbm": 1.0059,
+    "blend": 1.0045
+  },
+  "temperature": 0.997,
+  "test_raw": {
+    "n": 22046,
+    "log_loss": 1.0125,
+    "brier": 0.6064,
+    "accuracy": 0.493,
+    "draw_predicted": 0.2596,
+    "draw_actual": 0.2624,
+    "draw_auc": 0.5511
+  },
+  "test_calibrated": {
+    "n": 22046,
+    "log_loss": 1.0126,
+    "brier": 0.6064,
+    "accuracy": 0.493,
+    "draw_predicted": 0.2593,
+    "draw_actual": 0.2624,
+    "draw_auc": 0.5511
+  },
+  "base_rate": {
+    "n": 22046,
+    "log_loss": 1.0763,
+    "brier": 0.6513,
+    "accuracy": 0.4332,
+    "draw_predicted": 0.266,
+    "draw_actual": 0.2624,
+    "draw_auc": 0.5
+  },
+  "binary_from_three_way_log_loss": 0.6336,
+  "binary_existing_log_loss": 0.6331,
+  "confusion": [
+    [
+      7918,
+      2,
+      1631
+    ],
+    [
+      4108,
+      2,
+      1674
+    ],
+    [
+      3762,
+      0,
+      2949
+    ]
+  ]
+}
