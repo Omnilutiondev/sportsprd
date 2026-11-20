@@ -45,7 +45,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 ## Current product state
 
-- Boards: Hockey, Tennis, Volleyball and Esports (Dota 2 shown on each card).
+- Boards: Hockey, Tennis, Volleyball and Esports (title shown on each card: Dota 2, CS2, League of Legends).
 - Completed events: day filters **All / 1D / 2D / 3D**, sport filter and Matched/Missed filter; paginated with Load more.
 - Track record and reliability chart: all sports, with an esports title filter (Dota 2, CS2, LoL) so titles are not reported as one aggregate.
 - Backtest: rebuilt from current data; panels for hockey, tennis, volleyball, Dota 2, CS2 and LoL.
@@ -89,7 +89,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Tennis total games and tiebreak markets: held back because recent score strings are partial; needs a reliable score feed.
 - Kaggle training: optional external-data retraining; scripts/workflow exist, app does not depend on it.
 - Live Tennis Basic: optional paid feed for point-level tape and better tennis scores.
-- Other esports titles: CS2/LoL/Valorant are separate adapters and models.
+- Other esports titles: CS2 and LoL are live; Valorant is a separate adapter and model.
 - Advanced reasoning gaps: goalie splits, volleyball roster detail, tennis unforced errors, esports ping/scrim signals remain source-limited and are marked unavailable.
 - Basketball: sport profile exists only; no adapter, model or board.
 - Docs: `docs/build-plan.md` and `docs/run-now.md` are historical; this file is the current status.
