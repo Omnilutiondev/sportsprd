@@ -54,6 +54,20 @@ that file still apply.
 | Polymarket | event context | free web | on demand | **internal only**; prices never displayed |
 | Tavily / Firecrawl | event previews and news | keys, free tier | 12 h + on demand | cited source notes only |
 
+Kaggle research sources (bulk history, private dataset only; not live app feeds):
+
+| Source | Sport | Access | Licence / constraint | Audit result |
+|---|---|---|---|---|
+| football-data.co.uk | Soccer | free CSV per league/season | No explicit licence; site states copyright/all rights reserved with a liability disclaimer | Conditional: private derived features only, attribution, no odds columns, no redistribution assumption. 20 divisions, 2000–2025, ~400 files. |
+| Retrosheet game logs | Baseball | free ZIP per season | Retrosheet notice permits use and redistribution with an attribution statement | Cleared: 2000–2025, ~2,430 games/season, scores and home/away in fixed columns. |
+| nflverse data releases (`schedules`) | American football | free CSV on GitHub releases | CC BY 4.0 | Cleared: 7,548 games 1999–2026 incl. playoffs; drop all moneyline/spread/total columns. |
+| NBA Stats via `nba_api` | Basketball | free JSON/CSV | Non-commercial; rate limits | Pending audit. |
+| rugbyAPI / API-Sports Rugby | Rugby | free-tier key | Attribution; coverage varies | Pending audit. |
+| API-Sports Handball / EHF | Handball | free-tier key | Free-tier limits; thinnest coverage | Pending audit. |
+
+Bulk research files are normalized event rows and derived pre-match features
+only; no raw provider dump is uploaded, and the Kaggle dataset stays private.
+
 Search priority: source-restricted queries run first, then one broad query.
 For hockey, region-specific sources lead: Liiga/SHL/DEL for Europe, AIHL for
 Australia, and the NHL sources for North America. Volleyball adds AVSL for

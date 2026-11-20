@@ -1,6 +1,6 @@
 # Experiment Register
 
-Date: 2026-11-19
+Date: 2026-11-20
 Owner: Research Pod
 Status values: `proposed`, `running`, `passed`, `rejected`, `deployed`, `monitoring`.
 
@@ -26,6 +26,7 @@ MLOps and the Product Owner.
 | EXP-14 | Tennis match load should not lean | 151 leaned tennis events | Lean direction is not inverted | deployed | Loaded players won more (32.5% accuracy); load tracks advancement, not fatigue | Item now reports load with no lean |
 | EXP-15 | Per-title esports models beat the base rate | 12 months of PandaScore history; chronological split | Validation log loss improves by 0.005 | deployed | CS2 test 0.6545 vs 0.6869 base, AUC 0.646; LoL 0.6354 vs 0.6898, AUC 0.689 | Active and title-scoped; LoL calibration is the next refit |
 | EXP-16 | Out-of-fold calibration improves LoL and CS2 | Locked holdout; paired bootstrap | 95% interval below zero versus served isotonic | monitoring | LoL OOF beta −0.0039 log loss [−0.0121, +0.0040], ECE 0.0585 vs 0.0777; CS2 OOF beta −0.0006 [−0.0030, +0.0017], ECE 0.0179 served | No switch; revisit after live LoL settlements |
+| EXP-20 | Shared derived features add value over an Elo-only baseline for soccer, baseball and NFL | Bulk history 2000–2026; chronological by season; train ≤2021/2022, val 2022/2023, test after | GBM log loss below Elo with a 95% paired-bootstrap interval excluding zero; calibration slope 0.8–1.2 | running | Local: soccer 0.6365 vs 0.6373 Elo [−0.0018, +0.0001]; baseball 0.6813 vs 0.6803 [−0.0005, +0.0026]; NFL 0.6407 vs 0.6428 [−0.0255, +0.0201], slope 0.768 | Kaggle kernel `sportsprd-multisport-gbm`; no promotion on current evidence |
 
 ## Proposed next
 

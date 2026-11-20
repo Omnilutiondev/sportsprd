@@ -19,7 +19,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Models | Hockey, tennis, volleyball and Dota 2 / CS2 / LoL moneyline active |
 | Track record | 82 settled; 61 matched / 21 missed; Brier 0.1729; log loss 0.5167 |
 | Totals | Shadow only; no totals predictions are published |
-| Kaggle | Dataset export refreshed locally (6 sport/title files, 77,383 rows); external compute deferred; not a live dependency |
+| Kaggle | v1 dataset (6 sport/title files, 77,383 rows) plus private `sportsprd-multisport-v2` (soccer 144,042; baseball 61,628; NFL 7,411); per-sport GBM kernel pushed; not a live dependency |
 | Research Pod | Pre-registered experiments in `docs/experiment-register.md`; no deploy rights |
 | Auth / email / SMS / Bet Builder | Out of scope |
 

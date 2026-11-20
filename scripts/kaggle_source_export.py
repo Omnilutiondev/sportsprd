@@ -1,0 +1,510 @@
+"""Normalize bulk soccer, baseball and NFL history for the private Kaggle dataset.
+
+Sources are fetched directly; only normalized event rows and derived pre-match
+features are written. Odds columns are dropped and no raw provider file is kept.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+import sys
+import zipfile
+from collections import defaultdict
+from datetime import date, datetime
+from pathlib import Path
+
+import requests
+
+OUT = Path("/tmp/kaggle-multisport-v2")
+CACHE = Path("/tmp/kaggle-source-cache")
+TIMEOUT = 60
+
+SOCCER_BASE = "https://www.football-data.co.uk/mmz4281/{season}/{division}.csv"
+SOCCER_LEAGUES = {
+    "E0": ("England", "Premier League", 2000),
+    "E1": ("England", "Championship", 2005),
+    "E2": ("England", "League One", 2010),
+    "E3": ("England", "League Two", 2010),
+    "EC": ("England", "National League", 2015),
+    "SC0": ("Scotland", "Premiership", 2005),
+    "SC1": ("Scotland", "Championship", 2010),
+    "D1": ("Germany", "Bundesliga", 2000),
+    "D2": ("Germany", "2. Bundesliga", 2010),
+    "I1": ("Italy", "Serie A", 2000),
+    "I2": ("Italy", "Serie B", 2010),
+    "SP1": ("Spain", "La Liga", 2000),
+    "SP2": ("Spain", "Segunda Division", 2010),
+    "F1": ("France", "Ligue 1", 2000),
+    "F2": ("France", "Ligue 2", 2010),
+    "N1": ("Netherlands", "Eredivisie", 2000),
+    "B1": ("Belgium", "Pro League", 2005),
+    "P1": ("Portugal", "Primeira Liga", 2005),
+    "T1": ("Turkey", "Super Lig", 2005),
+    "G1": ("Greece", "Super League", 2010),
+}
+LAST_SEASON = 2025
+
+RETRO_BASE = "https://www.retrosheet.org/gamelogs/gl{year}.zip"
+RETRO_YEARS = range(2000, 2026)
+MLB_ALIASES = {"MON": "WAS", "FLO": "MIA", "OAK": "ATH"}
+
+NFL_URL = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
+NFL_ALIASES = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
+
+FIELDS = [
+    "event_id",
+    "sport",
+    "league",
+    "country",
+    "date",
+    "season",
+    "home_team_id",
+    "away_team_id",
+    "home_team",
+    "away_team",
+    "home_score",
+    "away_score",
+    "neutral_site",
+    "target_home_win",
+    "target_result",
+    "split",
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form5_diff",
+    "form10_diff",
+    "win_rate_diff",
+    "rest_diff",
+    "matches_diff",
+    "month",
+]
+FEATURES = FIELDS[FIELDS.index("elo_diff"):]
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def _get(url: str, path: Path, session: requests.Session) -> bool:
+    if path.exists() and path.stat().st_size > 0:
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    resp = session.get(url, timeout=TIMEOUT)
+    if resp.status_code == 404:
+        return False
+    resp.raise_for_status()
+    path.write_bytes(resp.content)
+    return True
+
+
+def _parse_date(text: str) -> date | None:
+    text = (text or "").strip()
+    for fmt in ("%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%Y%m%d"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def soccer_matches(session: requests.Session) -> list[dict]:
+    matches = []
+    for division, (country, league, first) in SOCCER_LEAGUES.items():
+        for start in range(first, LAST_SEASON + 1):
+            season = f"{start % 100:02d}{(start + 1) % 100:02d}"
+            url = SOCCER_BASE.format(season=season, division=division)
+            path = CACHE / "soccer" / f"{division}_{season}.csv"
+            if not _get(url, path, session):
+                continue
+            for row in csv.DictReader(io.StringIO(path.read_text(encoding="latin-1"))):
+                played = _parse_date(row.get("Date", ""))
+                home, away = row.get("HomeTeam", "").strip(), row.get("AwayTeam", "").strip()
+                if not played or not home or not away:
+                    continue
+                try:
+                    home_score = int(row["FTHG"])
+                    away_score = int(row["FTAG"])
+                except (KeyError, ValueError):
+                    continue
+                club = f"fd-{_slug(country)}"
+                matches.append(
+                    {
+                        "event_id": f"fd-{division}-{season}-{played.isoformat()}-{_slug(home)}-{_slug(away)}",
+                        "sport": "soccer",
+                        "league": league,
+                        "country": country,
+                        "date": played,
+                        "season": f"{start}-{start + 1}",
+                        "home_team": home,
+                        "away_team": away,
+                        "home_team_id": f"{club}-{_slug(home)}",
+                        "away_team_id": f"{club}-{_slug(away)}",
+                        "home_score": home_score,
+                        "away_score": away_score,
+                        "neutral_site": 0,
+                    }
+                )
+    return matches
+
+
+def baseball_matches(session: requests.Session) -> list[dict]:
+    matches = []
+    for year in RETRO_YEARS:
+        url = RETRO_BASE.format(year=year)
+        path = CACHE / "baseball" / f"gl{year}.zip"
+        if not _get(url, path, session):
+            continue
+        with zipfile.ZipFile(path) as archive:
+            name = next(n for n in archive.namelist() if n.lower().endswith(".txt"))
+            text = archive.read(name).decode("latin-1")
+        for fields in csv.reader(io.StringIO(text)):
+            if len(fields) < 11:
+                continue
+            played = _parse_date(fields[0])
+            home, away = fields[6].strip(), fields[3].strip()
+            if not played or not home or not away:
+                continue
+            try:
+                away_score, home_score = int(fields[9]), int(fields[10])
+            except ValueError:
+                continue
+            game = fields[1].strip() or "1"
+            matches.append(
+                {
+                    "event_id": f"retro-{played.isoformat()}-{home}-{away}-{game}",
+                    "sport": "baseball",
+                    "league": "MLB",
+                    "country": "USA",
+                    "date": played,
+                    "season": str(played.year),
+                    "home_team": home,
+                    "away_team": away,
+                    "home_team_id": f"mlb-{_slug(MLB_ALIASES.get(home, home))}",
+                    "away_team_id": f"mlb-{_slug(MLB_ALIASES.get(away, away))}",
+                    "home_score": home_score,
+                    "away_score": away_score,
+                    "neutral_site": 0,
+                }
+            )
+    return matches
+
+
+def nfl_matches(session: requests.Session) -> list[dict]:
+    path = CACHE / "nfl" / "games.csv"
+    _get(NFL_URL, path, session)
+    matches = []
+    for row in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))):
+        played = _parse_date(row.get("gameday", ""))
+        home, away = row.get("home_team", "").strip(), row.get("away_team", "").strip()
+        if not played or not home or not away:
+            continue
+        try:
+            home_score, away_score = int(row["home_score"]), int(row["away_score"])
+        except (KeyError, ValueError):
+            continue
+        matches.append(
+            {
+                "event_id": f"nfl-{row['game_id']}",
+                "sport": "americanfootball",
+                "league": "NFL",
+                "country": "USA",
+                "date": played,
+                "season": row.get("season", str(played.year)),
+                "home_team": home,
+                "away_team": away,
+                "home_team_id": f"nfl-{_slug(NFL_ALIASES.get(home, home))}",
+                "away_team_id": f"nfl-{_slug(NFL_ALIASES.get(away, away))}",
+                "home_score": home_score,
+                "away_score": away_score,
+                "neutral_site": int((row.get("location") or "").lower() == "neutral"),
+            }
+        )
+    return matches
+
+
+SPORT_CONFIG = {
+    "soccer": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
+    "baseball": {"hfa": 24.0, "k": 4.0, "draws": False, "cut": (2022, 2023)},
+    "americanfootball": {"hfa": 55.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
+}
+
+
+def _points(sport: str, scored: int, conceded: int) -> tuple[float, float]:
+    """Return (points fraction, win fraction) for one team."""
+    if scored > conceded:
+        return 1.0, 1.0
+    if scored == conceded and SPORT_CONFIG[sport]["draws"]:
+        return 1.0 / 3.0, 0.5
+    return 0.0, 0.0
+
+
+def build_rows(matches: list[dict]) -> list[dict]:
+    """Compute pre-match features; every value uses only earlier matches."""
+    by_sport: dict[str, list[dict]] = defaultdict(list)
+    for match in matches:
+        by_sport[match["sport"]].append(match)
+
+    rows = []
+    for sport, games in by_sport.items():
+        cfg = SPORT_CONFIG[sport]
+        games.sort(key=lambda g: (g["date"], g["event_id"]))
+        elo: dict[str, float] = defaultdict(lambda: 1500.0)
+        history: dict[str, list[tuple[float, float]]] = defaultdict(list)
+        last_played: dict[str, date] = {}
+        season_games: dict[str, int] = defaultdict(int)
+        season_wins: dict[str, float] = defaultdict(float)
+        current_season: dict[str, str] = {}
+
+        for game in games:
+            home, away = game["home_team_id"], game["away_team_id"]
+            if not cfg["draws"] and game["home_score"] == game["away_score"]:
+                continue
+            for team in (home, away):
+                if current_season.get(team) != game["season"]:
+                    current_season[team] = game["season"]
+                    season_games[team] = 0
+                    season_wins[team] = 0.0
+
+            elo_home, elo_away = elo[home], elo[away]
+            expected = 1.0 / (1.0 + 10 ** ((elo_away - elo_home - cfg["hfa"]) / 400.0))
+
+            def form(team: str, n: int) -> float | None:
+                recent = history[team][-n:]
+                return sum(p for p, _ in recent) / len(recent) if recent else None
+
+            def rest(team: str) -> int:
+                previous = last_played.get(team)
+                return min((game["date"] - previous).days, 30) if previous else 7
+
+            def rate(team: str, wins: dict[str, float], played: dict[str, int]) -> float | None:
+                return wins[team] / played[team] if played[team] else None
+
+            form5_h, form5_a = form(home, 5), form(away, 5)
+            form10_h, form10_a = form(home, 10), form(away, 10)
+            rate_h = rate(home, season_wins, season_games)
+            rate_a = rate(away, season_wins, season_games)
+
+            if game["home_score"] > game["away_score"]:
+                result, target, home_win = "H", 1, 1
+            elif game["home_score"] < game["away_score"]:
+                result, target, home_win = "A", 0, 0
+            else:
+                result, target, home_win = ("D", 0, 0) if cfg["draws"] else ("", 0, 0)
+
+            row = {
+                "event_id": game["event_id"],
+                "sport": sport,
+                "league": game["league"],
+                "country": game["country"],
+                "date": game["date"].isoformat(),
+                "season": game["season"],
+                "home_team_id": home,
+                "away_team_id": away,
+                "home_team": game["home_team"],
+                "away_team": game["away_team"],
+                "home_score": game["home_score"],
+                "away_score": game["away_score"],
+                "neutral_site": game["neutral_site"],
+                "target_home_win": target,
+                "target_result": result,
+                "split": _split_for(sport, game["season"]),
+                "elo_diff": round(elo_home - elo_away, 3),
+                "elo_home": round(elo_home, 3),
+                "elo_away": round(elo_away, 3),
+                "form5_diff": None if form5_h is None or form5_a is None else round(form5_h - form5_a, 4),
+                "form10_diff": None if form10_h is None or form10_a is None else round(form10_h - form10_a, 4),
+                "win_rate_diff": None if rate_h is None or rate_a is None else round(rate_h - rate_a, 4),
+                "rest_diff": rest(home) - rest(away),
+                "matches_diff": season_games[home] - season_games[away],
+                "month": game["date"].month,
+            }
+            rows.append(row)
+
+            home_points, home_wins = _points(sport, game["home_score"], game["away_score"])
+            away_points, away_wins = _points(sport, game["away_score"], game["home_score"])
+            history[home].append((home_points, home_wins))
+            history[away].append((away_points, away_wins))
+            season_games[home] += 1
+            season_games[away] += 1
+            season_wins[home] += home_wins
+            season_wins[away] += away_wins
+            last_played[home] = game["date"]
+            last_played[away] = game["date"]
+
+            margin = 1.0
+            if sport == "soccer":
+                diff = abs(game["home_score"] - game["away_score"])
+                margin = 1.0 if diff <= 1 else (11.0 + diff) / 8.0
+            change = cfg["k"] * margin * (home_win - expected)
+            elo[home] += change
+            elo[away] -= change
+
+    rows.sort(key=lambda r: (r["sport"], r["date"], r["event_id"]))
+    return rows
+
+
+def _split_for(sport: str, season: str) -> str:
+    start = int(str(season)[:4])
+    train_end, val_end = SPORT_CONFIG[sport]["cut"]
+    if start <= train_end:
+        return "train"
+    if start <= val_end:
+        return "val"
+    return "test"
+
+
+def coverage_tier(rows: int, seasons: int) -> str:
+    if rows >= 20000 and seasons >= 10:
+        return "A"
+    if rows >= 5000 and seasons >= 5:
+        return "B"
+    return "C"
+
+
+def validate(rows: list[dict]) -> list[str]:
+    problems = []
+    seen = set()
+    for row in rows:
+        if row["event_id"] in seen:
+            problems.append(f"duplicate event_id {row['event_id']}")
+        seen.add(row["event_id"])
+        if row["target_home_win"] not in (0, 1):
+            problems.append(f"bad target {row['event_id']}")
+        if row["home_team_id"] == row["away_team_id"]:
+            problems.append(f"self match {row['event_id']}")
+        if row["date"] < "1990-01-01":
+            problems.append(f"implausible date {row['event_id']}")
+    return problems
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_dataset(rows: list[dict], out: Path) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = {}
+    sources = {
+        "soccer": {
+            "source": "football-data.co.uk",
+            "source_url": "https://www.football-data.co.uk/englandm.php",
+            "licence": "No explicit licence; conditional private use with attribution; derived features only",
+        },
+        "baseball": {
+            "source": "Retrosheet game logs",
+            "source_url": "https://www.retrosheet.org/gamelogs/index.html",
+            "licence": "Retrosheet notice: use and redistribution permitted with attribution",
+        },
+        "americanfootball": {
+            "source": "nflverse schedules",
+            "source_url": NFL_URL,
+            "licence": "CC BY 4.0",
+        },
+    }
+    by_sport: dict[str, list[dict]] = defaultdict(list)
+    for row in rows:
+        by_sport[row["sport"]].append(row)
+
+    for sport, sport_rows in by_sport.items():
+        sport_rows.sort(key=lambda r: (r["date"], r["event_id"]))
+        path = out / f"{sport}.csv"
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(sport_rows)
+        seasons = len({row["season"] for row in sport_rows})
+        counts = {split: sum(1 for r in sport_rows if r["split"] == split) for split in ("train", "val", "test")}
+        manifest[sport] = {
+            **sources[sport],
+            "file": path.name,
+            "rows": len(sport_rows),
+            "seasons": seasons,
+            "date_min": sport_rows[0]["date"],
+            "date_max": sport_rows[-1]["date"],
+            "train": counts["train"],
+            "val": counts["val"],
+            "test": counts["test"],
+            "coverage_tier": coverage_tier(len(sport_rows), seasons),
+            "features": FEATURES,
+            "sha256": _sha256(path),
+        }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    metadata = {
+        "title": "sportsprd multisport v2",
+        "id": "omnilution01/sportsprd-multisport-v2",
+        "licenses": [{"name": "other"}],
+        "isPrivate": True,
+        "description": (
+            "Private normalized match history and derived pre-match features for "
+            "soccer, baseball and American football. No odds, prices, raw provider "
+            "files or post-match features. Walk-forward splits. See manifest.json "
+            "for sources, licences and split dates."
+        ),
+        "keywords": ["sports", "forecasting", "tabular"],
+    }
+    (out / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2))
+    lines = [
+        "# sportsprd multisport v2",
+        "",
+        "Private research data for the sportsprd prediction app. One row per",
+        "completed match; every feature is computed from earlier matches only.",
+        "",
+        "| File | Rows | Seasons | Tier | Source | Licence |",
+        "|---|---:|---:|---|---|---|",
+    ]
+    for sport, entry in sorted(manifest.items()):
+        lines.append(
+            f"| `{entry['file']}` | {entry['rows']} | {entry['seasons']} | "
+            f"{entry['coverage_tier']} | {entry['source']} | {entry['licence']} |"
+        )
+    lines += [
+        "",
+        "Splits are chronological by season: train ≤ 2021/2022, validation 2022/2023,",
+        "test 2023/2024 onward, per the cut dates in `manifest.json`. Draws are",
+        "labelled `D` in soccer; tied baseball and NFL games are excluded.",
+        "",
+        "No odds, prices, raw provider dumps or post-match features are included.",
+        "Non-commercial research use only. See `manifest.json` for hashes.",
+    ]
+    (out / "README.md").write_text("\n".join(lines) + "\n")
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sport", choices=["soccer", "baseball", "americanfootball", "all"], default="all")
+    parser.add_argument("--out", type=Path, default=OUT)
+    args = parser.parse_args()
+
+    session = requests.Session()
+    session.headers["User-Agent"] = "sportsprd-research/1.0"
+    matches = []
+    if args.sport in ("soccer", "all"):
+        matches += soccer_matches(session)
+    if args.sport in ("baseball", "all"):
+        matches += baseball_matches(session)
+    if args.sport in ("americanfootball", "all"):
+        matches += nfl_matches(session)
+
+    rows = build_rows(matches)
+    problems = validate(rows)
+    if problems:
+        print("\n".join(problems[:20]))
+        raise SystemExit(f"{len(problems)} validation problems")
+    manifest = write_dataset(rows, args.out)
+    print(json.dumps(manifest, indent=2))
+    print(f"wrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
