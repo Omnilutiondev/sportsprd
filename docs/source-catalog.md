@@ -38,6 +38,9 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 | `sackmann` | Sackmann archive | tennis | free, CC BY-NC-SA 4.0 | public | results, surface, serve stats, handedness |
 | `tennisabstract` | Tennis Abstract | tennis | free web; browser fetch | public | ace-based court-speed ratings |
 | `flashscore` | Flashscore | tennis + all | free web | public | live scores, results, match stats |
+| `hbl-embed` | HBL, 2. HBL, DHB-Pokal | handball | free, no key (Sportradar embed API) | public | German league and cup fixtures/results, 1966–present |
+| `ehf` | EHF competition sites | handball | free, no key (Umbraco API) | public | Champions League, European League, European Cup, EHF EURO matches and scores |
+| `handballresults` | handballresults.com | handball | free CSV | public | World Championship and Olympic finals only |
 | `ultimatetennisstatistics` | Ultimate Tennis Statistics | tennis | free web | public | ratings, surface splits, H2H, match logs |
 | `volleybox` | Volleybox | volleyball | free web; Cloudflare may block | public | rosters and player profiles |
 | `ncaa` | NCAA statistics | volleyball | free, 5 req/s | public | team and individual volleyball stats |
@@ -82,6 +85,27 @@ research. Structured feeds are preferred; search is a fallback for gaps.
 - HLTV is readable through headless Chromium. Oracle's Elixir is Cloudflare
   protected; GitHub mirrors of the yearly CSVs are the fallback. Both are
   catalogued for future CS2 and LoL models; the current esports model is Dota 2.
+- Handball: no ESPN coverage, Sofascore returns 403, and the free API-Sports /
+  SportsAPI tiers expose only about seven days of history. Two keyless official
+  routes work:
+  - `hbl-embed`: `https://embed-api.eui.connect.sportradar.com/v1/embed/248/fixtures?locale=de-DE&seasonId=<uuid>`
+    returns 306 fixtures with scores and a `CONFIRMED` status for a completed
+    season. Widget 248 is the HBL, 254 the 2. HBL and 255 the DHB-Pokal. The
+    default response lists every season back to 1966/67; 1966/67 has 113 fixtures
+    and 112 scores, 1990/91 and 2010/11 are complete.
+  - `ehf`: `ehfcl`, `ehfel`, `ehfec` and `ehfeuro.eurohandball.com` share
+    `umbraco/api/competitionmatchesapi`. `GetInitMatches?contentId=&competitionId=`
+    returns the current round; `GetMatches?contentId=&competitionId=&matchId=<oldest>&futureMatches=false`
+    pages backward. The 2025-26 men's Champions League yields 132 finished
+    matches; the women's Champions League uses the same API.
+  - Flashscore handball results pages are readable through headless Chromium
+    (104 matches on first load, then "Show more matches"), using the same
+    pattern as the AIHL adapter. This covers domestic leagues the EHF sites do
+    not, such as LNH, Liga ASOBAL and the Danish/Nordic leagues.
+  - `handballresults.com` publishes only World Championship and Olympic final
+    CSVs; useful as a small external check, not a training source.
+  - `handballdaten.de` has a 1966+ Bundesliga results archive in HTML, but the
+    HBL embed API supersedes it.
 - FIVB VIS and CEV are reachable; CEV is catalogued for future roster work.
 - Polymarket pages are internal-only. The public evidence, brief and reasoning
   queries filter `flags` containing `internal`.

@@ -18,7 +18,11 @@ Status: active
   worse than Elo (0.6446 vs 0.5588, slope 0.406). All three are rejected.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
-- Handball remains blocked: no keyless bulk history source.
+- Handball is unblocked: the HBL embed API (1966–present), the EHF competition
+  APIs (Champions League, European League, European Cup, EHF EURO) and
+  Flashscore domestic results all work without keys. Next step is a handball
+  export on the same contract; expected size is 30,000+ German league matches
+  plus a few thousand EHF matches.
 
 ## 1. What changed
 
@@ -57,7 +61,7 @@ Success for the compressed phase:
 | American football | nflverse data releases | CSV/parquet | Free; attribution; check NFL data terms | A/B |
 | Basketball | NBA Stats via `nba_api` | JSON/CSV | Non-commercial; rate limits; browser headers | A |
 | Rugby | rugbyAPI, API-Sports Rugby | API/JSON | Free-tier key; attribution | B/C |
-| Handball | API-Sports Handball, EHF | API/JSON | Free-tier limits; thinnest open coverage | C |
+| Handball | HBL Sportradar embed API; EHF competition APIs; Flashscore fallback | JSON/HTML | Free, no key; research use with attribution | A/B |
 | Australia | A-League via football-data; NBL/ABL official | CSV/API | Small samples; Tier C likely | C |
 
 No raw provider dump is uploaded. Files contain normalized events, labels and
