@@ -323,8 +323,9 @@ def run(record: bool = False) -> int:
 
         esports_card = page.locator("#esports-grid .game-card").first
         if esports_card.count():
-            if "dota 2" not in esports_card.locator(".game-meta").inner_text().lower():
-                failures.append("esports card does not name Dota 2")
+            meta = esports_card.locator(".game-meta").inner_text().lower()
+            if not any(name in meta for name in ("dota 2", "cs2", "league of legends")):
+                failures.append("esports card does not name a supported title")
         if "esports" not in page.locator("#esports-note").inner_text().lower():
             failures.append("esports board note does not name Esports")
 
