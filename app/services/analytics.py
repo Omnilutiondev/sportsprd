@@ -32,10 +32,11 @@ def _bins(rows: list[dict], bins: int = 10) -> list[dict]:
     return out
 
 
-def _settled(conn, sport: str | None, market: str | None) -> list[dict]:
+def _settled(conn, sport: str | None, market: str | None, title: str | None = None) -> list[dict]:
     query = (
         "SELECT p.probability, s.correct, p.market, p.sport, p.confidence, p.selection "
-        "FROM predictions p JOIN settlements s ON s.prediction_id = p.id WHERE 1=1"
+        "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
+        "JOIN events e ON e.id = p.event_id WHERE 1=1"
     )
     params: list = []
     if sport:
@@ -44,6 +45,9 @@ def _settled(conn, sport: str | None, market: str | None) -> list[dict]:
     if market:
         query += " AND p.market = ?"
         params.append(market)
+    if title:
+        query += " AND e.title = ?"
+        params.append(title)
     return [dict(r) for r in conn.execute(query, params).fetchall()]
 
 
@@ -73,9 +77,15 @@ def _summary(rows: list[dict]) -> dict:
     }
 
 
-def calibration(conn, sport: str | None, market: str) -> dict:
-    rows = _settled(conn, sport, market)
-    return {"sport": sport or "all", "market": market, "n": len(rows), "bins": _bins(rows)}
+def calibration(conn, sport: str | None, market: str, title: str | None = None) -> dict:
+    rows = _settled(conn, sport, market, title)
+    return {
+        "sport": sport or "all",
+        "market": market,
+        "title": title,
+        "n": len(rows),
+        "bins": _bins(rows),
+    }
 
 
 def _settled_where(
@@ -86,12 +96,16 @@ def _settled_where(
     start: str | None = None,
     end: str | None = None,
     result: str | None = None,
+    title: str | None = None,
 ) -> tuple[str, list]:
     clauses = ["1=1"]
     params: list = []
     if sport:
         clauses.append("p.sport = ?")
         params.append(sport)
+    if title:
+        clauses.append("e.title = ?")
+        params.append(title)
     if competition:
         clauses.append("e.competition_id = ?")
         params.append(competition)
@@ -123,9 +137,10 @@ def settled_summary(
     start: str | None = None,
     end: str | None = None,
     result: str | None = None,
+    title: str | None = None,
 ) -> dict:
     where, params = _settled_where(
-        sport, competition, region, country, start, end, result
+        sport, competition, region, country, start, end, result, title
     )
     row = conn.execute(
         "SELECT COUNT(*) AS n, COALESCE(SUM(s.correct), 0) AS matched, "
@@ -165,9 +180,10 @@ def settled_events(
     end: str | None = None,
     result: str | None = None,
     offset: int = 0,
+    title: str | None = None,
 ) -> list[dict]:
     where, params = _settled_where(
-        sport, competition, region, country, start, end, result
+        sport, competition, region, country, start, end, result, title
     )
     query = (
         "SELECT p.id, p.event_id, p.sport, p.market, p.selection, p.line, p.probability, p.confidence, p.published_at, "
@@ -213,8 +229,8 @@ def settled_events(
     return out
 
 
-def track_record(conn, sport: str | None = None) -> dict:
-    rows = _settled(conn, sport, None)
+def track_record(conn, sport: str | None = None, title: str | None = None) -> dict:
+    rows = _settled(conn, sport, None, title)
     by_market: dict[str, dict] = {}
     for market in sorted({r["market"] for r in rows}):
         by_market[market] = _summary([r for r in rows if r["market"] == market])
@@ -227,7 +243,12 @@ def track_record(conn, sport: str | None = None) -> dict:
     ):
         subset = [r for r in rows if lo <= r["confidence"] < hi]
         buckets.append({"bucket": label, **_summary(subset)})
-    return {"overall": _summary(rows), "by_market": by_market, "by_confidence": buckets}
+    return {
+        "title": title,
+        "overall": _summary(rows),
+        "by_market": by_market,
+        "by_confidence": buckets,
+    }
 
 
 def backtest(conn, sport: str, market: str = "moneyline", title: str | None = None) -> dict:

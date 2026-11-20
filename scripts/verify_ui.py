@@ -329,6 +329,16 @@ def run(record: bool = False) -> int:
         if "esports" not in page.locator("#esports-note").inner_text().lower():
             failures.append("esports board note does not name Esports")
 
+        title_filter = page.locator("#record-title-filter")
+        if title_filter.count() == 0:
+            failures.append("track record title filter is missing")
+        else:
+            title_filter.select_option("CS2")
+            page.wait_for_timeout(600)
+            if page.locator("#record-tiles .tile").count() == 0:
+                failures.append("track record title filter returned no tiles")
+            title_filter.select_option("")
+
         page.locator("#board-grid .game-card .details-btn").first.click()
         page.wait_for_selector("#board-grid .card-details:not([hidden]) .insight-row", timeout=10000)
         rows = page.locator("#board-grid .card-details:not([hidden]) .insight-row").count()

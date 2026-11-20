@@ -23,11 +23,13 @@ SOURCE = Path("/tmp/kaggle-multisport-out")
 SPORTS = ("hockey", "tennis", "volleyball", "esports")
 
 
-def _records(conn, sport: str) -> dict:
+def _records(conn, sport: str, title: str | None = None) -> dict:
     events = [
         dict(row)
         for row in conn.execute(
-            "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+            "SELECT * FROM events WHERE sport = ? AND (? IS NULL OR title = ?) "
+            "ORDER BY start_time_utc",
+            (sport, title, title),
         ).fetchall()
     ]
     if sport == "hockey":
@@ -40,15 +42,17 @@ def _records(conn, sport: str) -> dict:
     return {row["event_id"]: row for row in rows}
 
 
-def _app_probs(conn, sport: str, frame):
+def _app_probs(conn, sport: str, frame, title: str | None = None):
     active = conn.execute(
         "SELECT artifact_path FROM model_versions WHERE sport = ? "
-        "AND market = 'moneyline' AND status = 'active'", (sport,)
+        "AND market = 'moneyline' AND status = 'active' "
+        "AND COALESCE(title, '') = COALESCE(?, '')",
+        (sport, title),
     ).fetchone()
     if not active:
         return None, None, None
     payload = joblib.load(active["artifact_path"])
-    records = _records(conn, sport)
+    records = _records(conn, sport, title)
     ids, y, p = [], [], []
     for event_id, target in zip(frame["event_id"], frame["target"]):
         record = records.get(event_id)
@@ -67,9 +71,9 @@ def main() -> int:
     conn = db.connect()
     try:
         active = {
-            row["sport"]: json.loads(row["metrics_json"] or "{}")
+            (row["sport"], row["title"]): json.loads(row["metrics_json"] or "{}")
             for row in conn.execute(
-                "SELECT sport, metrics_json FROM model_versions "
+                "SELECT sport, title, metrics_json FROM model_versions "
                 "WHERE market = 'moneyline' AND status = 'active'"
             )
         }
@@ -77,15 +81,22 @@ def main() -> int:
         conn.close()
 
     report = {}
-    for sport in SPORTS:
-        frame = pd.read_csv(SOURCE / f"{sport}_test_predictions.csv")
+    targets = [(sport, None) for sport in SPORTS if sport != "esports"] + [
+        ("esports", "Dota 2"),
+        ("esports", "CS2"),
+        ("esports", "League of Legends"),
+    ]
+    for sport, title in targets:
+        slug = "".join(ch for ch in (title or "").lower() if ch.isalnum())
+        key = f"{sport}_{slug}" if title else sport
+        frame = pd.read_csv(SOURCE / f"{key}_test_predictions.csv")
         y = frame["target"].to_numpy(dtype=int)
         baseline = frame["baseline_probability"].to_numpy(dtype=float)
         mlp = frame["mlp_probability"].to_numpy(dtype=float)
         delta = calibration.bootstrap_delta(y, mlp, baseline, samples=2000)
         conn = db.connect()
         try:
-            app_ids, app_y, app_p = _app_probs(conn, sport, frame)
+            app_ids, app_y, app_p = _app_probs(conn, sport, frame, title)
         finally:
             conn.close()
         app_block = None
@@ -103,21 +114,23 @@ def main() -> int:
                     app_y, app_p, app_baseline, samples=2000
                 ),
             }
-        report[sport] = {
+        report[key] = {
+            "sport": sport,
+            "title": title,
             "rows": int(len(frame)),
             "baseline": calibration.score(y, baseline),
             "mlp": calibration.score(y, mlp),
             "delta_log_loss_mlp_vs_baseline": delta,
             "app_comparison": app_block,
             "active_model": {
-                "validation_log_loss": active.get(sport, {})
+                "validation_log_loss": active.get((sport, title), {})
                 .get("validation_calibrated", {})
                 .get("log_loss"),
-                "reported_test_log_loss": active.get(sport, {})
+                "reported_test_log_loss": active.get((sport, title), {})
                 .get("test_calibrated", {})
                 .get("log_loss"),
             },
-            "kaggle": metrics.get(sport),
+            "kaggle": metrics.get(key) or metrics.get(sport),
         }
 
     settings.reports_dir.mkdir(parents=True, exist_ok=True)
@@ -133,9 +146,10 @@ def main() -> int:
         "| Sport | Rows | Baseline | MLP | App | Δ MLP vs baseline | Δ MLP vs app |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
-    for sport, result in report.items():
+    for key, result in report.items():
         delta = result["delta_log_loss_mlp_vs_baseline"]
         app = result.get("app_comparison")
+        label = f"{result['sport']} · {result['title']}" if result.get("title") else result["sport"]
         app_loss = f"{app['app']['log_loss']:.4f}" if app else "—"
         app_delta = (
             f"{app['delta_mlp_vs_app']['delta']:+.4f} "
@@ -144,7 +158,7 @@ def main() -> int:
             else "—"
         )
         lines.append(
-            f"| {sport} | {result['rows']} | {result['baseline']['log_loss']:.4f} | "
+            f"| {label} | {result['rows']} | {result['baseline']['log_loss']:.4f} | "
             f"{result['mlp']['log_loss']:.4f} | {app_loss} | "
             f"{delta['delta']:+.4f} [{delta['lower']:+.4f}, {delta['upper']:+.4f}] | {app_delta} |"
         )

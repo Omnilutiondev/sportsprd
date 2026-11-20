@@ -922,9 +922,12 @@ async function loadRecord() {
   const chart = $("#cal-chart");
   const buckets = $("#record-buckets");
   try {
+    const title = $("#record-title-filter")?.value || "";
+    const recordQuery = title ? `?title=${encodeURIComponent(title)}` : "";
+    const titleParam = title ? `&title=${encodeURIComponent(title)}` : "";
     const [record, calibration, models] = await Promise.all([
-      getJSON(`${API}/track-record`),
-      getJSON(`${API}/calibration?market=moneyline`),
+      getJSON(`${API}/track-record${recordQuery}`),
+      getJSON(`${API}/calibration?market=moneyline${titleParam}`),
       getJSON(`${API}/models`),
     ]);
     const active = (models.models || []).find((m) => m.sport === "hockey" && m.market === "moneyline")
@@ -1565,6 +1568,7 @@ async function refreshAll() {
 
 wireNav();
 initGate();
+$("#record-title-filter")?.addEventListener("change", loadRecord);
 loadStatus();
 loadBoard();
 loadRecord();

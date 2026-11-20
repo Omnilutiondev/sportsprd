@@ -17,6 +17,38 @@ def _insert(conn, rows):
         )
 
 
+def test_track_record_filters_by_esports_title(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute("DELETE FROM settlements")
+        conn.execute("DELETE FROM predictions")
+        conn.execute("DELETE FROM events")
+        for index, title in enumerate(("Dota 2", "CS2")):
+            conn.execute(
+                "INSERT INTO events (id, sport, league, title, start_time_utc, home_team_id, "
+                "away_team_id, status, is_final, source, ingested_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,'final',1,'test',?,?)",
+                (f"e{index}", "esports", "L", title, now, f"h{index}", f"a{index}", now, now),
+            )
+            conn.execute(
+                "INSERT INTO predictions (id, event_id, sport, market, selection, probability, "
+                "confidence, model_version, status, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (f"p{index}", f"e{index}", "esports", "moneyline", "home", 0.6, 0.2, "v", "settled", now),
+            )
+            conn.execute(
+                "INSERT INTO settlements (prediction_id, outcome, correct, brier_component, "
+                "log_loss_component, settled_at) VALUES (?,?,?,?,?,?)",
+                (f"p{index}", "home", 1, 0.16, 0.51, now),
+            )
+    record = analytics.track_record(conn, "esports", "CS2")
+    assert record["title"] == "CS2"
+    assert record["overall"]["n"] == 1
+    calibration = analytics.calibration(conn, "esports", "moneyline", "Dota 2")
+    assert calibration["title"] == "Dota 2"
+    assert calibration["n"] == 1
+
+
 def test_backtest_filters_by_esports_title(conn):
     now = db.utcnow()
     with db.tx(conn):

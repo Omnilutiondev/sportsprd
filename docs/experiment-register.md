@@ -11,7 +11,7 @@ MLOps and the Product Owner.
 | ID | Hypothesis | Data and split | Metric and gate | Status | Result | Decision |
 |---|---|---|---|---|---|---|
 | EXP-01 | Lean strength should be computed over available checks, not diluted by missing ones | Settled predictions, live board | Coverage reported separately; strength shrunk by available weight | deployed | Lean coverage 5–7% is now shown next to strength; a 5% coverage event no longer reads as a 5% Lean | Shipped in `c51a884` |
-| EXP-02 | Totals can be published once discrimination clears a bar | Walk-forward per sport | Test AUC ≥ 0.58, Brier ≤ 0.235, calibration slope 0.8–1.2 | monitoring | Hockey totals test AUC 0.5845, Brier 0.2443; validation log loss does not beat base | Totals stay `shadow` |
+| EXP-02 | Totals can be published once discrimination clears a bar | Walk-forward per sport | Test AUC ≥ 0.58, Brier ≤ 0.235, calibration slope 0.8–1.2 | rejected | Hockey AUC 0.5845 but Brier 0.2443; tennis AUC 0.528/Brier 0.245; volleyball 0.540/0.245; Dota 2 0.512/0.257 | All totals stay `shadow`; revisit with new features |
 | EXP-03 | Pooling NHL, SHL/Liiga/DEL and AIHL with league identity improves hockey | Chronological hockey archive; validation through 2024-12-31, test after | Validation and test log loss; AUC | deployed | Validation 0.66889 vs 0.66994; test log loss 0.66947 vs 0.67705; AUC 0.6156 vs 0.5974 | Active in `f0d9bd4` |
 | EXP-04 | Handedness features improve tennis when known | Sackmann archive; hands known for 27% ATP, 10% WTA | Test log loss and AUC on the same split | deployed | Full test log loss 0.62671 (unchanged), AUC 0.70186 vs 0.70224; known-hand subset also neutral | Kept as neutral features; revisit when coverage rises |
 | EXP-05 | Rest gap and late-season load can replace uncomputable volleyball factors | 11,400 settled volleyball events | Lean direction beats the home-advantage baseline | rejected | Rest edge 44.1% accuracy over 1,752 leans; late-season load 20.4% over 152. Both track team strength, not fatigue | Removed; items reverted |
@@ -33,7 +33,7 @@ MLOps and the Product Owner.
 |---|---|---|---|
 | EXP-17 | Tennis hand features help once coverage passes 60% | Test log loss improves by 0.002 with AUC not worse | Needs a second handedness source |
 | EXP-18 | Esports lineup stability improves CS2 or LoL | Validation log loss improves by 0.002 | Roster continuity is live in the Dota checklist; CS2/LoL lineups still to source |
-| EXP-19 | Kaggle multi-sport dataset adds value as external pre-training | Promotion packet clears the existing walk-forward gate | Private dataset; no keys in kernels |
+| EXP-19 | Kaggle multi-sport dataset adds value as external pre-training | Promotion packet clears the existing walk-forward gate | Dataset export refreshed locally: 6 sport/title files, 77,383 rows, 15 MB; Kaggle compute still pending |
 
 ## Reporting rules
 

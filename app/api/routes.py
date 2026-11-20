@@ -287,19 +287,23 @@ def models():
 def calibration(
     sport: str | None = Query(None, pattern="^(hockey|tennis|volleyball|esports)$"),
     market: str = Query("moneyline", pattern="^(moneyline|totals)$"),
+    title: str | None = Query(None, max_length=40),
 ):
     conn = _conn()
     try:
-        return analytics.calibration(conn, sport, market)
+        return analytics.calibration(conn, sport, market, title)
     finally:
         conn.close()
 
 
 @router.get("/track-record")
-def track_record(sport: str | None = Query(None)):
+def track_record(
+    sport: str | None = Query(None),
+    title: str | None = Query(None, max_length=40),
+):
     conn = _conn()
     try:
-        return analytics.track_record(conn, sport)
+        return analytics.track_record(conn, sport, title)
     finally:
         conn.close()
 
@@ -313,6 +317,7 @@ def settled(
     start: str | None = Query(None, max_length=40),
     end: str | None = Query(None, max_length=40),
     result: str | None = Query(None, pattern="^(matched|missed)$"),
+    title: str | None = Query(None, max_length=40),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
@@ -331,6 +336,7 @@ def settled(
             end=end_bound,
             result=result,
             offset=offset,
+            title=title,
         )
         summary = analytics.settled_summary(
             conn,
@@ -340,6 +346,7 @@ def settled(
             country=country,
             start=start_bound,
             end=end_bound,
+            title=title,
             result=result,
         )
         total = summary["n"]

@@ -263,6 +263,9 @@ are the interfaces each pod can rely on.
 - Backtest rows carry the same `title`. `/backtest` defaults to Dota 2 for
   esports and accepts `title=CS2` or `title=League of Legends`; the public
   backtest panel shows one panel per title.
+- `/track-record`, `/calibration` and `/settled` accept `title=` as well. The
+  track-record section has a title selector so a combined esports row is never
+  mistaken for one model's record.
 - `scripts/backfill_esports_history.py` pages finished matches by month for a
   chosen title, so history does not depend on the upcoming window. It is
   idempotent and writes no predictions; canceled matches are skipped.

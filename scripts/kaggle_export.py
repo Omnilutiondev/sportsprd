@@ -33,11 +33,13 @@ FIXED = {
 }
 
 
-def _load(conn, sport: str) -> list[dict]:
+def _load(conn, sport: str, title: str | None = None) -> list[dict]:
     events = [
         dict(row)
         for row in conn.execute(
-            "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+            "SELECT * FROM events WHERE sport = ? AND (? IS NULL OR title = ?) "
+            "ORDER BY start_time_utc",
+            (sport, title, title),
         ).fetchall()
     ]
     if sport == "hockey":
@@ -82,14 +84,24 @@ def main() -> int:
     conn = db.connect()
     try:
         manifest = {}
-        for sport in SPORTS:
-            records = _load(conn, sport)
+        targets = [(sport, None) for sport in SPORTS if sport != "esports"] + [
+            ("esports", "Dota 2"),
+            ("esports", "CS2"),
+            ("esports", "League of Legends"),
+        ]
+        for sport, title in targets:
+            records = _load(conn, sport, title)
+            if not records:
+                continue
             train_end, val_end = _split(records, sport)
             features = FEATURES[sport]
+            slug = "".join(ch for ch in (title or "").lower() if ch.isalnum())
+            key = f"{sport}_{slug}" if title else sport
             rows = []
             for record in records:
                 row = {
                     "event_id": record["event_id"],
+                    "title": title,
                     "date": record["start_time_utc"][:10],
                     "split": record["split"],
                     "target": int(record["home_win"]),
@@ -98,9 +110,10 @@ def main() -> int:
                     row[name] = float(record["features"][name])
                 rows.append(row)
             frame = pd.DataFrame(rows).sort_values(["date", "event_id"])
-            path = OUT / f"{sport}.csv"
+            path = OUT / f"{key}.csv"
             frame.to_csv(path, index=False)
-            manifest[sport] = {
+            manifest[key] = {
+                "title": title,
                 "rows": int(len(frame)),
                 "train": int((frame["split"] == "train").sum()),
                 "val": int((frame["split"] == "val").sum()),

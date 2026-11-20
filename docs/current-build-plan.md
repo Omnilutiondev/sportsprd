@@ -19,7 +19,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Models | Hockey, tennis, volleyball and Dota 2 / CS2 / LoL moneyline active |
 | Track record | 82 settled; 61 matched / 21 missed; Brier 0.1729; log loss 0.5167 |
 | Totals | Shadow only; no totals predictions are published |
-| Kaggle | Optional data/retraining upgrade; not a live dependency |
+| Kaggle | Dataset export refreshed locally (6 sport/title files, 77,383 rows); external compute deferred; not a live dependency |
 | Research Pod | Pre-registered experiments in `docs/experiment-register.md`; no deploy rights |
 | Auth / email / SMS / Bet Builder | Out of scope |
 
@@ -47,7 +47,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 
 - Boards: Hockey, Tennis, Volleyball and Esports (Dota 2 shown on each card).
 - Completed events: day filters **All / 1D / 2D / 3D**, sport filter and Matched/Missed filter; paginated with Load more.
-- Track record and reliability chart: all sports.
+- Track record and reliability chart: all sports, with an esports title filter (Dota 2, CS2, LoL) so titles are not reported as one aggregate.
 - Backtest: rebuilt from current data; panels for hockey, tennis, volleyball, Dota 2, CS2 and LoL.
 - Details, Factors and Reasoning remain exclusive per card.
 - Public copy uses neutral estimates language; no odds, prices, EV or pick language.
@@ -81,7 +81,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 ### Worth doing next
 
 1. **Esports props (Phase 2)** — Dota 2 map/kill/objective markets. Separate project; needs per-map OpenDota detail, labels, sample and calibration gates.
-2. **Totals promotion** — either promote totals after a passing gate or keep the board copy as win estimates. The copy currently says win estimates because totals are shadow.
+2. **Totals promotion (decided: stay shadow)** — hockey passes AUC 0.584 but fails Brier 0.244 > 0.235; tennis 0.528, volleyball 0.540 and Dota 2 0.512 all fail AUC. The board copy stays as win estimates. Revisit only with a new feature, not a recalibration.
 3. **Result-source coverage** — the Run Pod retries Liiga/SHL/DEL and Dota results every 6 hours and abandons unresolved rows after 7 days. TheRundown period arrays now populate tennis set detail, so the tennis set-detail gap is closed.
 
 ### Optional / deferred
