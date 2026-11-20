@@ -83,6 +83,7 @@ def _snapshot(sport: str, item: dict) -> Path | None:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     url = f"{ARCHIVE}/web/{item['timestamp']}id_/{item['url']}"
+    time.sleep(0.5)
     for attempt in range(4):
         try:
             resp = requests.get(url, headers=UA, timeout=90)
@@ -123,7 +124,7 @@ def build(sport: str, start: str, end: str, every: int = 1) -> dict:
     items = _cdx(sport, start, end)[::every]
     print(f"{sport}: {len(items)} snapshots")
     paths = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         for item, path in zip(items, pool.map(lambda i: _snapshot(sport, i), items)):
             if path:
                 paths.append((item, path))
