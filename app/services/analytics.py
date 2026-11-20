@@ -411,7 +411,7 @@ def data_quality(conn) -> dict:
     ]
     for sport in active_sports:
         live = _summary(_settled(conn, sport, None))
-        if live.get("n", 0) >= 50:
+        if live.get("n", 0) >= 150:
             back = backtest(conn, sport)
             drift = abs(live["ece"] - back.get("ece", 0))
             add(f"calibration_drift:{sport}", "ok" if drift < 0.05 else "warn", f"live ECE {live['ece']} vs backtest {back.get('ece')}")
