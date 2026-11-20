@@ -14,8 +14,11 @@ Status: active
   per-sport GBM kernel complete.
 - Result: soccer beats Elo by 0.0010 log loss, CI [−0.0020, −0.0001], slope
   1.004; basketball by 0.0051, CI [−0.0087, −0.0015], slope 1.074 — both
-  promotion candidates. Baseball and NFL show no gain and are rejected.
-- Next: rugby file and version update, weekly automation and quota guard.
+  promotion candidates. Baseball and NFL show no gain; rugby is materially
+  worse than Elo (0.6446 vs 0.5588, slope 0.406). All three are rejected.
+- Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
+  when the manifest hash changes, with a six-day guard.
+- Handball remains blocked: no keyless bulk history source.
 
 ## 1. What changed
 
@@ -133,8 +136,8 @@ Both sports clear the pre-registered gate on the Kaggle holdout:
 The soccer gain is small (0.0010) and sits at the edge of the interval, so it
 needs a second holdout before any adapter work. Basketball has the stronger
 effect (0.0051). Neither has a production adapter, board or served model; this
-packet is evidence for approval, not a deployment. Baseball and the NFL remain
-rejected on the same gate.
+packet is evidence for approval, not a deployment. Baseball, the NFL and rugby
+remain rejected on the same gate; rugby Elo alone is the stronger baseline.
 
 Required before promotion: human approval, a production adapter, a live
 calibration window, and the normal champion/challenger gate.

@@ -180,5 +180,52 @@
       "2024-25",
       "2025-26"
     ]
+  },
+  {
+    "sport": "rugby",
+    "rows": {
+      "train": 2831,
+      "val": 692,
+      "test": 1982
+    },
+    "test_home_rate": 0.6958,
+    "train_home_rate": 0.6485,
+    "log_loss": {
+      "constant": 0.6194,
+      "elo": 0.5588,
+      "gbm": 0.6446
+    },
+    "brier": {
+      "constant": 0.2139,
+      "elo": 0.1881,
+      "gbm": 0.2168
+    },
+    "auc": {
+      "elo": 0.7251,
+      "gbm": 0.6649
+    },
+    "val_log_loss": {
+      "elo": 0.5473,
+      "gbm": 0.6106
+    },
+    "calibration_slope": {
+      "elo": 0.767,
+      "gbm": 0.406
+    },
+    "calibration_intercept": 0.566,
+    "gbm_minus_elo_log_loss_ci95": [
+      0.0662,
+      0.1066
+    ],
+    "gbm_minus_constant_log_loss_ci95": [
+      -0.0032,
+      0.0532
+    ],
+    "test_seasons": [
+      "2024",
+      "2025",
+      "2026",
+      "2027"
+    ]
   }
 ]
