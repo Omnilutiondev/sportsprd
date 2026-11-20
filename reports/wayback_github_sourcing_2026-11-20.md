@@ -244,3 +244,15 @@ without Wayback. The last report before tip-off is the causal input.
    coverage, then decide on EXP-32.
 4. Keep the Wayback collector at one worker and run it as a background job;
    it is enrichment, not a dependency.
+
+## Update after the experiments ran
+
+- NBA reports were collected for 1,561 game dates (2018-12 to 2026-06) and the
+  panel is now a private dataset (`omnilution01/sportsprd-nba-injury-reports`).
+  EXP-23 ran on Kaggle: unweighted status counts do **not** improve the base
+  model (0.6076 vs 0.6080, CI [−0.0022, +0.0013]). The next block must weight
+  by minutes or usage.
+- NFL depth charts and officials were tested (EXP-34): no gain beyond the
+  injury block (depth minus injury CI [−0.0072, +0.0089]).
+- The six-sport CPU and GPU kernels were rerun and reproduce the previous
+  results exactly.

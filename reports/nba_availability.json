@@ -1,0 +1,51 @@
+{
+  "base": {
+    "model": "logistic",
+    "validation_log_loss": 0.613,
+    "log_loss": 0.608,
+    "brier": 0.2099,
+    "accuracy": 0.6685,
+    "auc": 0.7263
+  },
+  "injury": {
+    "model": "logistic",
+    "validation_log_loss": 0.6144,
+    "log_loss": 0.6076,
+    "brier": 0.2098,
+    "accuracy": 0.6676,
+    "auc": 0.726
+  },
+  "injury_minus_base_ci95": [
+    -0.0022,
+    0.0013
+  ],
+  "rows": {
+    "train": 5376,
+    "val": 1227,
+    "test": 2380
+  },
+  "coverage": {
+    "train": 0.1824,
+    "val": 0.9352,
+    "test": 0.9087
+  },
+  "base_features": [
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form5_diff",
+    "form10_diff",
+    "win_rate_diff",
+    "rest_diff",
+    "matches_diff",
+    "month",
+    "season_matches_diff",
+    "margin_diff",
+    "home_cold",
+    "away_cold",
+    "games_last_7_diff",
+    "games_last_14_diff",
+    "win_streak_diff",
+    "margin_volatility_diff"
+  ]
+}

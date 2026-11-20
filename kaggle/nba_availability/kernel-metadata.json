@@ -1,0 +1,16 @@
+{
+  "id": "omnilution01/sportsprd-nba-availability",
+  "title": "sportsprd nba availability",
+  "code_file": "main.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "omnilution01/sportsprd-multisport-v2",
+    "omnilution01/sportsprd-nba-injury-reports"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

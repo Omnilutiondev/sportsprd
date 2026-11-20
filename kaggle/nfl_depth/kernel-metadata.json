@@ -1,0 +1,13 @@
+{
+  "id": "omnilution01/sportsprd-nfl-depth-referee",
+  "title": "sportsprd nfl depth referee",
+  "code_file": "main.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["omnilution01/sportsprd-multisport-v2"],
+  "competition_sources": [],
+  "kernel_sources": []
+}

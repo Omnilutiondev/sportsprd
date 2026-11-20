@@ -1,0 +1,84 @@
+{
+  "base": {
+    "model": "logistic",
+    "validation_log_loss": 0.6459,
+    "log_loss": 0.6294,
+    "brier": 0.2201,
+    "accuracy": 0.6453,
+    "auc": 0.704
+  },
+  "injury": {
+    "model": "blend",
+    "validation_log_loss": 0.6472,
+    "log_loss": 0.6201,
+    "brier": 0.2159,
+    "accuracy": 0.6426,
+    "auc": 0.7143
+  },
+  "injury_depth": {
+    "model": "logistic",
+    "validation_log_loss": 0.6477,
+    "log_loss": 0.6212,
+    "brier": 0.2162,
+    "accuracy": 0.6579,
+    "auc": 0.7174
+  },
+  "injury_depth_ref": {
+    "model": "blend",
+    "validation_log_loss": 0.6435,
+    "log_loss": 0.6221,
+    "brier": 0.2164,
+    "accuracy": 0.6551,
+    "auc": 0.7124
+  },
+  "depth_minus_injury_ci95": [
+    -0.0072,
+    0.0089
+  ],
+  "full_minus_injury_ci95": [
+    -0.0041,
+    0.0084
+  ],
+  "full_minus_base_ci95": [
+    -0.017,
+    0.0029
+  ],
+  "rows": {
+    "train": 6407,
+    "val": 285,
+    "test": 719
+  },
+  "coverage": {
+    "depth_train": 0.793,
+    "depth_test": 0.968,
+    "referee_train": 0.3331,
+    "referee_test": 0.8122,
+    "injury_train": 0.5861,
+    "injury_test": 1.0
+  },
+  "base_features": [
+    "neutral_site",
+    "elo_diff",
+    "elo_home",
+    "elo_away",
+    "form5_diff",
+    "form10_diff",
+    "win_rate_diff",
+    "rest_diff",
+    "matches_diff",
+    "month",
+    "season_matches_diff",
+    "margin_diff",
+    "home_cold",
+    "away_cold",
+    "games_last_7_diff",
+    "games_last_14_diff",
+    "win_streak_diff",
+    "margin_volatility_diff",
+    "div_game",
+    "roof_dome",
+    "surface_grass",
+    "temp_f",
+    "wind_mph"
+  ]
+}

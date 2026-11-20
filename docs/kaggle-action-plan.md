@@ -32,7 +32,12 @@ Status: active
   rejected. The NFL availability block (EXP-31, nflverse weekly injury
   report, joined pre-kickoff) clears: 0.6204 vs 0.6294, CI
   [−0.0152, −0.0032], AUC 0.7185, 64.67% accuracy on 719 test rows. It is a
-  candidate, pending another test season.
+  candidate, pending another test season. NFL depth-chart continuity and
+  referee tendency (EXP-34) add nothing beyond injuries and are rejected.
+  NBA official reports (EXP-23) are now collected for 2018–2026 (1,561 game
+  dates) but unweighted status counts do not add value on 2,380 test games
+  (0.6076 vs 0.6080, CI includes zero); a minutes-weighted version is the
+  next block.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -347,11 +352,11 @@ bootstrap interval before acting.
 - Segment calibration did not clear the 0.002 bar on Kaggle; rugby improved
   only 0.0005, so global calibration stays.
 
-Next experiments: availability data for NBA (the NFL block now clears on
-Kaggle, EXP-31; Wayback remains blocked for ESPN injury pages, so use a public
-injury dataset or retry the cached collector), draw features for soccer (the
-three-way head alone did not help, EXP-30), and league-specific calibration
-revisited only when a segment has enough rows.
+Next experiments: a minutes-weighted NBA availability block (unweighted status
+counts did not help, EXP-23), draw features for soccer (the three-way head
+alone did not help, EXP-30), and league-specific calibration revisited only
+when a segment has enough rows. The Wayback collector remains useful for
+seasons where no official feed exists, but is no longer on the critical path.
 
 **Do not:** chase accuracy with threshold tuning, use final lineups in an
 earlier forecast, use odds or market-implied probabilities, promote on a small
