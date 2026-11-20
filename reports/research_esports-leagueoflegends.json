@@ -1,0 +1,34 @@
+{
+  "baselines": {
+    "base_rate": {
+      "accuracy": 0.5645161290322581,
+      "auc": 0.5,
+      "brier": 0.24835160167518427,
+      "ece": 0.05013913222714628,
+      "log_loss": 0.6898495318739325,
+      "n": 310
+    }
+  },
+  "gate": {
+    "base_val_log_loss": 0.69093,
+    "model_val_log_loss": 0.58722,
+    "pass": true
+  },
+  "mode": "research",
+  "n": {
+    "test": 310,
+    "train": 1878,
+    "val": 744
+  },
+  "selected": "logistic",
+  "sport": "esports",
+  "test": {
+    "accuracy": 0.6419354838709678,
+    "auc": 0.6886560846560846,
+    "brier": 0.22199377911169757,
+    "ece": 0.06179021568969465,
+    "log_loss": 0.6353585138268544,
+    "n": 310
+  },
+  "title": "League of Legends"
+}

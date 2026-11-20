@@ -135,12 +135,14 @@ def queue_retraining(conn) -> dict:
     for trigger in triggers:
         sport = trigger.get("sport")
         market = trigger.get("market")
+        title = trigger.get("title")
         if not sport or not market:
             continue
         existing = conn.execute(
             "SELECT 1 FROM retraining_runs WHERE sport = ? AND market = ? "
+            "AND COALESCE(title, '') = COALESCE(?, '') "
             "AND status IN ('pending', 'running') LIMIT 1",
-            (sport, market),
+            (sport, market, title),
         ).fetchone()
         if existing:
             skipped += 1
@@ -149,11 +151,12 @@ def queue_retraining(conn) -> dict:
         with db.tx(conn):
             conn.execute(
                 "INSERT OR IGNORE INTO retraining_runs "
-                "(sport, market, trigger, status, detail, champion_version, metrics_json, started_at) "
-                "VALUES (?,?,?,?,?,?,?,?)",
+                "(sport, market, title, trigger, status, detail, champion_version, metrics_json, started_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     sport,
                     market,
+                    title,
                     f"monitor:{reasons}",
                     "pending",
                     "queued by run pod",
@@ -163,7 +166,7 @@ def queue_retraining(conn) -> dict:
                 ),
             )
         queued += 1
-        inserted.append({"sport": sport, "market": market, "reasons": reasons})
+        inserted.append({"sport": sport, "market": market, "title": title, "reasons": reasons})
     summary = {"queued": queued, "skipped": skipped, "items": inserted}
     if queued:
         game.set_fact(conn, "retrain_queue", summary)

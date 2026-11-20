@@ -102,9 +102,9 @@ def test_generate_skips_esports_titles_without_a_model(conn, tmp_path):
                 (event_id, title, title, start, f"{event_id}-h", f"{event_id}-a", now, now),
             )
         conn.execute(
-            "INSERT INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, "
+            "INSERT INTO model_versions (version, sport, market, title, artifact_path, sha256, trained_at, "
             "train_start, train_end, metrics_json, status) "
-            "VALUES ('v-es','esports','moneyline',?,?,?,?,?,'{}','active')",
+            "VALUES ('v-es','esports','moneyline','Dota 2',?,?,?,?,?,'{}','active')",
             (str(path), "0" * 64, now, "2020-01-01", "2026-01-01"),
         )
     predictions.generate(conn)

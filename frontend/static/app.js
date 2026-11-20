@@ -56,7 +56,7 @@ function leanTeam(name, abbrev, sport) {
 }
 
 function gameLabel(event) {
-  if (event.sport === "esports") return "Dota 2";
+  if (event.sport === "esports") return event.title || event.league || "Esports";
   return event.league || "—";
 }
 
@@ -330,7 +330,7 @@ function reasoningRows(data) {
   const wrap = el("div", { class: "reasoning" });
   const home = data.event.home || "Home";
   const away = data.event.away || "Away";
-  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Dota 2" })[data.event.sport] || "Sport";
+  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Esports" })[data.event.sport] || "Sport";
   const leanText = data.lean === "home"
     ? `${sport} reasoning leans ${home}`
     : data.lean === "away"
@@ -385,7 +385,7 @@ function factorRows(data) {
   const wrap = el("div", { class: "reasoning" });
   const home = data.event.home || "Home";
   const away = data.event.away || "Away";
-  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Dota 2" })[data.event.sport] || "Sport";
+  const sport = ({ hockey: "Hockey", tennis: "Tennis", volleyball: "Volleyball", esports: "Esports" })[data.event.sport] || "Sport";
   const leanText = data.lean === "home"
     ? `${sport} factors lean ${home}`
     : data.lean === "away"
@@ -771,7 +771,7 @@ function renderBoard(sport) {
     return;
   }
 
-  const game = sport === "esports" ? " · Dota 2" : "";
+  const game = sport === "esports" ? " · esports titles" : "";
   const visible = board.visible || 24;
   $(ids.note).textContent = `${ids.label}${game} · win estimates · ${board.cards.length} upcoming · showing ${Math.min(visible, cards.length)} of ${cards.length} · green name = combined lean`;
   for (const { event, ml: m, totals: t } of cards.slice(0, visible)) {

@@ -28,21 +28,25 @@ def register(
     train_end: str | None,
     card: Path | None = None,
     status: str = "active",
+    title: str | None = None,
 ) -> None:
     now = db.utcnow()
     with db.tx(conn):
         if status == "active":
             conn.execute(
-                "UPDATE model_versions SET status = 'archived' WHERE sport = ? AND market = ? AND status = 'active'",
-                (sport, market),
+                "UPDATE model_versions SET status = 'archived' "
+                "WHERE sport = ? AND market = ? AND COALESCE(title, '') = COALESCE(?, '') "
+                "AND status = 'active'",
+                (sport, market, title),
             )
         conn.execute(
-            "INSERT OR REPLACE INTO model_versions (version, sport, market, artifact_path, sha256, trained_at, train_start, train_end, metrics_json, status, card_path) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO model_versions (version, sport, market, title, artifact_path, sha256, trained_at, train_start, train_end, metrics_json, status, card_path) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 version,
                 sport,
                 market,
+                title,
                 str(artifact),
                 sha256_file(artifact),
                 now,
@@ -87,6 +91,7 @@ def choose_status(
     validation_log_loss: float,
     train_end: str | None,
     force: bool = False,
+    title: str | None = None,
 ) -> str:
     """Champion/challenger policy.
 
@@ -97,8 +102,9 @@ def choose_status(
     if force:
         return "active"
     active = conn.execute(
-        "SELECT metrics_json, train_end FROM model_versions WHERE sport = ? AND market = ? AND status = 'active'",
-        (sport, market),
+        "SELECT metrics_json, train_end FROM model_versions "
+        "WHERE sport = ? AND market = ? AND COALESCE(title, '') = COALESCE(?, '') AND status = 'active'",
+        (sport, market, title),
     ).fetchone()
     if not active:
         return "active"
@@ -115,9 +121,11 @@ def choose_status(
 
 def active_models(conn) -> dict[str, dict]:
     rows = conn.execute(
-        "SELECT * FROM model_versions WHERE status = 'active' ORDER BY sport, market"
+        "SELECT * FROM model_versions WHERE status = 'active' ORDER BY sport, market, title"
     ).fetchall()
-    return {f"{r['sport']}:{r['market']}": dict(r) for r in rows}
+    return {
+        f"{r['sport']}:{r['market']}:{r['title'] or ''}": dict(r) for r in rows
+    }
 
 
 def artifact_dir() -> Path:

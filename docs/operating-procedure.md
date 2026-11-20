@@ -252,16 +252,17 @@ are the interfaces each pod can rely on.
   from the account IDs in recent match details. The esports checklist adds a
   roster-continuity item; it stays unavailable until the 24-hour profile refresh
   has run for both teams.
-- PandaScore ingestion now covers Dota 2, CS2 and LoL. Every esports event stores
-  a `title`; CS2 and LoL teams are created with title-scoped ids and no prices are
-  stored. The esports profile lists `model_titles: ["Dota 2"]`, so predictions
-  and training stay on Dota 2 until a per-title model is registered. The CS2 and
-  LoL rows are dataset groundwork for the Kaggle multi-title work, not published
-  estimates.
-- The past-match fetch filters `status=finished` and pages up to 10 times for
-  titles without a model, inserting finished matches that were never in the
-  upcoming window. This backfilled 494 CS2 and 498 LoL results without creating
-  any predictions; canceled matches are skipped.
+- PandaScore ingestion covers Dota 2, CS2 and LoL. Every esports event stores a
+  `title`; CS2 and LoL teams are created with title-scoped ids and no prices are
+  stored. `model_versions.title`, monitor windows and retraining runs carry the
+  same title, so a model is only applied to its own title.
+- Dota 2, CS2 and LoL moneyline models are active. On the research holdout CS2
+  scored log loss 0.6545 against a 0.6869 base rate (AUC 0.646) and LoL 0.6354
+  against 0.6898 (AUC 0.689). LoL has the smaller holdout and a higher ECE, so it
+  is the first candidate for a calibration refit.
+- `scripts/backfill_esports_history.py` pages finished matches by month for a
+  chosen title, so history does not depend on the upcoming window. It is
+  idempotent and writes no predictions; canceled matches are skipped.
 - `scripts/data_gap_report.py` records event coverage, missing fields, tennis
   stats gaps, label anomalies and advanced-fact freshness. The current known gap is
   tennis results after 2026-05-25: the upstream archive has not published newer

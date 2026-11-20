@@ -10,7 +10,7 @@ import joblib
 
 from .. import db
 from ..adapters import subq
-from . import factors, live_calibration, prediction_diagnostics, reasoning, sport_profile
+from . import factors, live_calibration, prediction_diagnostics, reasoning
 from .common import parse_iso as _parse
 from ..config import settings
 from ..services import game
@@ -163,9 +163,9 @@ def generate(conn, horizon_days: int = 10) -> dict:
     if not model_rows:
         return {"created": 0, "reason": "no active models"}
 
-    by_sport: dict[str, dict[str, dict]] = {}
+    by_sport: dict[str, list[dict]] = {}
     for row in model_rows:
-        by_sport.setdefault(row["sport"], {})[row["market"]] = dict(row)
+        by_sport.setdefault(row["sport"], []).append(dict(row))
 
     created = 0
     per_sport: dict[str, int] = {}
@@ -191,9 +191,9 @@ def generate(conn, horizon_days: int = 10) -> dict:
                 (sport,),
             ).fetchall()
         ]
-        titles = sport_profile.model_titles(sport)
-        if titles:
-            events = [e for e in events if (e.get("title") or "") in titles]
+        model_titles = {model.get("title") for model in models if model.get("title")}
+        if model_titles:
+            events = [e for e in events if (e.get("title") or "") in model_titles]
         event_by_id = {e["id"]: e for e in events}
         records = builder(events)
         upcoming = [
@@ -206,7 +206,14 @@ def generate(conn, horizon_days: int = 10) -> dict:
         with db.tx(conn):
             for record in upcoming:
                 event = event_by_id[record["event_id"]]
-                for market, model_row in models.items():
+                event_title = event.get("title") or ""
+                applicable = [
+                    model
+                    for model in models
+                    if not model.get("title") or model.get("title") == event_title
+                ]
+                for model_row in applicable:
+                    market = model_row["market"]
                     if market == "totals" and not _totals_eligible(event, sport):
                         continue
                     payload = _load_artifact(model_row["artifact_path"])

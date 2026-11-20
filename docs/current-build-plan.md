@@ -16,7 +16,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Services | `sportsprd.service`; cycle 30 min; retrain queue 6 h; UI check daily 06:10; weekly retrain; backups |
 | Database | SQLite WAL at `/var/lib/sports-prediction/sports.sqlite` |
 | Backups | daily + offsite timers |
-| Models | Hockey, tennis, volleyball and Dota 2 moneyline active |
+| Models | Hockey, tennis, volleyball and Dota 2 / CS2 / LoL moneyline active |
 | Track record | 82 settled; 61 matched / 21 missed; Brier 0.1729; log loss 0.5167 |
 | Totals | Shadow only; no totals predictions are published |
 | Kaggle | Optional data/retraining upgrade; not a live dependency |
@@ -28,7 +28,8 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Hockey moneyline: active.
 - Tennis moneyline: active.
 - Volleyball moneyline: active.
-- Esports (Dota 2) moneyline: active, smallest holdout.
+- Esports moneyline: Dota 2, CS2 and LoL models active and title-scoped; LoL has the smallest holdout.
+- Esports data: 15,066 CS2 and 3,994 LoL finished matches ingested; predictions are generated per title.
 - Totals models for all sports: `shadow`; not published.
 - Champion/challenger retraining and the 12-hour per-sport/market cooldown are live.
 - Model monitor, calibration shadow, live calibration shadow and data-quality checks are live.
@@ -40,7 +41,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 | Hockey | 18,957 | NHL + SHL/Liiga/DEL + AIHL; NHL period/first-goal/shot stats backfilled |
 | Tennis | 34,378 | Sackmann archive; recent fixtures/results from TheRundown; AU regions enabled |
 | Volleyball | 11,376 | NCAA women's + AVSL men/women; 4,220 NCAA finals have per-set point linescores |
-| Esports | 9,360 | Dota 2 model (8,320); CS2 537 (494 finished) and LoL 503 (498 finished) ingested without a model; PandaScore + OpenDota + Liquipedia |
+| Esports | 27,428 | Dota 2 8,320; CS2 15,109; LoL 3,999; all three models active; PandaScore + OpenDota + Liquipedia |
 
 ## Current product state
 

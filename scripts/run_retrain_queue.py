@@ -33,30 +33,33 @@ def _parse(value: str | None) -> datetime | None:
         return None
 
 
-def _command(sport: str, market: str) -> list[str] | None:
+def _command(sport: str, market: str, title: str | None = None) -> list[str] | None:
     entry = sport_profile.training_command(sport, market)
     if not entry:
         return None
     script = ROOT / "scripts" / entry["script"]
     if not script.exists():
         return None
-    return [PYTHON, str(script), *entry.get("args", [])]
+    args = list(entry.get("args", []))
+    if title:
+        args.extend(["--title", title])
+    return [PYTHON, str(script), *args]
 
 
-def _latest_version(conn, sport: str, market: str) -> str | None:
+def _latest_version(conn, sport: str, market: str, title: str | None = None) -> str | None:
     row = conn.execute(
         "SELECT version FROM model_versions WHERE sport = ? AND market = ? "
-        "ORDER BY trained_at DESC LIMIT 1",
-        (sport, market),
+        "AND COALESCE(title, '') = COALESCE(?, '') ORDER BY trained_at DESC LIMIT 1",
+        (sport, market, title),
     ).fetchone()
     return row["version"] if row else None
 
 
-def _latest_metrics(conn, sport: str, market: str) -> str | None:
+def _latest_metrics(conn, sport: str, market: str, title: str | None = None) -> str | None:
     row = conn.execute(
         "SELECT metrics_json FROM model_versions WHERE sport = ? AND market = ? "
-        "ORDER BY trained_at DESC LIMIT 1",
-        (sport, market),
+        "AND COALESCE(title, '') = COALESCE(?, '') ORDER BY trained_at DESC LIMIT 1",
+        (sport, market, title),
     ).fetchone()
     return row["metrics_json"] if row else None
 
@@ -101,12 +104,12 @@ def main() -> int:
     try:
         summary["recovered"] = _recover_stuck(conn)
         rows = conn.execute(
-            "SELECT id, sport, market, trigger FROM retraining_runs "
+            "SELECT id, sport, market, title, trigger FROM retraining_runs "
             "WHERE status = 'pending' ORDER BY started_at LIMIT ?",
             (args.limit,),
         ).fetchall()
         for row in rows:
-            command = _command(row["sport"], row["market"])
+            command = _command(row["sport"], row["market"], row["title"])
             if command is None:
                 with db.tx(conn):
                     conn.execute(
@@ -115,7 +118,7 @@ def main() -> int:
                     )
                 summary["failed"] += 1
                 continue
-            champion = _latest_version(conn, row["sport"], row["market"])
+            champion = _latest_version(conn, row["sport"], row["market"], row["title"])
             with db.tx(conn):
                 conn.execute(
                     "UPDATE retraining_runs SET status = 'running' WHERE id = ?", (row["id"],)
@@ -137,8 +140,8 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 ok = False
                 detail = f"training exceeded {TIMEOUT_SECONDS}s"
-            challenger = _latest_version(conn, row["sport"], row["market"])
-            metrics = _latest_metrics(conn, row["sport"], row["market"])
+            challenger = _latest_version(conn, row["sport"], row["market"], row["title"])
+            metrics = _latest_metrics(conn, row["sport"], row["market"], row["title"])
             with db.tx(conn):
                 conn.execute(
                     "UPDATE retraining_runs SET status = ?, detail = ?, champion_version = ?, "

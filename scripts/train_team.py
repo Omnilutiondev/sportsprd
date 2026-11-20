@@ -58,6 +58,8 @@ def metrics(y: np.ndarray, p: np.ndarray) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sport", required=True, choices=sorted(SPORT_LABEL))
+    parser.add_argument("--title", help="restrict to one esports title and do not touch the live model")
+    parser.add_argument("--research", action="store_true", help="write metrics only; never register")
     parser.add_argument("--promote", action="store_true")
     args = parser.parse_args()
     sport = args.sport
@@ -71,7 +73,8 @@ def main() -> int:
                 "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
             ).fetchall()
         ]
-        titles = sport_profile.model_titles(sport)
+        titles = [args.title] if args.title else sport_profile.model_titles(sport)
+        model_title = args.title or (titles[0] if len(titles) == 1 else None)
         if titles:
             events = [e for e in events if (e.get("title") or "") in titles]
         structure = sport_profile.model_structure(sport)
@@ -87,8 +90,9 @@ def main() -> int:
             and r["features"]["home_cold"] == 0
             and r["features"]["away_cold"] == 0
         ]
-        if len(records) < 400:
-            print(json.dumps({"sport": sport, "error": f"only {len(records)} usable rows"}))
+        minimum_rows = 200 if args.research else 400
+        if len(records) < minimum_rows:
+            print(json.dumps({"sport": sport, "title": args.title, "error": f"only {len(records)} usable rows"}))
             return 1
 
         days = sorted({r["start_time_utc"][:10] for r in records})
@@ -97,7 +101,7 @@ def main() -> int:
         train = [r for r in records if r["start_time_utc"][:10] <= train_end]
         val = [r for r in records if train_end < r["start_time_utc"][:10] <= val_end]
         test = [r for r in records if r["start_time_utc"][:10] > val_end]
-        if min(len(train), len(val), len(test)) < 100:
+        if min(len(train), len(val), len(test)) < (40 if args.research else 100):
             print(json.dumps({"sport": sport, "error": "splits too small", "n": [len(train), len(val), len(test)]}))
             return 1
 
@@ -195,7 +199,9 @@ def main() -> int:
         train_through = max(r["start_time_utc"][:10] for r in all_rows)
 
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M")
-        version = f"{sport}-moneyline-{stamp}"
+        title_slug = "".join(ch for ch in (model_title or "").lower() if ch.isalnum())
+        suffix = f"-{title_slug}" if title_slug else ""
+        version = f"{sport}-moneyline{suffix}-{stamp}"
         path = model_registry.artifact_dir() / f"{version}.joblib"
         joblib.dump({"model": final_model, "calibrator": served_calibrator, "features": feature_names}, path)
 
@@ -210,7 +216,7 @@ def main() -> int:
         }
         if oof_test_metrics is not None:
             gate["oof_test_log_loss"] = oof_test_metrics["log_loss"]
-        card = settings.reports_dir / f"model_card_{sport}.md"
+        card = settings.reports_dir / f"model_card_{sport}{suffix}.md"
         card.write_text(
             "\n".join(
                 [
@@ -247,6 +253,23 @@ def main() -> int:
             )
         )
 
+        if args.research:
+            payload = {
+                "mode": "research",
+                "sport": sport,
+                "title": args.title,
+                "selected": best_name,
+                "gate": gate,
+                "n": {"train": len(train), "val": len(val), "test": len(test)},
+                "test": metrics_all["test_calibrated"],
+                "baselines": metrics_all["baselines"],
+            }
+            (settings.reports_dir / f"research_{sport}{suffix}.json").write_text(
+                json.dumps(payload, indent=2, sort_keys=True) + "\n"
+            )
+            print(json.dumps(payload))
+            return 0
+
         status = (
             model_registry.choose_status(
                 conn,
@@ -255,6 +278,7 @@ def main() -> int:
                 validation_log_loss=model_val,
                 train_end=train_through,
                 force=args.promote,
+                title=model_title,
             )
             if gate["pass"]
             else "shadow"
@@ -270,6 +294,7 @@ def main() -> int:
             train_end=train_through,
             card=card,
             status=status,
+            title=model_title,
         )
         print(json.dumps({"status": status, "selected": best_name, "gate": gate, "test": metrics_all["test_calibrated"]}))
     finally:

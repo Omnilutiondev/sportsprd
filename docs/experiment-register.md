@@ -24,14 +24,15 @@ MLOps and the Product Owner.
 | EXP-12 | Advanced tennis stats with out-of-fold calibration help | Expanding folds | Stable gain across folds | rejected | Neutral across folds | Base features retained |
 | EXP-13 | Factor leans beat home advantage | 73,000 settled events, all four sports | Lift over baseline with a 95% interval above zero | monitoring | Hockey goalie quality +3.2 pp; tennis defending champion +22.1 pp; bus travel, road trip and jet lag neutral; tennis match load −17.5 pp | `scripts/factor_signal.py`; see `reports/factor_signal.md` |
 | EXP-14 | Tennis match load should not lean | 151 leaned tennis events | Lean direction is not inverted | deployed | Loaded players won more (32.5% accuracy); load tracks advancement, not fatigue | Item now reports load with no lean |
+| EXP-15 | Per-title esports models beat the base rate | 12 months of PandaScore history; chronological split | Validation log loss improves by 0.005 | deployed | CS2 test 0.6545 vs 0.6869 base, AUC 0.646; LoL 0.6354 vs 0.6898, AUC 0.689 | Active and title-scoped; LoL calibration is the next refit |
 
 ## Proposed next
 
 | ID | Hypothesis | Gate | Notes |
 |---|---|---|---|
-| EXP-15 | Tennis hand features help once coverage passes 60% | Test log loss improves by 0.002 with AUC not worse | Needs a second handedness source |
-| EXP-16 | Esports lineup stability and title partition improve Dota 2 | Validation log loss improves by 0.002 | Running: 494 CS2 and 498 LoL finished events ingested with title partition; lineup and per-title models still to train |
-| EXP-17 | Kaggle multi-sport dataset adds value as external pre-training | Promotion packet clears the existing walk-forward gate | Private dataset; no keys in kernels |
+| EXP-16 | Tennis hand features help once coverage passes 60% | Test log loss improves by 0.002 with AUC not worse | Needs a second handedness source |
+| EXP-17 | Esports lineup stability improves CS2 or LoL | Validation log loss improves by 0.002 | Roster continuity is live in the checklist; model feature still to test |
+| EXP-18 | Kaggle multi-sport dataset adds value as external pre-training | Promotion packet clears the existing walk-forward gate | Private dataset; no keys in kernels |
 
 ## Reporting rules
 

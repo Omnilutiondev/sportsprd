@@ -78,9 +78,9 @@ def metrics(y: np.ndarray, p: np.ndarray) -> dict:
     return out
 
 
-def build_rows(conn, sport: str) -> tuple[list[dict], list[str]]:
+def build_rows(conn, sport: str, title: str | None = None) -> tuple[list[dict], list[str]]:
     events = [dict(r) for r in conn.execute("SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)).fetchall()]
-    titles = sport_profile.model_titles(sport)
+    titles = [title] if title else sport_profile.model_titles(sport)
     if titles:
         events = [e for e in events if (e.get("title") or "") in titles]
     if sport == "tennis":
@@ -118,15 +118,18 @@ def build_rows(conn, sport: str) -> tuple[list[dict], list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sport", required=True, choices=sorted(LINES))
+    parser.add_argument("--title", help="restrict to one esports title")
     parser.add_argument("--promote", action="store_true")
     args = parser.parse_args()
     sport = args.sport
     line = LINES[sport]
+    profile_titles = [args.title] if args.title else sport_profile.model_titles(sport)
+    model_title = args.title or (profile_titles[0] if len(profile_titles) == 1 else None)
 
     db.init_db()
     conn = db.connect()
     try:
-        records, features = build_rows(conn, sport)
+        records, features = build_rows(conn, sport, args.title)
         if len(records) < 400:
             print(json.dumps({"sport": sport, "error": f"only {len(records)} usable rows"}))
             return 1
@@ -245,6 +248,7 @@ def main() -> int:
             train_end=train_through,
             card=card,
             status=status,
+            title=model_title,
         )
         print(json.dumps({"status": status, "selected": best_name, "gate": gate, "test": metrics_all["test_calibrated"]}))
     finally:

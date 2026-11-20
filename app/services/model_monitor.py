@@ -35,12 +35,14 @@ def _ece(probabilities: list[float], outcomes: list[int], bins: int = 10) -> flo
     return error
 
 
-def window_metrics(conn, sport: str, market: str, limit: int = 100) -> dict:
+def window_metrics(conn, sport: str, market: str, limit: int = 100, title: str | None = None) -> dict:
     rows = conn.execute(
         "SELECT p.probability, s.outcome, s.correct, s.brier_component, s.log_loss_component "
         "FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
-        "WHERE p.sport = ? AND p.market = ? ORDER BY s.settled_at DESC LIMIT ?",
-        (sport, market, limit),
+        "LEFT JOIN events e ON e.id = p.event_id "
+        "WHERE p.sport = ? AND p.market = ? AND (? IS NULL OR e.title = ?) "
+        "ORDER BY s.settled_at DESC LIMIT ?",
+        (sport, market, title, title, limit),
     ).fetchall()
     if not rows:
         return {
@@ -94,7 +96,9 @@ def window_metrics(conn, sport: str, market: str, limit: int = 100) -> dict:
     }
 
 
-def _baseline_log_loss(conn, sport: str, market: str) -> float | None:
+def _baseline_log_loss(conn, sport: str, market: str, title: str | None = None) -> float | None:
+    if title:
+        return None
     row = conn.execute(
         "SELECT AVG(log_loss) AS value FROM backtest_predictions WHERE sport = ? AND market = ?",
         (sport, market),
@@ -102,38 +106,42 @@ def _baseline_log_loss(conn, sport: str, market: str) -> float | None:
     return float(row["value"]) if row and row["value"] is not None else None
 
 
-def _last_training_at(conn, sport: str, market: str) -> str | None:
+def _last_training_at(conn, sport: str, market: str, title: str | None = None) -> str | None:
     version = conn.execute(
-        "SELECT MAX(trained_at) AS ts FROM model_versions WHERE sport = ? AND market = ?",
-        (sport, market),
+        "SELECT MAX(trained_at) AS ts FROM model_versions "
+        "WHERE sport = ? AND market = ? AND COALESCE(title, '') = COALESCE(?, '')",
+        (sport, market, title),
     ).fetchone()
     run = conn.execute(
-        "SELECT MAX(started_at) AS ts FROM retraining_runs WHERE sport = ? AND market = ?",
-        (sport, market),
+        "SELECT MAX(started_at) AS ts FROM retraining_runs "
+        "WHERE sport = ? AND market = ? AND COALESCE(title, '') = COALESCE(?, '')",
+        (sport, market, title),
     ).fetchone()
     values = [value for value in (version["ts"] if version else None, run["ts"] if run else None) if value]
     return max(values) if values else None
 
 
-def _new_settled_since(conn, sport: str, market: str) -> int:
-    last = _last_training_at(conn, sport, market)
+def _new_settled_since(conn, sport: str, market: str, title: str | None = None) -> int:
+    last = _last_training_at(conn, sport, market, title)
     if last:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
-            "WHERE p.sport = ? AND p.market = ? AND s.settled_at > ?",
-            (sport, market, last),
+            "LEFT JOIN events e ON e.id = p.event_id "
+            "WHERE p.sport = ? AND p.market = ? AND (? IS NULL OR e.title = ?) AND s.settled_at > ?",
+            (sport, market, title, title, last),
         ).fetchone()
     else:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM predictions p JOIN settlements s ON s.prediction_id = p.id "
-            "WHERE p.sport = ? AND p.market = ?",
-            (sport, market),
+            "LEFT JOIN events e ON e.id = p.event_id "
+            "WHERE p.sport = ? AND p.market = ? AND (? IS NULL OR e.title = ?)",
+            (sport, market, title, title),
         ).fetchone()
     return int(row["n"] or 0)
 
 
-def _cooldown_active(conn, sport: str, market: str) -> bool:
-    last = _last_training_at(conn, sport, market)
+def _cooldown_active(conn, sport: str, market: str, title: str | None = None) -> bool:
+    last = _last_training_at(conn, sport, market, title)
     if not last:
         return False
     moment = datetime.fromisoformat(last.replace("Z", "+00:00"))
@@ -143,20 +151,30 @@ def _cooldown_active(conn, sport: str, market: str) -> bool:
 
 def evaluate(conn) -> dict:
     active = conn.execute(
-        "SELECT version, sport, market FROM model_versions WHERE status = 'active' ORDER BY sport, market"
+        "SELECT version, sport, market, title FROM model_versions WHERE status = 'active' "
+        "ORDER BY sport, market, title"
     ).fetchall()
     windows = []
     triggers = []
     for model in active:
-        sport, market = model["sport"], model["market"]
-        metrics = window_metrics(conn, sport, market)
-        metrics["new_settled"] = _new_settled_since(conn, sport, market)
+        sport, market, title = model["sport"], model["market"], model["title"]
+        metrics = window_metrics(conn, sport, market, title=title)
+        metrics["new_settled"] = _new_settled_since(conn, sport, market, title)
         metrics["significant"] = 0
         min_new = sport_profile.min_new_settled(sport)
         status = "insufficient_sample"
         if metrics["n"] >= settings.retrain_min_settled:
             status = "no_new_data" if metrics["new_settled"] < min_new else "ok"
-        windows.append({"sport": sport, "market": market, "model_version": model["version"], **metrics, "status": status})
+        windows.append(
+            {
+                "sport": sport,
+                "market": market,
+                "title": title,
+                "model_version": model["version"],
+                **metrics,
+                "status": status,
+            }
+        )
         if metrics["n"] < settings.retrain_min_settled or metrics["new_settled"] < min_new:
             continue
         hard = []
@@ -164,7 +182,7 @@ def evaluate(conn) -> dict:
         slope = metrics["calibration_slope"]
         if slope is not None and not 0.8 <= slope <= 1.2:
             hard.append("calibration_slope")
-        baseline = _baseline_log_loss(conn, sport, market)
+        baseline = _baseline_log_loss(conn, sport, market, title)
         if (
             baseline is not None
             and metrics["log_loss_lower"] is not None
@@ -176,13 +194,14 @@ def evaluate(conn) -> dict:
         metrics["significant"] = int(bool(hard or soft))
         if not hard and len(soft) < 2:
             continue
-        if _cooldown_active(conn, sport, market):
+        if _cooldown_active(conn, sport, market, title):
             status = "cooldown"
         else:
             triggers.append(
                 {
                     "sport": sport,
                     "market": market,
+                    "title": title,
                     "model_version": model["version"],
                     "hard": hard,
                     "soft": soft,
@@ -194,13 +213,14 @@ def evaluate(conn) -> dict:
         for window in windows:
             conn.execute(
                 "INSERT INTO model_monitor_windows "
-                "(sport, market, model_version, window_end, n, log_loss, brier, calibration_slope, "
+                "(sport, market, title, model_version, window_end, n, log_loss, brier, calibration_slope, "
                 "calibration_intercept, ece, flag_rate, new_settled, log_loss_lower, log_loss_upper, "
                 "significant, status, created_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     window["sport"],
                     window["market"],
+                    window.get("title"),
                     window["model_version"],
                     now,
                     window["n"],

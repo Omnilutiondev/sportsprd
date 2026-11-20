@@ -147,7 +147,7 @@ def predictions(
     try:
         rows = conn.execute(
             f"""
-            SELECT p.*, e.start_time_utc, e.league, e.competition_id, e.region, e.country, e.home_team_id, e.away_team_id,
+            SELECT p.*, e.start_time_utc, e.league, e.title, e.competition_id, e.region, e.country, e.home_team_id, e.away_team_id,
                    th.name AS home_name, ta.name AS away_name,
                    th.abbreviation AS home_abbrev, ta.abbreviation AS away_abbrev,
                    d.lean_score, d.lean_confidence, d.lean_coverage,
@@ -180,7 +180,7 @@ def prediction_detail(prediction_id: str):
     conn = _conn()
     try:
         row = conn.execute(
-            "SELECT p.*, e.start_time_utc, th.name AS home_name, ta.name AS away_name, "
+            "SELECT p.*, e.start_time_utc, e.title, th.name AS home_name, ta.name AS away_name, "
             "d.lean_score, d.lean_confidence, d.lean_coverage FROM predictions p "
             "JOIN events e ON e.id = p.event_id LEFT JOIN teams th ON th.id = e.home_team_id "
             "LEFT JOIN teams ta ON ta.id = e.away_team_id "

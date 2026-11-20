@@ -10,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 def utcnow() -> str:
@@ -241,6 +241,14 @@ def init_db(path: Path | None = None) -> None:
                 conn.execute("ALTER TABLE events ADD COLUMN home_entry TEXT")
             if "away_entry" not in event_columns:
                 conn.execute("ALTER TABLE events ADD COLUMN away_entry TEXT")
+            model_columns = {r["name"] for r in conn.execute("PRAGMA table_info(model_versions)")}
+            if "title" not in model_columns:
+                conn.execute("ALTER TABLE model_versions ADD COLUMN title TEXT")
+            retrain_columns = {
+                r["name"] for r in conn.execute("PRAGMA table_info(retraining_runs)")
+            }
+            if "title" not in retrain_columns:
+                conn.execute("ALTER TABLE retraining_runs ADD COLUMN title TEXT")
             team_columns = {r["name"] for r in conn.execute("PRAGMA table_info(teams)")}
             if "hand" not in team_columns:
                 conn.execute("ALTER TABLE teams ADD COLUMN hand TEXT")
@@ -266,6 +274,8 @@ def init_db(path: Path | None = None) -> None:
             monitor_columns = {
                 r["name"] for r in conn.execute("PRAGMA table_info(model_monitor_windows)")
             }
+            if "title" not in monitor_columns:
+                conn.execute("ALTER TABLE model_monitor_windows ADD COLUMN title TEXT")
             for column, kind in (
                 ("new_settled", "INTEGER"),
                 ("log_loss_lower", "REAL"),
@@ -284,6 +294,13 @@ def init_db(path: Path | None = None) -> None:
             if current_version < 11:
                 conn.execute(
                     "UPDATE events SET title = 'Dota 2' WHERE sport = 'esports' AND title IS NULL"
+                )
+            if current_version < 12:
+                conn.execute(
+                    "UPDATE model_versions SET title = 'Dota 2' WHERE sport = 'esports' AND title IS NULL"
+                )
+                conn.execute(
+                    "UPDATE retraining_runs SET title = 'Dota 2' WHERE sport = 'esports' AND title IS NULL"
                 )
             if current_version < SCHEMA_VERSION:
                 conn.execute(
