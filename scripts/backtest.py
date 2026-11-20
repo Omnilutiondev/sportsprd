@@ -41,7 +41,7 @@ SPLIT_LABEL = {
 }
 
 
-def _row(sport, market, key, version, start, prob, outcome, split, now):
+def _row(sport, market, title, key, version, start, prob, outcome, split, now):
     """Store the selected side's probability, matching live prediction semantics."""
     selected = prob >= 0.5
     correct = 1 if selected == bool(outcome) else 0
@@ -49,9 +49,10 @@ def _row(sport, market, key, version, start, prob, outcome, split, now):
     brier = (p_selected - correct) ** 2
     log_loss_value = -math.log(p_selected if correct else max(1e-12, 1 - p_selected))
     return (
-        hashlib.sha256(f"{sport}:{market}:{key}".encode()).hexdigest()[:24],
+        hashlib.sha256(f"{sport}:{market}:{title or ''}:{key}".encode()).hexdigest()[:24],
         sport,
         market,
+        title,
         version,
         start,
         round(p_selected, 4),
@@ -82,7 +83,7 @@ def _candidates(sport: str) -> dict:
     }
 
 
-def _records(conn, sport: str) -> tuple[list[dict], list[str]]:
+def _records(conn, sport: str, title: str | None = None) -> tuple[list[dict], list[str]]:
     if sport == "tennis":
         events = [
             dict(r)
@@ -107,7 +108,9 @@ def _records(conn, sport: str) -> tuple[list[dict], list[str]]:
         events = [
             dict(r)
             for r in conn.execute(
-                "SELECT * FROM events WHERE sport = ? ORDER BY start_time_utc", (sport,)
+                "SELECT * FROM events WHERE sport = ? AND (? IS NULL OR title = ?) "
+                "ORDER BY start_time_utc",
+                (sport, title, title),
             ).fetchall()
         ]
         records = build_team_features(events, sport)
@@ -165,8 +168,8 @@ def _fit(train, val, test, features, sport):
     return probs, best_name, best_loss
 
 
-def rows_for_sport(conn, sport: str, now: str) -> tuple[list[tuple], dict]:
-    records, features = _records(conn, sport)
+def rows_for_sport(conn, sport: str, now: str, title: str | None = None) -> tuple[list[tuple], dict]:
+    records, features = _records(conn, sport, title)
     if len(records) < 400:
         raise RuntimeError(f"{sport}: only {len(records)} usable completed rows")
 
@@ -178,12 +181,14 @@ def rows_for_sport(conn, sport: str, now: str) -> tuple[list[tuple], dict]:
 
     probs, selected, validation_loss = _fit(train, val, test, features, sport)
     test_start = min(r["start_time_utc"] for r in test)
-    version = f"{sport}-moneyline-holdout"
+    suffix = "".join(ch for ch in (title or "").lower() if ch.isalnum())
+    version = f"{sport}-moneyline-holdout" + (f"-{suffix}" if suffix else "")
     split = SPLIT_LABEL[sport]
     rows = [
         _row(
             sport,
             "moneyline",
+            title,
             r["event_id"],
             version,
             r["start_time_utc"],
@@ -194,10 +199,11 @@ def rows_for_sport(conn, sport: str, now: str) -> tuple[list[tuple], dict]:
         )
         for r, p in zip(test, probs)
     ]
-    p = np.array([row[5] for row in rows], dtype=float)
-    correct = np.array([row[7] for row in rows], dtype=int)
+    p = np.array([row[6] for row in rows], dtype=float)
+    correct = np.array([row[8] for row in rows], dtype=int)
     summary = {
         "sport": sport,
+        "title": title,
         "rows": len(rows),
         "selected": selected,
         "validation_log_loss": round(validation_loss, 5),
@@ -213,7 +219,16 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sport", choices=SPORTS, help="backtest one sport (default: all)")
     args = parser.parse_args()
-    targets = (args.sport,) if args.sport else SPORTS
+    if args.sport:
+        targets = [(args.sport, None)]
+    else:
+        targets = [(sport, None) for sport in SPORTS]
+    if args.sport in (None, "esports"):
+        targets = [target for target in targets if target[0] != "esports"] + [
+            ("esports", "Dota 2"),
+            ("esports", "CS2"),
+            ("esports", "League of Legends"),
+        ]
 
     db.init_db()
     conn = db.connect()
@@ -222,25 +237,27 @@ def main() -> int:
     summaries: list[dict] = []
     failures: list[str] = []
     try:
-        for sport in targets:
+        for sport, title in targets:
+            label = f"{sport}:{title}" if title else sport
             try:
-                rows, summary = rows_for_sport(conn, sport, now)
+                rows, summary = rows_for_sport(conn, sport, now, title)
             except Exception as exc:  # noqa: BLE001
-                failures.append(f"{sport}: {str(exc)[:200]}")
+                failures.append(f"{label}: {str(exc)[:200]}")
                 continue
             all_rows.extend(rows)
             summaries.append(summary)
 
         if all_rows:
-            rebuilt = [s["sport"] for s in summaries]
-            placeholders = ",".join("?" for _ in rebuilt)
             with db.tx(conn):
-                conn.execute(
-                    f"DELETE FROM backtest_predictions WHERE sport IN ({placeholders})", rebuilt
-                )
+                for summary in summaries:
+                    conn.execute(
+                        "DELETE FROM backtest_predictions WHERE sport = ? AND market = 'moneyline' "
+                        "AND COALESCE(title, '') = COALESCE(?, '')",
+                        (summary["sport"], summary["title"]),
+                    )
                 conn.executemany(
-                    "INSERT OR REPLACE INTO backtest_predictions (id, sport, market, model_version, start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO backtest_predictions (id, sport, market, title, model_version, start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     all_rows,
                 )
     finally:

@@ -6,19 +6,19 @@ from scripts import backtest
 
 
 def test_row_stores_selected_side_probability_for_home():
-    row = backtest._row("hockey", "moneyline", "e1", "v1", "2026-01-01T00:00:00Z", 0.70, 1, "holdout", "now")
-    assert row[5] == 0.70
-    assert row[6] == 1
+    row = backtest._row("hockey", "moneyline", None, "e1", "v1", "2026-01-01T00:00:00Z", 0.70, 1, "holdout", "now")
+    assert row[6] == 0.70
     assert row[7] == 1
-    assert row[9] == pytest.approx(0.3567, abs=1e-4)
+    assert row[8] == 1
+    assert row[10] == pytest.approx(0.3567, abs=1e-4)
 
 
 def test_row_stores_selected_side_probability_for_away():
-    row = backtest._row("hockey", "moneyline", "e1", "v1", "2026-01-01T00:00:00Z", 0.30, 1, "holdout", "now")
-    assert row[5] == 0.70
-    assert row[6] == 1
-    assert row[7] == 0
-    assert row[9] == pytest.approx(1.2040, abs=1e-4)
+    row = backtest._row("hockey", "moneyline", None, "e1", "v1", "2026-01-01T00:00:00Z", 0.30, 1, "holdout", "now")
+    assert row[6] == 0.70
+    assert row[7] == 1
+    assert row[8] == 0
+    assert row[10] == pytest.approx(1.2040, abs=1e-4)
 
 
 def test_fixed_split_uses_training_boundaries():

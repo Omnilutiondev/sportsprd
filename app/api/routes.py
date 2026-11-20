@@ -359,10 +359,11 @@ def settled(
 def backtest(
     sport: str = Query("hockey", pattern="^(hockey|tennis|volleyball|esports)$"),
     market: str = Query("moneyline", pattern="^(moneyline|totals)$"),
+    title: str | None = Query(None, max_length=40),
 ):
     conn = _conn()
     try:
-        return analytics.backtest(conn, sport, market)
+        return analytics.backtest(conn, sport, market, title)
     finally:
         conn.close()
 

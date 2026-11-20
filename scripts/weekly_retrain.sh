@@ -15,6 +15,8 @@ fi
 .venv/bin/python scripts/train_tennis.py
 .venv/bin/python scripts/train_team.py --sport volleyball
 .venv/bin/python scripts/train_team.py --sport esports
+.venv/bin/python scripts/train_team.py --sport esports --title CS2
+.venv/bin/python scripts/train_team.py --sport esports --title "League of Legends"
 .venv/bin/python scripts/train_totals.py --sport volleyball
 .venv/bin/python scripts/train_totals.py --sport esports
 .venv/bin/python scripts/train_totals.py --sport tennis

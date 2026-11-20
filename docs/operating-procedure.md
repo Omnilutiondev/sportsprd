@@ -110,7 +110,7 @@ Blocked or unusable at time of writing:
 | Evidence-backed context signals (mode-gated) | 2 h | AI/Search Engineer |
 | Search evidence for published events | 12 h | AI/Search Engineer |
 | NHL team stats, MoneyPuck | 12 h / 24 h | Data Engineer |
-| Full retrain (moneyline + totals shadows) + backtest | Monday 04:30 | MLOps + Data Scientist |
+| Full retrain (moneyline + totals shadows, all esports titles) + backtest | Monday 04:30 | MLOps + Data Scientist |
 | Restore drill, dependency report | monthly | SRE |
 | Backup with integrity check | daily 03:20 | SRE |
 
@@ -260,6 +260,9 @@ are the interfaces each pod can rely on.
   scored log loss 0.6545 against a 0.6869 base rate (AUC 0.646) and LoL 0.6354
   against 0.6898 (AUC 0.689). LoL has the smaller holdout and a higher ECE, so it
   is the first candidate for a calibration refit.
+- Backtest rows carry the same `title`. `/backtest` defaults to Dota 2 for
+  esports and accepts `title=CS2` or `title=League of Legends`; the public
+  backtest panel shows one panel per title.
 - `scripts/backfill_esports_history.py` pages finished matches by month for a
   chosen title, so history does not depend on the upcoming window. It is
   idempotent and writes no predictions; canceled matches are skipped.

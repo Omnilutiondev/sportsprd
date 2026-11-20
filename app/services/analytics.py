@@ -230,16 +230,19 @@ def track_record(conn, sport: str | None = None) -> dict:
     return {"overall": _summary(rows), "by_market": by_market, "by_confidence": buckets}
 
 
-def backtest(conn, sport: str, market: str = "moneyline") -> dict:
+def backtest(conn, sport: str, market: str = "moneyline", title: str | None = None) -> dict:
+    if sport == "esports" and title is None:
+        title = "Dota 2"
     rows = [
         dict(r)
         for r in conn.execute(
-            "SELECT probability, correct FROM backtest_predictions WHERE sport = ? AND market = ?",
-            (sport, market),
+            "SELECT probability, correct FROM backtest_predictions "
+            "WHERE sport = ? AND market = ? AND COALESCE(title, '') = COALESCE(?, '')",
+            (sport, market, title),
         ).fetchall()
     ]
     if not rows:
-        return {"sport": sport, "market": market, "n": 0, "bins": []}
+        return {"sport": sport, "market": market, "title": title, "n": 0, "bins": []}
     n = len(rows)
     bins = _bins(rows)
     summary = {
@@ -259,7 +262,7 @@ def backtest(conn, sport: str, market: str = "moneyline") -> dict:
             4,
         ),
     }
-    return {"sport": sport, "market": market, **summary, "bins": bins}
+    return {"sport": sport, "market": market, "title": title, **summary, "bins": bins}
 
 
 def _score_detail(conn, sport: str, cutoff: str) -> tuple[str, str]:

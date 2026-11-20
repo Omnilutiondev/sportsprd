@@ -372,6 +372,7 @@ CREATE TABLE IF NOT EXISTS backtest_predictions (
     id TEXT PRIMARY KEY,
     sport TEXT NOT NULL,
     market TEXT NOT NULL,
+    title TEXT,
     model_version TEXT NOT NULL,
     start_time_utc TEXT NOT NULL,
     probability REAL NOT NULL,

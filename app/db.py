@@ -10,7 +10,7 @@ from typing import Iterator
 from .config import settings
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 
 def utcnow() -> str:
@@ -249,6 +249,11 @@ def init_db(path: Path | None = None) -> None:
             }
             if "title" not in retrain_columns:
                 conn.execute("ALTER TABLE retraining_runs ADD COLUMN title TEXT")
+            backtest_columns = {
+                r["name"] for r in conn.execute("PRAGMA table_info(backtest_predictions)")
+            }
+            if "title" not in backtest_columns:
+                conn.execute("ALTER TABLE backtest_predictions ADD COLUMN title TEXT")
             team_columns = {r["name"] for r in conn.execute("PRAGMA table_info(teams)")}
             if "hand" not in team_columns:
                 conn.execute("ALTER TABLE teams ADD COLUMN hand TEXT")
@@ -301,6 +306,11 @@ def init_db(path: Path | None = None) -> None:
                 )
                 conn.execute(
                     "UPDATE retraining_runs SET title = 'Dota 2' WHERE sport = 'esports' AND title IS NULL"
+                )
+            if current_version < 13:
+                conn.execute(
+                    "UPDATE backtest_predictions SET title = 'Dota 2' "
+                    "WHERE sport = 'esports' AND title IS NULL"
                 )
             if current_version < SCHEMA_VERSION:
                 conn.execute(

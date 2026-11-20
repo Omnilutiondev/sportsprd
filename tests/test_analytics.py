@@ -17,6 +17,41 @@ def _insert(conn, rows):
         )
 
 
+def test_backtest_filters_by_esports_title(conn):
+    now = db.utcnow()
+    with db.tx(conn):
+        conn.execute("DELETE FROM backtest_predictions")
+        for index, (title, correct) in enumerate([("Dota 2", 1), ("CS2", 0)]):
+            conn.execute(
+                "INSERT INTO backtest_predictions (id, sport, market, title, model_version, "
+                "start_time_utc, probability, outcome, correct, brier, log_loss, split, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    f"b{index}",
+                    "esports",
+                    "moneyline",
+                    title,
+                    "v",
+                    now,
+                    0.6,
+                    1,
+                    correct,
+                    0.16,
+                    0.51,
+                    "test",
+                    now,
+                ),
+            )
+    dota = analytics.backtest(conn, "esports")
+    assert dota["title"] == "Dota 2"
+    assert dota["n"] == 1
+    assert dota["accuracy"] == 1.0
+    cs2 = analytics.backtest(conn, "esports", "moneyline", "CS2")
+    assert cs2["title"] == "CS2"
+    assert cs2["n"] == 1
+    assert cs2["accuracy"] == 0.0
+
+
 def test_score_detail_counts_hockey_period_stats(conn):
     now = db.utcnow()
     start = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace("+00:00", "Z")

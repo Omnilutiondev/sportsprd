@@ -48,7 +48,7 @@ Public app: https://omnilutioncorp.clodhost.com/sportsprd/
 - Boards: Hockey, Tennis, Volleyball and Esports (Dota 2 shown on each card).
 - Completed events: day filters **All / 1D / 2D / 3D**, sport filter and Matched/Missed filter; paginated with Load more.
 - Track record and reliability chart: all sports.
-- Backtest: rebuilt from current data; panels for all four sports.
+- Backtest: rebuilt from current data; panels for hockey, tennis, volleyball, Dota 2, CS2 and LoL.
 - Details, Factors and Reasoning remain exclusive per card.
 - Public copy uses neutral estimates language; no odds, prices, EV or pick language.
 - Australia: AVSL 2026 season plus the 21 November men's and women's finals are ingested and published; AIHL 2026 results are ingested; tennis odds regions include `au`; no Australian Dota 2 competition is exposed by the current sources.

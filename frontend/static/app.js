@@ -1094,17 +1094,21 @@ function backtestPanel(title, data, note) {
 async function loadBacktest() {
   const target = $("#backtest-panels");
   try {
-    const [hockey, tennis, volleyball, esports] = await Promise.all([
+    const [hockey, tennis, volleyball, dota, cs2, lol] = await Promise.all([
       getJSON(`${API}/backtest?sport=hockey&market=moneyline`),
       getJSON(`${API}/backtest?sport=tennis&market=moneyline`),
       getJSON(`${API}/backtest?sport=volleyball&market=moneyline`),
-      getJSON(`${API}/backtest?sport=esports&market=moneyline`),
+      getJSON(`${API}/backtest?sport=esports&market=moneyline&title=Dota%202`),
+      getJSON(`${API}/backtest?sport=esports&market=moneyline&title=CS2`),
+      getJSON(`${API}/backtest?sport=esports&market=moneyline&title=League%20of%20Legends`),
     ]);
     target.replaceChildren(
       backtestPanel("Hockey · win estimate", hockey, "2026 holdout · home win"),
       backtestPanel("Tennis · win estimate", tennis, "2026 holdout · player win"),
       backtestPanel("Volleyball · win estimate", volleyball, "walk-forward holdout · home win"),
-      backtestPanel("Dota 2 · win estimate", esports, "walk-forward holdout · home win"),
+      backtestPanel("Dota 2 · win estimate", dota, "walk-forward holdout · home win"),
+      backtestPanel("CS2 · win estimate", cs2, "walk-forward holdout · home win"),
+      backtestPanel("LoL · win estimate", lol, "walk-forward holdout · home win"),
     );
   } catch {
     target.replaceChildren(errorState("The backtest", loadBacktest));
