@@ -1,4 +1,4 @@
-"""GPU MLP experiment for the private sportsprd multisport v2 dataset."""
+"""GPU MLP experiment for the private sportsprd multisport v3 dataset."""
 
 import json
 import os
@@ -25,7 +25,7 @@ def _data_dir():
     for root, _dirs, files in os.walk("/kaggle/input"):
         if "soccer.csv" in files:
             return root
-    return "/kaggle/input/sportsprd-multisport-v2"
+    return "/kaggle/input/sportsprd-multisport-v3"
 
 
 DATA = _data_dir()
@@ -229,7 +229,15 @@ def evaluate(sport):
 def main():
     print("torch", torch.__version__, "device", DEVICE)
     results = []
-    for sport in ("soccer", "baseball", "americanfootball", "basketball", "rugby", "handball"):
+    sports = (
+        "soccer", "baseball", "americanfootball", "basketball", "rugby", "handball",
+        "hockey", "tennis", "volleyball",
+        "esports_dota2", "esports_cs2", "esports_lol",
+    )
+    for sport in sports:
+        if not os.path.exists(f"{DATA}/{sport}.csv"):
+            print(f"skip {sport}: no file")
+            continue
         result = evaluate(sport)
         results.append(result)
         print(json.dumps(result, indent=2))
@@ -238,7 +246,7 @@ def main():
         json.dump(results, handle, indent=2)
 
     lines = [
-        "# sportsprd multisport v2 — GPU MLP",
+        "# sportsprd multisport v3 — GPU MLP",
         "",
         f"Device: {DEVICE}. Walk-forward split; test seasons only.",
         "",

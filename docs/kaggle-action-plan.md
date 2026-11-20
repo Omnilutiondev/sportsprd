@@ -12,8 +12,14 @@ Status: active
   rugby 5,505, handball 19,487; season-based walk-forward splits, leakage test,
   manifest hashes, app-parity advanced features, NFL rest/weather, baseball
   starter and soccer shot-form blocks.
-- Kaggle: private `omnilution01/sportsprd-multisport-v2` at version 5; calibrated
-  CPU kernel and CUDA MLP kernel complete.
+- Kaggle: private `omnilution01/sportsprd-multisport-v3` now holds all twelve
+  sports: the six research sports plus hockey, tennis, NCAA women's volleyball
+  and the three esports titles. Volleyball and esports use date-based
+  walk-forward splits because their history is short; the rest use season cuts.
+  Calibrated CPU and CUDA MLP kernels are being rerun on v3. Rows: soccer
+  144,042; baseball 61,628; NFL 7,411; basketball 33,400; rugby 5,505;
+  handball 19,487; hockey 18,987; tennis 34,397; volleyball 11,419; CS2 15,078;
+  Dota 2 8,282; LoL 3,994 (363,630 total).
 - Result (CPU, calibrated): soccer 0.6331 vs 0.6362 Elo, 63.7% accuracy, slope
   0.997; NFL 0.6259 vs 0.6428, 65.0%, slope 1.142; basketball 0.6078 vs 0.6221,
   67.2%, slope 1.033; rugby 0.5459 vs 0.5588, 73.4%, slope 1.125; handball
@@ -37,7 +43,13 @@ Status: active
   NBA official reports (EXP-23) are now collected for 2018–2026 (1,561 game
   dates) but unweighted status counts do not add value on 2,380 test games
   (0.6076 vs 0.6080, CI includes zero); a minutes-weighted version is the
-  next block.
+  next block. The twelve-sport v3 rerun adds hockey (0.6704 vs 0.6727),
+  tennis (0.6254 vs 0.6364), volleyball (0.5308 vs 0.5689) and LoL (0.6266 vs
+  0.6846) as sports that beat Elo; Dota 2 and CS2 are neutral. The lean layer
+  (EXP-35) passes for rugby, handball and LoL; the anomaly block (EXP-36)
+  passes for basketball, rugby, CS2 and LoL. Both hurt volleyball and Dota 2
+  (anomalies only) and neither clears for the build's served sports, so served
+  probabilities stay model-only. See `reports/lean_anomaly_v3.md`.
 - Automation: `sportsprd-kaggle.timer` refreshes and re-versions weekly only
   when the manifest hash changes, with a six-day guard.
 - Handball is wired: HBL (14,096), 2. HBL (4,653) and EHF Champions League Men
@@ -83,6 +95,10 @@ Success for the compressed phase:
 | Basketball | NBA Stats via `nba_api` | JSON/CSV | Non-commercial; rate limits; browser headers | A |
 | Rugby | rugbyAPI, API-Sports Rugby | API/JSON | Free-tier key; attribution | B/C |
 | Handball | HBL Sportradar embed API; EHF competition APIs; Flashscore fallback | JSON/HTML | Free, no key; research use with attribution | A/B |
+| Hockey | NHL public API; SHL/Liiga/DEL/AIHL feeds (app database) | JSON | Free; research use with attribution | B |
+| Tennis | TheRundown results; Sackmann archive (app database) | CSV | Sackmann CC BY-NC-SA 4.0; research only | B |
+| Volleyball | ESPN public scoreboard (app database) | JSON | Free, unofficial; attribution | C |
+| Esports | OpenDota (Dota 2); PandaScore (CS2, LoL) (app database) | JSON | Free tier terms; attribution; no odds | B/C |
 | Australia | A-League via football-data; NBL/ABL official | CSV/API | Small samples; Tier C likely | C |
 
 No raw provider dump is uploaded. Files contain normalized events, labels and
@@ -361,6 +377,33 @@ seasons where no official feed exists, but is no longer on the critical path.
 **Do not:** chase accuracy with threshold tuning, use final lineups in an
 earlier forecast, use odds or market-implied probabilities, promote on a small
 segment, or add a feature without an out-of-sample interval.
+
+## 8E. Lean influence and recurring pre-game anomalies
+
+The build already computes a lean from factor and reasoning checks. Two layers
+now let that information influence the final probability, and both are tested
+on every sport in v3.
+
+**Lean layer.** The lean is a transparent vote over standardized shared
+factors (Elo, form, win rate, margin, rest, schedule load); coverage is the
+share of factors available and agreement is the share of events where the lean
+and the model point the same way. Two ways to apply it:
+
+1. **Blend** — `p = (1-w)·p_model + w·p_lean`, with `w` chosen on validation.
+2. **Agreement scale** — widen the model logit when the lean agrees and shrink
+   it when it disagrees, with the strength chosen on validation.
+
+The method with the lower validation log loss is selected, then evaluated on
+the untouched test seasons with a paired bootstrap against the model alone.
+
+**Anomaly block.** Recurring situational anomalies are encoded as flags: short
+rest, long rest, congestion, cold start, neutral site, extreme streak, extreme
+weather and high margin volatility. The block is added to the shared features
+and compared with the same calibrated baseline.
+
+**Gates.** EXP-35 (lean) and EXP-36 (anomalies) pass only if the test interval
+excludes zero and calibration is not worse. Negative results stay recorded and
+the layer is not adopted.
 
 ## 9. Rules
 

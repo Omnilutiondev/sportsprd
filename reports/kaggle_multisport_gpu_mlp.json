@@ -357,5 +357,347 @@
       -0.0222,
       -0.0066
     ]
+  },
+  {
+    "sport": "hockey",
+    "device": "cuda",
+    "rows": {
+      "train": 12531,
+      "val": 2717,
+      "test": 3739
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6724
+    },
+    "log_loss": {
+      "elo": 0.6727,
+      "mlp_raw": 0.6711,
+      "mlp": 0.6727
+    },
+    "brier": {
+      "elo": 0.2399,
+      "mlp": 0.24
+    },
+    "auc": {
+      "elo": 0.6067,
+      "mlp": 0.6103
+    },
+    "accuracy": {
+      "at_half": 0.5785,
+      "threshold": 0.45,
+      "tuned": 0.5579,
+      "validation_tuned": 0.5841
+    },
+    "calibration_slope": 1.275,
+    "calibration_intercept": -0.154,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0028,
+      0.003
+    ]
+  },
+  {
+    "sport": "tennis",
+    "device": "cuda",
+    "rows": {
+      "train": 19375,
+      "val": 5950,
+      "test": 9072
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6263
+    },
+    "log_loss": {
+      "elo": 0.6364,
+      "mlp_raw": 0.6279,
+      "mlp": 0.6252
+    },
+    "brier": {
+      "elo": 0.2229,
+      "mlp": 0.2184
+    },
+    "auc": {
+      "elo": 0.6893,
+      "mlp": 0.7016
+    },
+    "accuracy": {
+      "at_half": 0.6398,
+      "threshold": 0.505,
+      "tuned": 0.6401,
+      "validation_tuned": 0.6508
+    },
+    "calibration_slope": 0.952,
+    "calibration_intercept": -0.044,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0144,
+      -0.008
+    ]
+  },
+  {
+    "sport": "volleyball",
+    "device": "cuda",
+    "rows": {
+      "train": 3858,
+      "val": 2786,
+      "test": 4775
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.5118
+    },
+    "log_loss": {
+      "elo": 0.5689,
+      "mlp_raw": 0.5339,
+      "mlp": 0.5387
+    },
+    "brier": {
+      "elo": 0.1904,
+      "mlp": 0.1817
+    },
+    "auc": {
+      "elo": 0.7888,
+      "mlp": 0.8004
+    },
+    "accuracy": {
+      "at_half": 0.7198,
+      "threshold": 0.415,
+      "tuned": 0.7257,
+      "validation_tuned": 0.7466
+    },
+    "calibration_slope": 0.814,
+    "calibration_intercept": -0.015,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0405,
+      -0.0199
+    ]
+  },
+  {
+    "sport": "esports_dota2",
+    "device": "cuda",
+    "rows": {
+      "train": 4344,
+      "val": 2858,
+      "test": 1080
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6825
+    },
+    "log_loss": {
+      "elo": 0.6584,
+      "mlp_raw": 0.6689,
+      "mlp": 0.6702
+    },
+    "brier": {
+      "elo": 0.233,
+      "mlp": 0.2387
+    },
+    "auc": {
+      "elo": 0.6695,
+      "mlp": 0.6362
+    },
+    "accuracy": {
+      "at_half": 0.5935,
+      "threshold": 0.5,
+      "tuned": 0.5935,
+      "validation_tuned": 0.563
+    },
+    "calibration_slope": 1.57,
+    "calibration_intercept": -0.087,
+    "mlp_minus_elo_log_loss_ci95": [
+      0.0054,
+      0.0187
+    ]
+  },
+  {
+    "sport": "esports_cs2",
+    "device": "cuda",
+    "rows": {
+      "train": 6111,
+      "val": 3496,
+      "test": 5471
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6369
+    },
+    "log_loss": {
+      "elo": 0.6641,
+      "mlp_raw": 0.6594,
+      "mlp": 0.6574
+    },
+    "brier": {
+      "elo": 0.2358,
+      "mlp": 0.2324
+    },
+    "auc": {
+      "elo": 0.6256,
+      "mlp": 0.6434
+    },
+    "accuracy": {
+      "at_half": 0.6134,
+      "threshold": 0.5,
+      "tuned": 0.6134,
+      "validation_tuned": 0.6442
+    },
+    "calibration_slope": 0.749,
+    "calibration_intercept": 0.027,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0124,
+      -0.0012
+    ]
+  },
+  {
+    "sport": "esports_lol",
+    "device": "cuda",
+    "rows": {
+      "train": 1187,
+      "val": 1288,
+      "test": 1519
+    },
+    "features": [
+      "elo_diff",
+      "elo_home",
+      "elo_away",
+      "form5_diff",
+      "form10_diff",
+      "win_rate_diff",
+      "rest_diff",
+      "matches_diff",
+      "month",
+      "season_matches_diff",
+      "margin_diff",
+      "home_cold",
+      "away_cold",
+      "games_last_7_diff",
+      "games_last_14_diff",
+      "win_streak_diff",
+      "margin_volatility_diff"
+    ],
+    "calibration": {
+      "method": "platt",
+      "validation_log_loss": 0.6125
+    },
+    "log_loss": {
+      "elo": 0.6846,
+      "mlp_raw": 0.6189,
+      "mlp": 0.6227
+    },
+    "brier": {
+      "elo": 0.2328,
+      "mlp": 0.2146
+    },
+    "auc": {
+      "elo": 0.6864,
+      "mlp": 0.7228
+    },
+    "accuracy": {
+      "at_half": 0.6708,
+      "threshold": 0.58,
+      "tuned": 0.6649,
+      "validation_tuned": 0.7034
+    },
+    "calibration_slope": 0.673,
+    "calibration_intercept": 0.095,
+    "mlp_minus_elo_log_loss_ci95": [
+      -0.0806,
+      -0.041
+    ]
   }
 ]

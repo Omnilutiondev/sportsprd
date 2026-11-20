@@ -7,7 +7,9 @@
   "is_private": true,
   "enable_gpu": true,
   "enable_internet": false,
-  "dataset_sources": ["omnilution01/sportsprd-multisport-v2"],
+  "dataset_sources": [
+    "omnilution01/sportsprd-multisport-v3"
+  ],
   "competition_sources": [],
   "kernel_sources": []
 }

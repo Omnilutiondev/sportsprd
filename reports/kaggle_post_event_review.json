@@ -1725,5 +1725,1629 @@
         ]
       }
     ]
+  },
+  "hockey": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 162,
+        "predicted": 0.371,
+        "actual": 0.3333,
+        "gap": -0.0377
+      },
+      {
+        "bucket": "40-50",
+        "n": 920,
+        "predicted": 0.4594,
+        "actual": 0.4554,
+        "gap": -0.004
+      },
+      {
+        "bucket": "50-60",
+        "n": 1530,
+        "predicted": 0.551,
+        "actual": 0.5209,
+        "gap": -0.0301
+      },
+      {
+        "bucket": "60-70",
+        "n": 908,
+        "predicted": 0.6407,
+        "actual": 0.6663,
+        "gap": 0.0256
+      },
+      {
+        "bucket": "70-100",
+        "n": 219,
+        "predicted": 0.7343,
+        "actual": 0.7169,
+        "gap": -0.0174
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 2657,
+        "accuracy": 0.5868,
+        "log_loss": 0.6656,
+        "brier": 0.2365
+      },
+      "high_confidence": {
+        "n": 220,
+        "accuracy": 0.7136,
+        "log_loss": 0.6001,
+        "brier": 0.2047
+      },
+      "rest_uneven": {
+        "n": 335,
+        "accuracy": 0.6,
+        "log_loss": 0.6596,
+        "brier": 0.2333
+      },
+      "cold_start": {
+        "n": 77,
+        "accuracy": 0.6623,
+        "log_loss": 0.6173,
+        "brier": 0.2139
+      },
+      "league:Australian Ice Hockey League": {
+        "n": 154,
+        "accuracy": 0.6169,
+        "log_loss": 0.6546,
+        "brier": 0.2312
+      },
+      "league:DEL": {
+        "n": 481,
+        "accuracy": 0.6424,
+        "log_loss": 0.6407,
+        "brier": 0.2246
+      },
+      "league:Liiga": {
+        "n": 668,
+        "accuracy": 0.5913,
+        "log_loss": 0.6617,
+        "brier": 0.2347
+      },
+      "league:NHL": {
+        "n": 1951,
+        "accuracy": 0.5443,
+        "log_loss": 0.6852,
+        "brier": 0.2459
+      },
+      "league:SHL": {
+        "n": 485,
+        "accuracy": 0.633,
+        "log_loss": 0.6574,
+        "brier": 0.2325
+      },
+      "season:2026": {
+        "n": 154,
+        "accuracy": 0.6169,
+        "log_loss": 0.6546,
+        "brier": 0.2312
+      },
+      "season:20252026": {
+        "n": 2736,
+        "accuracy": 0.5786,
+        "log_loss": 0.6733,
+        "brier": 0.2402
+      },
+      "season:20262027": {
+        "n": 849,
+        "accuracy": 0.5771,
+        "log_loss": 0.664,
+        "brier": 0.2359
+      }
+    },
+    "tags": {
+      "coin_flip": 1338,
+      "cold_start": 77,
+      "high_confidence_miss": 63,
+      "rest_mismatch": 335
+    },
+    "worst_losses": [
+      {
+        "event_id": "liiga-2027-2701306",
+        "date": "2026-09-17",
+        "league": "Liiga",
+        "home": "Lukko",
+        "away": "Sport",
+        "score": "1-2",
+        "probability_home": 0.8208,
+        "outcome": 0,
+        "log_loss": 1.7193,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020596",
+        "date": "2025-12-28",
+        "league": "NHL",
+        "home": "Stars",
+        "away": "Blackhawks",
+        "score": "3-4",
+        "probability_home": 0.8165,
+        "outcome": 0,
+        "log_loss": 1.6958,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020455",
+        "date": "2025-12-07",
+        "league": "NHL",
+        "home": "Hurricanes",
+        "away": "Sharks",
+        "score": "1-4",
+        "probability_home": 0.8066,
+        "outcome": 0,
+        "log_loss": 1.6429,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020116",
+        "date": "2025-10-23",
+        "league": "NHL",
+        "home": "Rangers",
+        "away": "Sharks",
+        "score": "5-6",
+        "probability_home": 0.7926,
+        "outcome": 0,
+        "log_loss": 1.573,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025010088",
+        "date": "2025-10-04",
+        "league": "NHL",
+        "home": "Golden Knights",
+        "away": "Sharks",
+        "score": "1-4",
+        "probability_home": 0.7877,
+        "outcome": 0,
+        "log_loss": 1.55,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020480",
+        "date": "2025-12-12",
+        "league": "NHL",
+        "home": "Maple Leafs",
+        "away": "Sharks",
+        "score": "2-3",
+        "probability_home": 0.7821,
+        "outcome": 0,
+        "log_loss": 1.5235,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "liiga-2027-2701463",
+        "date": "2026-11-19",
+        "league": "Liiga",
+        "home": "Tappara",
+        "away": "Sport",
+        "score": "2-3",
+        "probability_home": 0.7815,
+        "outcome": 0,
+        "log_loss": 1.5211,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "nhl-2025010048",
+        "date": "2025-09-27",
+        "league": "NHL",
+        "home": "Blues",
+        "away": "Blackhawks",
+        "score": "2-4",
+        "probability_home": 0.7781,
+        "outcome": 0,
+        "log_loss": 1.5056,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025021188",
+        "date": "2026-04-02",
+        "league": "NHL",
+        "home": "Avalanche",
+        "away": "Canucks",
+        "score": "6-8",
+        "probability_home": 0.7686,
+        "outcome": 0,
+        "log_loss": 1.4635,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020142",
+        "date": "2025-10-26",
+        "league": "NHL",
+        "home": "Wild",
+        "away": "Sharks",
+        "score": "5-6",
+        "probability_home": 0.7673,
+        "outcome": 0,
+        "log_loss": 1.4578,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020796",
+        "date": "2026-01-23",
+        "league": "NHL",
+        "home": "Hurricanes",
+        "away": "Blackhawks",
+        "score": "3-4",
+        "probability_home": 0.762,
+        "outcome": 0,
+        "log_loss": 1.4353,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "nhl-2025020789",
+        "date": "2026-01-22",
+        "league": "NHL",
+        "home": "Avalanche",
+        "away": "Ducks",
+        "score": "1-2",
+        "probability_home": 0.7598,
+        "outcome": 0,
+        "log_loss": 1.4263,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "tennis": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 2394,
+        "predicted": 0.2953,
+        "actual": 0.2623,
+        "gap": -0.033
+      },
+      {
+        "bucket": "40-50",
+        "n": 1397,
+        "predicted": 0.4451,
+        "actual": 0.4295,
+        "gap": -0.0156
+      },
+      {
+        "bucket": "50-60",
+        "n": 2725,
+        "predicted": 0.5333,
+        "actual": 0.5266,
+        "gap": -0.0067
+      },
+      {
+        "bucket": "60-70",
+        "n": 1786,
+        "predicted": 0.6572,
+        "actual": 0.6579,
+        "gap": 0.0007
+      },
+      {
+        "bucket": "70-100",
+        "n": 770,
+        "predicted": 0.8132,
+        "actual": 0.8195,
+        "gap": 0.0063
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 5281,
+        "accuracy": 0.6137,
+        "log_loss": 0.6412,
+        "brier": 0.2255
+      },
+      "high_confidence": {
+        "n": 1901,
+        "accuracy": 0.8106,
+        "log_loss": 0.4727,
+        "brier": 0.1503
+      },
+      "rest_uneven": {
+        "n": 3308,
+        "accuracy": 0.6584,
+        "log_loss": 0.6098,
+        "brier": 0.2117
+      },
+      "cold_start": {
+        "n": 1393,
+        "accuracy": 0.6145,
+        "log_loss": 0.6407,
+        "brier": 0.2254
+      },
+      "league:ATP": {
+        "n": 4348,
+        "accuracy": 0.6433,
+        "log_loss": 0.6219,
+        "brier": 0.217
+      },
+      "league:WTA": {
+        "n": 4724,
+        "accuracy": 0.6365,
+        "log_loss": 0.6286,
+        "brier": 0.2199
+      },
+      "season:2025": {
+        "n": 5554,
+        "accuracy": 0.6413,
+        "log_loss": 0.6249,
+        "brier": 0.2182
+      },
+      "season:2026": {
+        "n": 3518,
+        "accuracy": 0.6373,
+        "log_loss": 0.6261,
+        "brier": 0.219
+      }
+    },
+    "tags": {
+      "coin_flip": 1970,
+      "cold_start": 1393,
+      "high_confidence_miss": 360,
+      "rest_mismatch": 3308
+    },
+    "worst_losses": [
+      {
+        "event_id": "tennis-atp-2026-520-164-20260525",
+        "date": "2026-05-25",
+        "league": "ATP",
+        "home": "Jannik Sinner",
+        "away": "Juan Manuel Cerundolo",
+        "score": "0-1",
+        "probability_home": 0.925,
+        "outcome": 0,
+        "log_loss": 2.5903,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2025-5014-339-20251001",
+        "date": "2025-10-01",
+        "league": "ATP",
+        "home": "Tallon Griekspoor",
+        "away": "Jannik Sinner",
+        "score": "1-0",
+        "probability_home": 0.0942,
+        "outcome": 1,
+        "log_loss": 2.362,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2026-0425-378-20260413",
+        "date": "2026-04-13",
+        "league": "ATP",
+        "home": "Tomas Machac",
+        "away": "Carlos Alcaraz",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2025-0500-378-20250616",
+        "date": "2025-06-16",
+        "league": "ATP",
+        "home": "Alexander Bublik",
+        "away": "Jannik Sinner",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2025-0403-307-20250319",
+        "date": "2025-03-19",
+        "league": "ATP",
+        "home": "David Goffin",
+        "away": "Carlos Alcaraz",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2025-0352-358-20251027",
+        "date": "2025-10-27",
+        "league": "ATP",
+        "home": "Cameron Norrie",
+        "away": "Carlos Alcaraz",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2025-540-115-20250630",
+        "date": "2025-06-30",
+        "league": "ATP",
+        "home": "Nikoloz Basilashvili",
+        "away": "Lorenzo Musetti",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2025-1111-295-20250609",
+        "date": "2025-06-09",
+        "league": "WTA",
+        "home": "Tatjana Maria",
+        "away": "Elena Rybakina",
+        "score": "1-0",
+        "probability_home": 0.097,
+        "outcome": 1,
+        "log_loss": 2.3334,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-atp-2026-0403-354-20260318",
+        "date": "2026-03-18",
+        "league": "ATP",
+        "home": "Sebastian Korda",
+        "away": "Carlos Alcaraz",
+        "score": "1-0",
+        "probability_home": 0.1058,
+        "outcome": 1,
+        "log_loss": 2.2465,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2026-718-293-20260215",
+        "date": "2026-02-15",
+        "league": "WTA",
+        "home": "Elena Rybakina",
+        "away": "Antonia Ruzic",
+        "score": "0-1",
+        "probability_home": 0.8922,
+        "outcome": 0,
+        "log_loss": 2.2279,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2026-1038-297-20260421",
+        "date": "2026-04-21",
+        "league": "WTA",
+        "home": "Aryna Sabalenka",
+        "away": "Hailey Baptiste",
+        "score": "0-1",
+        "probability_home": 0.8922,
+        "outcome": 0,
+        "log_loss": 2.2279,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "tennis-wta-2025-540-147-20250630",
+        "date": "2025-06-30",
+        "league": "WTA",
+        "home": "Jessica Pegula",
+        "away": "Elisabetta Cocciaretto",
+        "score": "0-1",
+        "probability_home": 0.8922,
+        "outcome": 0,
+        "log_loss": 2.2279,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "volleyball": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 1292,
+        "predicted": 0.2129,
+        "actual": 0.2159,
+        "gap": 0.0031
+      },
+      {
+        "bucket": "40-50",
+        "n": 417,
+        "predicted": 0.4482,
+        "actual": 0.47,
+        "gap": 0.0219
+      },
+      {
+        "bucket": "50-60",
+        "n": 510,
+        "predicted": 0.5527,
+        "actual": 0.5353,
+        "gap": -0.0174
+      },
+      {
+        "bucket": "60-70",
+        "n": 584,
+        "predicted": 0.6517,
+        "actual": 0.5753,
+        "gap": -0.0763
+      },
+      {
+        "bucket": "70-100",
+        "n": 1972,
+        "predicted": 0.8563,
+        "actual": 0.8205,
+        "gap": -0.0359
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 3066,
+        "accuracy": 0.7264,
+        "log_loss": 0.5248,
+        "brier": 0.1774
+      },
+      "high_confidence": {
+        "n": 2924,
+        "accuracy": 0.8266,
+        "log_loss": 0.4327,
+        "brier": 0.1364
+      },
+      "rest_uneven": {
+        "n": 677,
+        "accuracy": 0.7016,
+        "log_loss": 0.5564,
+        "brier": 0.1889
+      },
+      "cold_start": {
+        "n": 57,
+        "accuracy": 0.5789,
+        "log_loss": 0.659,
+        "brier": 0.2336
+      },
+      "league:NCAA": {
+        "n": 4741,
+        "accuracy": 0.7262,
+        "log_loss": 0.5299,
+        "brier": 0.1785
+      }
+    },
+    "tags": {
+      "coin_flip": 433,
+      "cold_start": 57,
+      "high_confidence_miss": 507,
+      "rest_mismatch": 677
+    },
+    "worst_losses": [
+      {
+        "event_id": "espn-vb-401887472",
+        "date": "2026-10-10",
+        "league": "NCAA",
+        "home": "Saint Louis Billikens",
+        "away": "Dayton Flyers",
+        "score": "3-1",
+        "probability_home": 0.0173,
+        "outcome": 1,
+        "log_loss": 4.0562,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401897898",
+        "date": "2026-10-23",
+        "league": "NCAA",
+        "home": "Northern Kentucky Norse",
+        "away": "Robert Morris Colonials",
+        "score": "2-3",
+        "probability_home": 0.9764,
+        "outcome": 0,
+        "log_loss": 3.7456,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401886989",
+        "date": "2026-09-11",
+        "league": "NCAA",
+        "home": "Arizona State Sun Devils",
+        "away": "UC Davis Aggies",
+        "score": "1-3",
+        "probability_home": 0.9728,
+        "outcome": 0,
+        "log_loss": 3.6054,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401891627",
+        "date": "2026-10-30",
+        "league": "NCAA",
+        "home": "Charleston Cougars",
+        "away": "William & Mary Tribe",
+        "score": "1-3",
+        "probability_home": 0.9705,
+        "outcome": 0,
+        "log_loss": 3.5247,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401885890",
+        "date": "2026-10-17",
+        "league": "NCAA",
+        "home": "USC Trojans",
+        "away": "Ohio State Buckeyes",
+        "score": "2-3",
+        "probability_home": 0.9682,
+        "outcome": 0,
+        "log_loss": 3.4484,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401902495",
+        "date": "2026-11-07",
+        "league": "NCAA",
+        "home": "UT Rio Grande Valley Vaqueros",
+        "away": "Northwestern State Demons",
+        "score": "1-3",
+        "probability_home": 0.9669,
+        "outcome": 0,
+        "log_loss": 3.4095,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401897000",
+        "date": "2026-10-10",
+        "league": "NCAA",
+        "home": "Cal State Fullerton Titans",
+        "away": "UC Santa Barbara Gauchos",
+        "score": "3-2",
+        "probability_home": 0.036,
+        "outcome": 1,
+        "log_loss": 3.3253,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401901344",
+        "date": "2026-11-06",
+        "league": "NCAA",
+        "home": "James Madison Dukes",
+        "away": "Old Dominion Monarchs",
+        "score": "1-3",
+        "probability_home": 0.9619,
+        "outcome": 0,
+        "log_loss": 3.2665,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401883360",
+        "date": "2026-10-11",
+        "league": "NCAA",
+        "home": "Arkansas Razorbacks",
+        "away": "Texas A&M Aggies",
+        "score": "3-1",
+        "probability_home": 0.0416,
+        "outcome": 1,
+        "log_loss": 3.1786,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401884156",
+        "date": "2026-10-24",
+        "league": "NCAA",
+        "home": "Wisconsin Badgers",
+        "away": "Washington Huskies",
+        "score": "2-3",
+        "probability_home": 0.9523,
+        "outcome": 0,
+        "log_loss": 3.0426,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401886993",
+        "date": "2026-09-25",
+        "league": "NCAA",
+        "home": "West Virginia Mountaineers",
+        "away": "Arizona State Sun Devils",
+        "score": "3-2",
+        "probability_home": 0.0493,
+        "outcome": 1,
+        "log_loss": 3.0099,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "espn-vb-401902984",
+        "date": "2026-10-07",
+        "league": "NCAA",
+        "home": "Southern Jaguars",
+        "away": "Alcorn State Braves",
+        "score": "1-3",
+        "probability_home": 0.9502,
+        "outcome": 0,
+        "log_loss": 2.999,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      }
+    ]
+  },
+  "esports_dota2": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 161,
+        "predicted": 0.3519,
+        "actual": 0.2795,
+        "gap": -0.0724
+      },
+      {
+        "bucket": "40-50",
+        "n": 306,
+        "predicted": 0.4574,
+        "actual": 0.4183,
+        "gap": -0.0391
+      },
+      {
+        "bucket": "50-60",
+        "n": 458,
+        "predicted": 0.541,
+        "actual": 0.5284,
+        "gap": -0.0126
+      },
+      {
+        "bucket": "60-70",
+        "n": 142,
+        "predicted": 0.6386,
+        "actual": 0.7535,
+        "gap": 0.1149
+      },
+      {
+        "bucket": "70-100",
+        "n": 13,
+        "predicted": 0.7298,
+        "actual": 0.7692,
+        "gap": 0.0394
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 613,
+        "accuracy": 0.5856,
+        "log_loss": 0.6599,
+        "brier": 0.2337
+      },
+      "high_confidence": {
+        "n": 35,
+        "accuracy": 0.7143,
+        "log_loss": 0.5992,
+        "brier": 0.2046
+      },
+      "rest_uneven": {
+        "n": 249,
+        "accuracy": 0.5904,
+        "log_loss": 0.6646,
+        "brier": 0.2358
+      },
+      "cold_start": {
+        "n": 436,
+        "accuracy": 0.5436,
+        "log_loss": 0.6788,
+        "brier": 0.2428
+      },
+      "league:DreamLeague Season 30 Qualifiers": {
+        "n": 114,
+        "accuracy": 0.5439,
+        "log_loss": 0.6754,
+        "brier": 0.2411
+      },
+      "league:EPL Masters 2026 ": {
+        "n": 224,
+        "accuracy": 0.6384,
+        "log_loss": 0.65,
+        "brier": 0.2289
+      }
+    },
+    "tags": {
+      "coin_flip": 498,
+      "cold_start": 436,
+      "high_confidence_miss": 10,
+      "rest_mismatch": 249
+    },
+    "worst_losses": [
+      {
+        "event_id": "dota-series-1133470",
+        "date": "2026-08-24",
+        "league": "Party To Play league",
+        "home": "\u043f\u043e\u0432\u0435\u0440 \u0440\u0435\u043d\u0434\u0436\u0435\u0440\u0441",
+        "away": "PODNEBESNYA PRIME",
+        "score": "0-1",
+        "probability_home": 0.7563,
+        "outcome": 0,
+        "log_loss": 1.4119,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "dota-series-1158262",
+        "date": "2026-10-23",
+        "league": "PARI UNIVERSE by FISSURE",
+        "home": "Astra Invicta",
+        "away": "BETBOOM TEAM",
+        "score": "2-0",
+        "probability_home": 0.2438,
+        "outcome": 1,
+        "log_loss": 1.4114,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "dota-series-1168207",
+        "date": "2026-11-14",
+        "league": "1win Essence III",
+        "home": "DO KONCA",
+        "away": "Yellow Submarine",
+        "score": "2-1",
+        "probability_home": 0.2515,
+        "outcome": 1,
+        "log_loss": 1.3805,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "dota-series-1157928",
+        "date": "2026-10-22",
+        "league": "EPL Masters 2026 ",
+        "home": "CyberHero",
+        "away": "Yellow Submarine",
+        "score": "2-0",
+        "probability_home": 0.2585,
+        "outcome": 1,
+        "log_loss": 1.3531,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "dota-series-1153671",
+        "date": "2026-10-11",
+        "league": "DreamLeague Season 30 Qualifiers",
+        "home": "The Bot^$",
+        "away": "The Bros",
+        "score": "1-0",
+        "probability_home": 0.2768,
+        "outcome": 1,
+        "log_loss": 1.2844,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "dota-series-1146150",
+        "date": "2026-09-24",
+        "league": "BETBOOM Streamers Battle Dota 15",
+        "home": "Team GPK",
+        "away": "Team Daxak",
+        "score": "1-0",
+        "probability_home": 0.2769,
+        "outcome": 1,
+        "log_loss": 1.2841,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "dota-series-1154253",
+        "date": "2026-10-13",
+        "league": "EPL Masters 2026 ",
+        "home": "Nemiga Gaming",
+        "away": "Dawn Bulls",
+        "score": "2-1",
+        "probability_home": 0.2884,
+        "outcome": 1,
+        "log_loss": 1.2434,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "dota-match-8885859920",
+        "date": "2026-07-07",
+        "league": "Esports World Cup 2026",
+        "home": "LGD Gaming",
+        "away": "Virtus.pro",
+        "score": "0-1",
+        "probability_home": 0.7104,
+        "outcome": 0,
+        "log_loss": 1.2394,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "dota-series-1154996",
+        "date": "2026-10-15",
+        "league": "1win Streamers League #3",
+        "home": "Stray Team",
+        "away": "Korb3n Team",
+        "score": "0-2",
+        "probability_home": 0.7096,
+        "outcome": 0,
+        "log_loss": 1.2366,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "dota-series-1154384",
+        "date": "2026-10-13",
+        "league": "1win Streamers League #3",
+        "home": "Team by_Owl",
+        "away": "stariy_bog Team",
+        "score": "2-1",
+        "probability_home": 0.2965,
+        "outcome": 1,
+        "log_loss": 1.2158,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "dota-series-1133004",
+        "date": "2026-08-23",
+        "league": "The International 2026",
+        "home": "Team Spirit",
+        "away": "TEAM VISION",
+        "score": "3-2",
+        "probability_home": 0.3016,
+        "outcome": 1,
+        "log_loss": 1.1986,
+        "tags": []
+      },
+      {
+        "event_id": "dota-series-1138841",
+        "date": "2026-09-06",
+        "league": "EPL Masters 2026 ",
+        "home": "4ikibamboni",
+        "away": "Level UP esports",
+        "score": "2-0",
+        "probability_home": 0.3033,
+        "outcome": 1,
+        "log_loss": 1.1931,
+        "tags": [
+          "cold_start"
+        ]
+      }
+    ]
+  },
+  "esports_cs2": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 1148,
+        "predicted": 0.3484,
+        "actual": 0.3815,
+        "gap": 0.0331
+      },
+      {
+        "bucket": "40-50",
+        "n": 668,
+        "predicted": 0.4619,
+        "actual": 0.4671,
+        "gap": 0.0052
+      },
+      {
+        "bucket": "50-60",
+        "n": 1607,
+        "predicted": 0.5537,
+        "actual": 0.56,
+        "gap": 0.0063
+      },
+      {
+        "bucket": "60-70",
+        "n": 1243,
+        "predicted": 0.6576,
+        "actual": 0.642,
+        "gap": -0.0156
+      },
+      {
+        "bucket": "70-100",
+        "n": 805,
+        "predicted": 0.7634,
+        "actual": 0.7578,
+        "gap": -0.0056
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 3655,
+        "accuracy": 0.6315,
+        "log_loss": 0.6441,
+        "brier": 0.2264
+      },
+      "high_confidence": {
+        "n": 885,
+        "accuracy": 0.7616,
+        "log_loss": 0.5976,
+        "brier": 0.1835
+      },
+      "rest_uneven": {
+        "n": 1612,
+        "accuracy": 0.6321,
+        "log_loss": 0.6456,
+        "brier": 0.2236
+      },
+      "cold_start": {
+        "n": 1165,
+        "accuracy": 0.6635,
+        "log_loss": 0.6426,
+        "brier": 0.218
+      },
+      "league:2026": {
+        "n": 242,
+        "accuracy": 0.6322,
+        "log_loss": 0.667,
+        "brier": 0.2246
+      },
+      "league:Advanced Europe season 58 2026": {
+        "n": 334,
+        "accuracy": 0.6347,
+        "log_loss": 0.6431,
+        "brier": 0.2259
+      },
+      "league:Advanced Europe season 59 2026": {
+        "n": 209,
+        "accuracy": 0.5933,
+        "log_loss": 0.6681,
+        "brier": 0.2372
+      },
+      "league:Season 1 2026": {
+        "n": 114,
+        "accuracy": 0.5877,
+        "log_loss": 0.6714,
+        "brier": 0.2394
+      },
+      "league:Season 2 2026": {
+        "n": 126,
+        "accuracy": 0.5952,
+        "log_loss": 0.6838,
+        "brier": 0.2452
+      }
+    },
+    "tags": {
+      "coin_flip": 1284,
+      "cold_start": 1165,
+      "high_confidence_miss": 211,
+      "rest_mismatch": 1612
+    },
+    "worst_losses": [
+      {
+        "event_id": "ps-csgo-1816574",
+        "date": "2026-11-17",
+        "league": "Challengers #4 2026",
+        "home": "arroba",
+        "away": "RED Canids Academy",
+        "score": "2-1",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1746365",
+        "date": "2026-10-16",
+        "league": "2026",
+        "home": "Off Chops",
+        "away": "Ground Zero",
+        "score": "2-1",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1607222",
+        "date": "2026-07-26",
+        "league": "July 2026",
+        "home": "METANOIA WOLVES",
+        "away": "largadosypelados",
+        "score": "2-0",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1679908",
+        "date": "2026-09-09",
+        "league": "Closed Qualifier: Series #2 2026",
+        "home": "DNK",
+        "away": "BIG Academy",
+        "score": "2-1",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1686078",
+        "date": "2026-09-14",
+        "league": "Season 7 2026",
+        "home": "Young27",
+        "away": "WW Team",
+        "score": "2-0",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1601557",
+        "date": "2026-07-19",
+        "league": "July 2026",
+        "home": "METANOIA WOLVES",
+        "away": "largadosypelados",
+        "score": "1-0",
+        "probability_home": 0.0001,
+        "outcome": 1,
+        "log_loss": 9.2103,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1592754",
+        "date": "2026-07-24",
+        "league": "Summer 2026",
+        "home": "Liquid",
+        "away": "Vitality",
+        "score": "2-0",
+        "probability_home": 0.0928,
+        "outcome": 1,
+        "log_loss": 2.3769,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1658068",
+        "date": "2026-09-08",
+        "league": "Series 9 Closed Qualifier 2026",
+        "home": "BIG Academy",
+        "away": "Morrow Esports",
+        "score": "1-2",
+        "probability_home": 0.8438,
+        "outcome": 0,
+        "log_loss": 1.8563,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1661615",
+        "date": "2026-09-07",
+        "league": "Season 6 2026",
+        "home": "BIG Academy",
+        "away": "BLUEJAYS.de",
+        "score": "0-2",
+        "probability_home": 0.8235,
+        "outcome": 0,
+        "log_loss": 1.7346,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1678031",
+        "date": "2026-09-09",
+        "league": "Closed Qualifier 2026",
+        "home": "100 Thieves",
+        "away": "BBL",
+        "score": "1-2",
+        "probability_home": 0.8235,
+        "outcome": 0,
+        "log_loss": 1.7346,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1620580",
+        "date": "2026-08-08",
+        "league": "Open Qualifier 2026",
+        "home": "Eternal Fire",
+        "away": "NADE",
+        "score": "1-2",
+        "probability_home": 0.8235,
+        "outcome": 0,
+        "log_loss": 1.7346,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-csgo-1554029",
+        "date": "2026-07-18",
+        "league": "Series 8 2026",
+        "home": "Nuclear TigeRES",
+        "away": "Atreides",
+        "score": "0-2",
+        "probability_home": 0.7887,
+        "outcome": 0,
+        "log_loss": 1.5544,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      }
+    ]
+  },
+  "esports_lol": {
+    "calibration_buckets": [
+      {
+        "bucket": "0-40",
+        "n": 490,
+        "predicted": 0.2513,
+        "actual": 0.298,
+        "gap": 0.0467
+      },
+      {
+        "bucket": "40-50",
+        "n": 211,
+        "predicted": 0.4555,
+        "actual": 0.5355,
+        "gap": 0.0801
+      },
+      {
+        "bucket": "50-60",
+        "n": 234,
+        "predicted": 0.5475,
+        "actual": 0.5812,
+        "gap": 0.0337
+      },
+      {
+        "bucket": "60-70",
+        "n": 194,
+        "predicted": 0.6519,
+        "actual": 0.6804,
+        "gap": 0.0285
+      },
+      {
+        "bucket": "70-100",
+        "n": 390,
+        "predicted": 0.8345,
+        "actual": 0.759,
+        "gap": -0.0755
+      }
+    ],
+    "segments": {
+      "predicted_home": {
+        "n": 818,
+        "accuracy": 0.6895,
+        "log_loss": 0.6228,
+        "brier": 0.2113
+      },
+      "high_confidence": {
+        "n": 700,
+        "accuracy": 0.7557,
+        "log_loss": 0.576,
+        "brier": 0.1877
+      },
+      "rest_uneven": {
+        "n": 351,
+        "accuracy": 0.7009,
+        "log_loss": 0.5958,
+        "brier": 0.2001
+      },
+      "cold_start": {
+        "n": 239,
+        "accuracy": 0.6987,
+        "log_loss": 0.595,
+        "brier": 0.201
+      },
+      "league:2026": {
+        "n": 360,
+        "accuracy": 0.625,
+        "log_loss": 0.7034,
+        "brier": 0.2429
+      },
+      "league:Split 2 2026": {
+        "n": 169,
+        "accuracy": 0.6982,
+        "log_loss": 0.6018,
+        "brier": 0.2069
+      },
+      "league:Split 3 2026": {
+        "n": 107,
+        "accuracy": 0.5888,
+        "log_loss": 0.6533,
+        "brier": 0.2302
+      },
+      "league:Summer 2026": {
+        "n": 816,
+        "accuracy": 0.6814,
+        "log_loss": 0.5905,
+        "brier": 0.2008
+      }
+    },
+    "tags": {
+      "coin_flip": 241,
+      "cold_start": 239,
+      "high_confidence_miss": 171,
+      "rest_mismatch": 351
+    },
+    "worst_losses": [
+      {
+        "event_id": "ps-lol-1570053",
+        "date": "2026-07-27",
+        "league": "2026",
+        "home": "T1",
+        "away": "Nongshim Red Force",
+        "score": "0-1",
+        "probability_home": 0.9695,
+        "outcome": 0,
+        "log_loss": 3.4914,
+        "tags": [
+          "high_confidence_miss",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1697590",
+        "date": "2026-09-20",
+        "league": "2026",
+        "home": "EDward Gaming Youth Team",
+        "away": "T1 Academy",
+        "score": "1-0",
+        "probability_home": 0.0311,
+        "outcome": 1,
+        "log_loss": 3.4709,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start",
+          "rest_mismatch"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1697640",
+        "date": "2026-09-24",
+        "league": "2026",
+        "home": "\u2060Movistar KOI F\u00e9nix",
+        "away": "Bilibili Gaming Junior",
+        "score": "0-1",
+        "probability_home": 0.9652,
+        "outcome": 0,
+        "log_loss": 3.359,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1710939",
+        "date": "2026-10-23",
+        "league": "2026",
+        "home": "Bilibili Gaming",
+        "away": "Movistar KOI",
+        "score": "0-1",
+        "probability_home": 0.9549,
+        "outcome": 0,
+        "log_loss": 3.0983,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1564693",
+        "date": "2026-08-16",
+        "league": "Summer 2026",
+        "home": "G2 Esports",
+        "away": "Fnatic",
+        "score": "0-2",
+        "probability_home": 0.954,
+        "outcome": 0,
+        "log_loss": 3.0785,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1596621",
+        "date": "2026-07-23",
+        "league": "Summer 2026",
+        "home": "Galions",
+        "away": "Vitality.Bee",
+        "score": "0-1",
+        "probability_home": 0.9533,
+        "outcome": 0,
+        "log_loss": 3.0634,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1596617",
+        "date": "2026-07-22",
+        "league": "Summer 2026",
+        "home": "Solary",
+        "away": "Joblife",
+        "score": "0-1",
+        "probability_home": 0.953,
+        "outcome": 0,
+        "log_loss": 3.0567,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1702750",
+        "date": "2026-09-27",
+        "league": "Summer 2026",
+        "home": "BIG",
+        "away": "Valerion",
+        "score": "0-1",
+        "probability_home": 0.95,
+        "outcome": 0,
+        "log_loss": 2.9964,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1560060",
+        "date": "2026-07-01",
+        "league": "Summer 2026",
+        "home": "Eintracht Spandau",
+        "away": "ROSSMANN Centaurs",
+        "score": "0-1",
+        "probability_home": 0.947,
+        "outcome": 0,
+        "log_loss": 2.9383,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1560067",
+        "date": "2026-07-02",
+        "league": "Summer 2026",
+        "home": "VfB eSports",
+        "away": "G2 NORD",
+        "score": "1-0",
+        "probability_home": 0.0531,
+        "outcome": 1,
+        "log_loss": 2.9354,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1603920",
+        "date": "2026-07-30",
+        "league": "Summer 2026",
+        "home": "Solary",
+        "away": "Vitality.Bee",
+        "score": "0-1",
+        "probability_home": 0.9466,
+        "outcome": 0,
+        "log_loss": 2.9302,
+        "tags": [
+          "high_confidence_miss"
+        ]
+      },
+      {
+        "event_id": "ps-lol-1572104",
+        "date": "2026-07-16",
+        "league": "2026",
+        "home": "G2 Esports",
+        "away": "AG.AL",
+        "score": "0-1",
+        "probability_home": 0.9462,
+        "outcome": 0,
+        "log_loss": 2.9228,
+        "tags": [
+          "high_confidence_miss",
+          "cold_start"
+        ]
+      }
+    ]
   }
 }

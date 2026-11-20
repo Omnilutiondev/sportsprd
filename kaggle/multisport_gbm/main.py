@@ -1,7 +1,8 @@
-"""Calibrated per-sport experiment for the private sportsprd multisport v2 dataset.
+"""Calibrated per-sport experiment for the private sportsprd multisport v3 dataset.
 
 Mirrors the build's process: causal features, logistic-vs-GBM selection on
-validation, calibration fitted on validation, and an untouched test season.
+validation, calibration fitted on out-of-fold predictions, an untouched test
+season, a lean-influence layer, and a recurring pre-game anomaly block.
 """
 
 import json
@@ -157,6 +158,173 @@ def _features(frame):
     return selected
 
 
+LEAN_FACTORS = [
+    ("elo_diff", 1), ("form5_diff", 1), ("form10_diff", 1), ("win_rate_diff", 1),
+    ("margin_diff", 1), ("rest_diff", 1),
+    ("games_last_7_diff", -1), ("games_last_14_diff", -1),
+]
+
+
+def _lean(frame, reference):
+    """Transparent factor vote: higher score means the home side looks better."""
+    columns = {}
+    for name, sign in LEAN_FACTORS:
+        if name not in frame.columns:
+            continue
+        mean = reference[name].mean()
+        spread = reference[name].std()
+        if not np.isfinite(spread) or spread == 0:
+            continue
+        columns[name] = ((frame[name] - mean) / spread) * sign
+    if not columns:
+        return np.full(len(frame), 0.5), np.zeros(len(frame)), np.zeros(len(frame))
+    matrix = pd.DataFrame(columns)
+    coverage = matrix.notna().mean(axis=1).to_numpy()
+    score = matrix.mean(axis=1, skipna=True).fillna(0.0).to_numpy()
+    return _sigmoid(0.5 * score), coverage, score
+
+
+def _lean_experiment(train, val, test, y_val, y_test, val_cal, test_cal):
+    val_lean, val_cov, val_score = _lean(val, train)
+    test_lean, test_cov, test_score = _lean(test, train)
+
+    weights = np.linspace(0.0, 0.6, 13)
+    losses = [float(log_loss(y_val, (1 - w) * val_cal + w * val_lean)) for w in weights]
+    weight = float(weights[int(np.argmin(losses))])
+    test_blend = (1 - weight) * test_cal + weight * test_lean
+
+    def scaled(p, score, coverage, lam):
+        agree = np.sign(p - 0.5) == np.sign(score)
+        strength = np.abs(np.tanh(score / 2.0))
+        factor = 1 + lam * coverage * strength * np.where(agree, 1.0, -0.5)
+        return _sigmoid(_logit(p) * factor)
+
+    lambdas = np.linspace(0.0, 0.5, 11)
+    scale_losses = [
+        float(log_loss(y_val, scaled(val_cal, val_score, val_cov, lam)))
+        for lam in lambdas
+    ]
+    lam = float(lambdas[int(np.argmin(scale_losses))])
+    test_scaled = scaled(test_cal, test_score, test_cov, lam)
+
+    options = {
+        "blend": (float(losses[int(np.argmin(losses))]), test_blend),
+        "agreement_scale": (float(scale_losses[int(np.argmin(scale_losses))]), test_scaled),
+    }
+    selected = min(options, key=lambda name: options[name][0])
+    return {
+        "factors": [name for name, _ in LEAN_FACTORS if name in val.columns],
+        "coverage": round(float(np.mean(test_cov)), 4),
+        "agreement": round(float(np.mean(np.sign(test_cal - 0.5) == np.sign(test_score))), 4),
+        "blend": {
+            "weight": round(weight, 2),
+            "validation_log_loss": round(float(options["blend"][0]), 4),
+            "test": _score(y_test, test_blend),
+            "delta_ci95": _bootstrap_delta(y_test, test_blend, test_cal),
+        },
+        "agreement_scale": {
+            "lambda": round(lam, 2),
+            "validation_log_loss": round(float(options["agreement_scale"][0]), 4),
+            "test": _score(y_test, test_scaled),
+            "delta_ci95": _bootstrap_delta(y_test, test_scaled, test_cal),
+        },
+        "selected": selected,
+        "selected_test": _score(y_test, options[selected][1]),
+        "selected_delta_ci95": _bootstrap_delta(y_test, options[selected][1], test_cal),
+    }
+
+
+def _anomaly_features(frame, reference):
+    """Recurring pre-game anomalies as 0/1 flags."""
+    flags = pd.DataFrame(index=frame.index)
+    if "rest_diff" in frame.columns:
+        flags["anom_rest_short"] = (frame["rest_diff"] <= -2).astype(float)
+        flags["anom_rest_long"] = (frame["rest_diff"] >= 5).astype(float)
+    if "games_last_7_diff" in frame.columns:
+        flags["anom_congested"] = (frame["games_last_7_diff"] <= -2).astype(float)
+    if "home_cold" in frame.columns and "away_cold" in frame.columns:
+        flags["anom_cold_start"] = (
+            frame["home_cold"].fillna(0) + frame["away_cold"].fillna(0) > 0
+        ).astype(float)
+    if "neutral_site" in frame.columns:
+        flags["anom_neutral"] = frame["neutral_site"].fillna(0).astype(float)
+    if "win_streak_diff" in frame.columns:
+        flags["anom_streak_extreme"] = (frame["win_streak_diff"].abs() >= 4).astype(float)
+    if "temp_f" in frame.columns and "wind_mph" in frame.columns:
+        flags["anom_weather"] = (
+            (frame["temp_f"] < 32) | (frame["temp_f"] > 90) | (frame["wind_mph"] > 15)
+        ).fillna(False).astype(float)
+    if "margin_volatility_diff" in reference.columns:
+        cut = reference["margin_volatility_diff"].abs().quantile(0.8)
+        flags["anom_volatile"] = (frame["margin_volatility_diff"].abs() >= cut).astype(float)
+    return flags
+
+
+def _anomaly_experiment(train, val, test, features, y_train, y_val, y_test, base_test_cal):
+    tr = pd.concat([train.reset_index(drop=True), _anomaly_features(train, train).reset_index(drop=True)], axis=1)
+    va = pd.concat([val.reset_index(drop=True), _anomaly_features(val, train).reset_index(drop=True)], axis=1)
+    te = pd.concat([test.reset_index(drop=True), _anomaly_features(test, train).reset_index(drop=True)], axis=1)
+    columns = features + [c for c in tr.columns if c.startswith("anom_")]
+
+    selected, model, best_loss = None, None, float("inf")
+    for name, candidate in _model_candidates().items():
+        candidate.fit(tr[columns], y_train)
+        loss = float(log_loss(y_val, candidate.predict_proba(va[columns])[:, 1]))
+        if loss < best_loss:
+            selected, model, best_loss = name, candidate, loss
+
+    dev = pd.concat([tr, va], ignore_index=True)
+    y_dev = np.concatenate([y_train, y_val])
+    oof_raw, oof_y, _mask = _expanding_oof(lambda: clone(model), dev[columns], y_dev)
+    cut = max(30, int(len(oof_raw) * 0.6))
+    best_method, best_cal_loss = "platt", float("inf")
+    for method in ("isotonic", "platt", "beta"):
+        candidate = fit_calibrator(oof_raw[:cut], oof_y[:cut], method)
+        loss = float(log_loss(oof_y[cut:], candidate.predict(oof_raw[cut:])))
+        if loss < best_cal_loss:
+            best_method, best_cal_loss = method, loss
+    calibrator = fit_calibrator(oof_raw, oof_y, best_method)
+
+    dev_model = clone(model).fit(dev[columns], y_dev)
+    test_cal = calibrator.predict(dev_model.predict_proba(te[columns])[:, 1])
+    return {
+        "flags": [c for c in tr.columns if c.startswith("anom_")],
+        "selected_model": selected,
+        "calibration": best_method,
+        "validation_log_loss": round(best_loss, 4),
+        "test": _score(y_test, test_cal),
+        "delta_ci95": _bootstrap_delta(y_test, test_cal, base_test_cal),
+    }
+
+
+def _model_candidates():
+    return {
+        "logistic": Pipeline([
+            ("impute", SimpleImputer(strategy="median")),
+            ("scale", StandardScaler()),
+            ("clf", LogisticRegression(C=0.5, max_iter=2000)),
+        ]),
+        "gbm": HistGradientBoostingClassifier(
+            max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+            min_samples_leaf=40, random_state=42,
+        ),
+        "blend": VotingClassifier(
+            estimators=[
+                ("logistic", Pipeline([
+                    ("impute", SimpleImputer(strategy="median")),
+                    ("scale", StandardScaler()),
+                    ("clf", LogisticRegression(C=0.5, max_iter=2000)),
+                ])),
+                ("gbm", HistGradientBoostingClassifier(
+                    max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+                    min_samples_leaf=40, random_state=42,
+                )),
+            ],
+            voting="soft",
+        ),
+    }
+
+
 def _expanding_oof(model_factory, x, y, folds=5):
     n = len(y)
     bounds = np.linspace(0, n, folds + 1, dtype=int)
@@ -310,31 +478,7 @@ def evaluate(sport):
     y_val = val["target_home_win"].to_numpy()
     y_test = test["target_home_win"].to_numpy()
 
-    candidates = {
-        "logistic": Pipeline([
-            ("impute", SimpleImputer(strategy="median")),
-            ("scale", StandardScaler()),
-            ("clf", LogisticRegression(C=0.5, max_iter=2000)),
-        ]),
-        "gbm": HistGradientBoostingClassifier(
-            max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
-            min_samples_leaf=40, random_state=42,
-        ),
-        "blend": VotingClassifier(
-            estimators=[
-                ("logistic", Pipeline([
-                    ("impute", SimpleImputer(strategy="median")),
-                    ("scale", StandardScaler()),
-                    ("clf", LogisticRegression(C=0.5, max_iter=2000)),
-                ])),
-                ("gbm", HistGradientBoostingClassifier(
-                    max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
-                    min_samples_leaf=40, random_state=42,
-                )),
-            ],
-            voting="soft",
-        ),
-    }
+    candidates = _model_candidates()
     selected, model, best_loss = None, None, float("inf")
     val_scores = {}
     for name, candidate in candidates.items():
@@ -377,6 +521,12 @@ def evaluate(sport):
         dev, oof_mask, oof_raw, oof_y, test, test_cal, test_raw, y_test, best_method
     )
     review = _review(test, y_test, test_cal)
+    lean = _lean_experiment(
+        train, val, test, y_val, y_test, calibrator.predict(val_raw), test_cal
+    )
+    anomalies = _anomaly_experiment(
+        train, val, test, features, y_train, y_val, y_test, test_cal
+    )
 
     return {
         "sport": sport,
@@ -391,6 +541,8 @@ def evaluate(sport):
         "elo": _score(y_test, elo_test),
         "threshold": {"value": round(threshold, 3), "validation_accuracy": round(val_acc, 4), "test_accuracy": round(test_acc_tuned, 4)},
         "calibrated_minus_elo_ci95": _bootstrap_delta(y_test, test_cal, elo_test),
+        "lean": lean,
+        "anomalies": anomalies,
         "review": review,
     }
 
@@ -528,7 +680,15 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     results = []
     reviews = {}
-    for sport in ("soccer", "baseball", "americanfootball", "basketball", "rugby", "handball"):
+    sports = (
+        "soccer", "baseball", "americanfootball", "basketball", "rugby", "handball",
+        "hockey", "tennis", "volleyball",
+        "esports_dota2", "esports_cs2", "esports_lol",
+    )
+    for sport in sports:
+        if not os.path.exists(f"{DATA}/{sport}.csv"):
+            print(f"skip {sport}: no file")
+            continue
         result = evaluate(sport)
         reviews[sport] = result.pop("review")
         results.append(result)
@@ -576,7 +736,7 @@ def main():
         handle.write("\n".join(three_lines) + "\n")
 
     lines = [
-        "# sportsprd multisport v2 — calibrated experiment",
+        "# sportsprd multisport v3 — calibrated experiment",
         "",
         "Walk-forward split; test seasons only. Calibration fitted on expanding out-of-fold train+validation predictions.",
         "",
@@ -607,6 +767,45 @@ def main():
             f"| {r['sport']} | {', '.join(seg['leagues']) or 'none'} | "
             f"{seg['global_log_loss']} | {seg['segmented_log_loss']} | "
             f"{seg['delta']} | {'yes' if seg['adopt'] else 'no'} |"
+        )
+    lines += [
+        "",
+        "## Lean influence on the final probability",
+        "",
+        "A transparent factor vote (Elo, form, win rate, margin, rest, schedule load)",
+        "is blended into the calibrated model probability, with the weight and the",
+        "agreement-scale strength tuned on validation. A negative delta means the",
+        "lean-adjusted probability is better than the model alone.",
+        "",
+        "| Sport | Coverage | Agreement | Method | Weight/Lambda | Lean LL | Δ vs model CI95 |",
+        "|---|---:|---:|---|---:|---:|---|",
+    ]
+    for r in results:
+        lean = r["lean"]
+        chosen = lean[lean["selected"]]
+        param = chosen.get("weight", chosen.get("lambda"))
+        ci = lean["selected_delta_ci95"]
+        lines.append(
+            f"| {r['sport']} | {lean['coverage']} | {lean['agreement']} | {lean['selected']} | "
+            f"{param} | {lean['selected_test']['log_loss']} | [{ci[0]}, {ci[1]}] |"
+        )
+    lines += [
+        "",
+        "## Pre-game anomaly block",
+        "",
+        "Recurring situational anomalies (short/long rest, congestion, cold start,",
+        "neutral site, extreme streak, weather, volatility) are added to the model",
+        "and tested against the same calibrated baseline.",
+        "",
+        "| Sport | Model | Flags | Test LL | Δ vs model CI95 |",
+        "|---|---|---:|---:|---|",
+    ]
+    for r in results:
+        anomaly = r["anomalies"]
+        ci = anomaly["delta_ci95"]
+        lines.append(
+            f"| {r['sport']} | {anomaly['selected_model']} | {len(anomaly['flags'])} | "
+            f"{anomaly['test']['log_loss']} | [{ci[0]}, {ci[1]}] |"
         )
     with open(f"{OUT}/multisport_gbm_results.md", "w") as handle:
         handle.write("\n".join(lines) + "\n")

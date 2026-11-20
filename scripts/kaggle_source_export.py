@@ -13,6 +13,7 @@ import io
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import zipfile
@@ -85,6 +86,14 @@ HBL_LEAGUES = {
 EHF_CL_BASE = "https://ehfcl.eurohandball.com"
 EHF_CL_API = f"{EHF_CL_BASE}/umbraco/api/competitionmatchesapi"
 EHF_CL_SEASONS = range(2021, 2027)
+
+DB_PATH = Path("/var/lib/sports-prediction/sports.sqlite")
+BUILD_SPORTS = ["hockey", "tennis", "volleyball", "esports_dota2", "esports_cs2", "esports_lol"]
+ESPORTS_TITLES = {
+    "Dota 2": "esports_dota2",
+    "CS2": "esports_cs2",
+    "League of Legends": "esports_lol",
+}
 
 FIELDS = [
     "event_id",
@@ -620,6 +629,55 @@ def ehf_cl_matches(session: requests.Session) -> list[dict]:
     return matches
 
 
+def build_sport_matches(sports: list[str]) -> list[dict]:
+    """Read completed events for the sports already served by the app."""
+    if not DB_PATH.exists():
+        raise SystemExit(f"database not found: {DB_PATH}")
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        """
+        select e.id, e.sport, e.league, e.season, e.start_time_utc,
+               e.home_team_id, e.away_team_id, e.home_score, e.away_score,
+               e.country, e.title, th.name as home_name, ta.name as away_name
+        from events e
+        join teams th on th.id = e.home_team_id
+        join teams ta on ta.id = e.away_team_id
+        where e.is_final = 1 and e.merged_into is null
+          and e.home_score is not null and e.away_score is not null
+          and e.sport in ('hockey', 'tennis', 'volleyball', 'esports')
+        order by e.start_time_utc
+        """
+    ).fetchall()
+    matches = []
+    for row in rows:
+        sport = row["sport"]
+        if sport == "esports":
+            sport = ESPORTS_TITLES.get(row["title"] or "")
+        if sport not in sports:
+            continue
+        day = _parse_date((row["start_time_utc"] or "")[:10])
+        if day is None:
+            continue
+        season = str(row["season"] or day.year)
+        matches.append({
+            "event_id": row["id"],
+            "sport": sport,
+            "league": row["league"],
+            "country": row["country"] or "",
+            "season": season,
+            "date": day,
+            "home_team_id": row["home_team_id"],
+            "away_team_id": row["away_team_id"],
+            "home_team": row["home_name"],
+            "away_team": row["away_name"],
+            "home_score": int(row["home_score"]),
+            "away_score": int(row["away_score"]),
+            "neutral_site": sport == "tennis",
+        })
+    return matches
+
+
 SPORT_CONFIG = {
     "soccer": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
     "baseball": {"hfa": 24.0, "k": 4.0, "draws": False, "cut": (2022, 2023)},
@@ -627,6 +685,24 @@ SPORT_CONFIG = {
     "basketball": {"hfa": 70.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
     "rugby": {"hfa": 60.0, "k": 20.0, "draws": False, "cut": (2022, 2023)},
     "handball": {"hfa": 60.0, "k": 20.0, "draws": True, "cut": (2021, 2022)},
+    "hockey": {"hfa": 40.0, "k": 8.0, "draws": False, "cut": (2023, 2024)},
+    "tennis": {"hfa": 0.0, "k": 16.0, "draws": False, "cut": (2023, 2024)},
+    "volleyball": {
+        "hfa": 40.0, "k": 16.0, "draws": False, "cut": (2024, 2025),
+        "date_cut": ("2025-10-01", "2026-01-01"),
+    },
+    "esports_dota2": {
+        "hfa": 20.0, "k": 16.0, "draws": False, "cut": (2023, 2024),
+        "date_cut": ("2026-04-01", "2026-07-01"),
+    },
+    "esports_cs2": {
+        "hfa": 20.0, "k": 16.0, "draws": False, "cut": (2023, 2024),
+        "date_cut": ("2026-04-01", "2026-07-01"),
+    },
+    "esports_lol": {
+        "hfa": 20.0, "k": 16.0, "draws": False, "cut": (2023, 2024),
+        "date_cut": ("2026-04-01", "2026-07-01"),
+    },
 }
 
 
@@ -775,7 +851,7 @@ def build_rows(matches: list[dict]) -> list[dict]:
                 "neutral_site": game["neutral_site"],
                 "target_home_win": target,
                 "target_result": result,
-                "split": _split_for(sport, game["season"]),
+                "split": _split_for(sport, game["season"], game["date"]),
                 "elo_diff": round(elo_home - elo_away, 3),
                 "elo_home": round(elo_home, 3),
                 "elo_away": round(elo_away, 3),
@@ -901,9 +977,17 @@ def build_rows(matches: list[dict]) -> list[dict]:
     return rows
 
 
-def _split_for(sport: str, season: str) -> str:
+def _split_for(sport: str, season: str, day: date) -> str:
+    cfg = SPORT_CONFIG[sport]
+    if "date_cut" in cfg:
+        train_end, val_end = cfg["date_cut"]
+        if day.isoformat() < train_end:
+            return "train"
+        if day.isoformat() < val_end:
+            return "val"
+        return "test"
     start = int(str(season)[:4])
-    train_end, val_end = SPORT_CONFIG[sport]["cut"]
+    train_end, val_end = cfg["cut"]
     if start <= train_end:
         return "train"
     if start <= val_end:
@@ -976,6 +1060,36 @@ def write_dataset(rows: list[dict], out: Path) -> dict:
             "source": "HBL Sportradar embed API; EHF Champions League API",
             "source_url": "https://www.opel-hbl.de/de/hbl/spielplan",
             "licence": "Official public site APIs; research use; attribution; no raw redistribution",
+        },
+        "hockey": {
+            "source": "NHL public API; SHL/Liiga/DEL/AIHL public feeds (app database)",
+            "source_url": "https://api-web.nhle.com",
+            "licence": "League public APIs; research use; attribution",
+        },
+        "tennis": {
+            "source": "TheRundown results and Sackmann archive (app database)",
+            "source_url": "https://github.com/JeffSackmann/tennis_atp",
+            "licence": "Sackmann archive CC BY-NC-SA 4.0; research use only",
+        },
+        "volleyball": {
+            "source": "ESPN public scoreboard (app database)",
+            "source_url": "https://site.api.espn.com/apis/site/v2/sports/volleyball",
+            "licence": "ESPN public API: free, unofficial; attribution; research use only",
+        },
+        "esports_dota2": {
+            "source": "OpenDota pro series history (app database)",
+            "source_url": "https://www.opendota.com",
+            "licence": "OpenDota public API terms; research use; attribution",
+        },
+        "esports_cs2": {
+            "source": "PandaScore series history (app database)",
+            "source_url": "https://pandascore.co",
+            "licence": "PandaScore terms; research use; attribution",
+        },
+        "esports_lol": {
+            "source": "PandaScore series history (app database)",
+            "source_url": "https://pandascore.co",
+            "licence": "PandaScore terms; research use; attribution",
         },
     }
     by_sport: dict[str, list[dict]] = defaultdict(list)
@@ -1059,6 +1173,13 @@ def main() -> int:
             "basketball",
             "rugby",
             "handball",
+            "hockey",
+            "tennis",
+            "volleyball",
+            "esports_dota2",
+            "esports_cs2",
+            "esports_lol",
+            "build",
             "all",
         ],
         default="all",
@@ -1082,6 +1203,9 @@ def main() -> int:
     if args.sport in ("handball", "all"):
         matches += hbl_matches(session)
         matches += ehf_cl_matches(session)
+    if args.sport in (*BUILD_SPORTS, "build", "all"):
+        wanted = BUILD_SPORTS if args.sport in ("build", "all") else [args.sport]
+        matches += build_sport_matches(wanted)
 
     rows = build_rows(matches)
     problems = validate(rows)

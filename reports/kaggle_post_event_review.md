@@ -331,3 +331,309 @@ Test seasons only. Tags: high-confidence miss, coin flip, cold start, rest misma
 | 2024-02-18 | 1. Handball-Bundesliga | TSV Hannover-Burgdorf vs SC Magdeburg | 28-27 | 0.1185 | 1 | high_confidence_miss, rest_mismatch |
 | 2024-05-16 | 1. Handball-Bundesliga | THW Kiel vs Rhein-Neckar Löwen | 26-30 | 0.8758 | 0 | high_confidence_miss |
 
+## hockey
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 162 | 0.371 | 0.3333 | -0.0377 |
+| 40-50 | 920 | 0.4594 | 0.4554 | -0.004 |
+| 50-60 | 1530 | 0.551 | 0.5209 | -0.0301 |
+| 60-70 | 908 | 0.6407 | 0.6663 | 0.0256 |
+| 70-100 | 219 | 0.7343 | 0.7169 | -0.0174 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 2657 | 0.5868 | 0.6656 | 0.2365 |
+| high_confidence | 220 | 0.7136 | 0.6001 | 0.2047 |
+| rest_uneven | 335 | 0.6 | 0.6596 | 0.2333 |
+| cold_start | 77 | 0.6623 | 0.6173 | 0.2139 |
+| league:Australian Ice Hockey League | 154 | 0.6169 | 0.6546 | 0.2312 |
+| league:DEL | 481 | 0.6424 | 0.6407 | 0.2246 |
+| league:Liiga | 668 | 0.5913 | 0.6617 | 0.2347 |
+| league:NHL | 1951 | 0.5443 | 0.6852 | 0.2459 |
+| league:SHL | 485 | 0.633 | 0.6574 | 0.2325 |
+| season:2026 | 154 | 0.6169 | 0.6546 | 0.2312 |
+| season:20252026 | 2736 | 0.5786 | 0.6733 | 0.2402 |
+| season:20262027 | 849 | 0.5771 | 0.664 | 0.2359 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 1338 |
+| cold_start | 77 |
+| high_confidence_miss | 63 |
+| rest_mismatch | 335 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-09-17 | Liiga | Lukko vs Sport | 1-2 | 0.8208 | 0 | high_confidence_miss, rest_mismatch |
+| 2025-12-28 | NHL | Stars vs Blackhawks | 3-4 | 0.8165 | 0 | high_confidence_miss |
+| 2025-12-07 | NHL | Hurricanes vs Sharks | 1-4 | 0.8066 | 0 | high_confidence_miss |
+| 2025-10-23 | NHL | Rangers vs Sharks | 5-6 | 0.7926 | 0 | high_confidence_miss |
+| 2025-10-04 | NHL | Golden Knights vs Sharks | 1-4 | 0.7877 | 0 | high_confidence_miss |
+| 2025-12-12 | NHL | Maple Leafs vs Sharks | 2-3 | 0.7821 | 0 | high_confidence_miss |
+| 2026-11-19 | Liiga | Tappara vs Sport | 2-3 | 0.7815 | 0 | high_confidence_miss, rest_mismatch |
+| 2025-09-27 | NHL | Blues vs Blackhawks | 2-4 | 0.7781 | 0 | high_confidence_miss |
+| 2026-04-02 | NHL | Avalanche vs Canucks | 6-8 | 0.7686 | 0 | high_confidence_miss |
+| 2025-10-26 | NHL | Wild vs Sharks | 5-6 | 0.7673 | 0 | high_confidence_miss |
+| 2026-01-23 | NHL | Hurricanes vs Blackhawks | 3-4 | 0.762 | 0 | high_confidence_miss |
+| 2026-01-22 | NHL | Avalanche vs Ducks | 1-2 | 0.7598 | 0 | high_confidence_miss |
+
+## tennis
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 2394 | 0.2953 | 0.2623 | -0.033 |
+| 40-50 | 1397 | 0.4451 | 0.4295 | -0.0156 |
+| 50-60 | 2725 | 0.5333 | 0.5266 | -0.0067 |
+| 60-70 | 1786 | 0.6572 | 0.6579 | 0.0007 |
+| 70-100 | 770 | 0.8132 | 0.8195 | 0.0063 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 5281 | 0.6137 | 0.6412 | 0.2255 |
+| high_confidence | 1901 | 0.8106 | 0.4727 | 0.1503 |
+| rest_uneven | 3308 | 0.6584 | 0.6098 | 0.2117 |
+| cold_start | 1393 | 0.6145 | 0.6407 | 0.2254 |
+| league:ATP | 4348 | 0.6433 | 0.6219 | 0.217 |
+| league:WTA | 4724 | 0.6365 | 0.6286 | 0.2199 |
+| season:2025 | 5554 | 0.6413 | 0.6249 | 0.2182 |
+| season:2026 | 3518 | 0.6373 | 0.6261 | 0.219 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 1970 |
+| cold_start | 1393 |
+| high_confidence_miss | 360 |
+| rest_mismatch | 3308 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-05-25 | ATP | Jannik Sinner vs Juan Manuel Cerundolo | 0-1 | 0.925 | 0 | high_confidence_miss |
+| 2025-10-01 | ATP | Tallon Griekspoor vs Jannik Sinner | 1-0 | 0.0942 | 1 | high_confidence_miss |
+| 2026-04-13 | ATP | Tomas Machac vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss |
+| 2025-06-16 | ATP | Alexander Bublik vs Jannik Sinner | 1-0 | 0.097 | 1 | high_confidence_miss |
+| 2025-03-19 | ATP | David Goffin vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss, rest_mismatch |
+| 2025-10-27 | ATP | Cameron Norrie vs Carlos Alcaraz | 1-0 | 0.097 | 1 | high_confidence_miss, rest_mismatch |
+| 2025-06-30 | ATP | Nikoloz Basilashvili vs Lorenzo Musetti | 1-0 | 0.097 | 1 | high_confidence_miss |
+| 2025-06-09 | WTA | Tatjana Maria vs Elena Rybakina | 1-0 | 0.097 | 1 | high_confidence_miss |
+| 2026-03-18 | ATP | Sebastian Korda vs Carlos Alcaraz | 1-0 | 0.1058 | 1 | high_confidence_miss |
+| 2026-02-15 | WTA | Elena Rybakina vs Antonia Ruzic | 0-1 | 0.8922 | 0 | high_confidence_miss |
+| 2026-04-21 | WTA | Aryna Sabalenka vs Hailey Baptiste | 0-1 | 0.8922 | 0 | high_confidence_miss |
+| 2025-06-30 | WTA | Jessica Pegula vs Elisabetta Cocciaretto | 0-1 | 0.8922 | 0 | high_confidence_miss |
+
+## volleyball
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 1292 | 0.2129 | 0.2159 | 0.0031 |
+| 40-50 | 417 | 0.4482 | 0.47 | 0.0219 |
+| 50-60 | 510 | 0.5527 | 0.5353 | -0.0174 |
+| 60-70 | 584 | 0.6517 | 0.5753 | -0.0763 |
+| 70-100 | 1972 | 0.8563 | 0.8205 | -0.0359 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 3066 | 0.7264 | 0.5248 | 0.1774 |
+| high_confidence | 2924 | 0.8266 | 0.4327 | 0.1364 |
+| rest_uneven | 677 | 0.7016 | 0.5564 | 0.1889 |
+| cold_start | 57 | 0.5789 | 0.659 | 0.2336 |
+| league:NCAA | 4741 | 0.7262 | 0.5299 | 0.1785 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 433 |
+| cold_start | 57 |
+| high_confidence_miss | 507 |
+| rest_mismatch | 677 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-10-10 | NCAA | Saint Louis Billikens vs Dayton Flyers | 3-1 | 0.0173 | 1 | high_confidence_miss |
+| 2026-10-23 | NCAA | Northern Kentucky Norse vs Robert Morris Colonials | 2-3 | 0.9764 | 0 | high_confidence_miss, rest_mismatch |
+| 2026-09-11 | NCAA | Arizona State Sun Devils vs UC Davis Aggies | 1-3 | 0.9728 | 0 | high_confidence_miss |
+| 2026-10-30 | NCAA | Charleston Cougars vs William & Mary Tribe | 1-3 | 0.9705 | 0 | high_confidence_miss, rest_mismatch |
+| 2026-10-17 | NCAA | USC Trojans vs Ohio State Buckeyes | 2-3 | 0.9682 | 0 | high_confidence_miss |
+| 2026-11-07 | NCAA | UT Rio Grande Valley Vaqueros vs Northwestern State Demons | 1-3 | 0.9669 | 0 | high_confidence_miss |
+| 2026-10-10 | NCAA | Cal State Fullerton Titans vs UC Santa Barbara Gauchos | 3-2 | 0.036 | 1 | high_confidence_miss, rest_mismatch |
+| 2026-11-06 | NCAA | James Madison Dukes vs Old Dominion Monarchs | 1-3 | 0.9619 | 0 | high_confidence_miss |
+| 2026-10-11 | NCAA | Arkansas Razorbacks vs Texas A&M Aggies | 3-1 | 0.0416 | 1 | high_confidence_miss, rest_mismatch |
+| 2026-10-24 | NCAA | Wisconsin Badgers vs Washington Huskies | 2-3 | 0.9523 | 0 | high_confidence_miss |
+| 2026-09-25 | NCAA | West Virginia Mountaineers vs Arizona State Sun Devils | 3-2 | 0.0493 | 1 | high_confidence_miss |
+| 2026-10-07 | NCAA | Southern Jaguars vs Alcorn State Braves | 1-3 | 0.9502 | 0 | high_confidence_miss |
+
+## esports_dota2
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 161 | 0.3519 | 0.2795 | -0.0724 |
+| 40-50 | 306 | 0.4574 | 0.4183 | -0.0391 |
+| 50-60 | 458 | 0.541 | 0.5284 | -0.0126 |
+| 60-70 | 142 | 0.6386 | 0.7535 | 0.1149 |
+| 70-100 | 13 | 0.7298 | 0.7692 | 0.0394 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 613 | 0.5856 | 0.6599 | 0.2337 |
+| high_confidence | 35 | 0.7143 | 0.5992 | 0.2046 |
+| rest_uneven | 249 | 0.5904 | 0.6646 | 0.2358 |
+| cold_start | 436 | 0.5436 | 0.6788 | 0.2428 |
+| league:DreamLeague Season 30 Qualifiers | 114 | 0.5439 | 0.6754 | 0.2411 |
+| league:EPL Masters 2026  | 224 | 0.6384 | 0.65 | 0.2289 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 498 |
+| cold_start | 436 |
+| high_confidence_miss | 10 |
+| rest_mismatch | 249 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-08-24 | Party To Play league | повер ренджерс vs PODNEBESNYA PRIME | 0-1 | 0.7563 | 0 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-10-23 | PARI UNIVERSE by FISSURE | Astra Invicta vs BETBOOM TEAM | 2-0 | 0.2438 | 1 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-11-14 | 1win Essence III | DO KONCA vs Yellow Submarine | 2-1 | 0.2515 | 1 | high_confidence_miss, cold_start |
+| 2026-10-22 | EPL Masters 2026  | CyberHero vs Yellow Submarine | 2-0 | 0.2585 | 1 | high_confidence_miss |
+| 2026-10-11 | DreamLeague Season 30 Qualifiers | The Bot^$ vs The Bros | 1-0 | 0.2768 | 1 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-09-24 | BETBOOM Streamers Battle Dota 15 | Team GPK vs Team Daxak | 1-0 | 0.2769 | 1 | high_confidence_miss, cold_start |
+| 2026-10-13 | EPL Masters 2026  | Nemiga Gaming vs Dawn Bulls | 2-1 | 0.2884 | 1 | high_confidence_miss |
+| 2026-07-07 | Esports World Cup 2026 | LGD Gaming vs Virtus.pro | 0-1 | 0.7104 | 0 | high_confidence_miss, rest_mismatch |
+| 2026-10-15 | 1win Streamers League #3 | Stray Team vs Korb3n Team | 0-2 | 0.7096 | 0 | high_confidence_miss, cold_start |
+| 2026-10-13 | 1win Streamers League #3 | Team by_Owl vs stariy_bog Team | 2-1 | 0.2965 | 1 | high_confidence_miss, cold_start |
+| 2026-08-23 | The International 2026 | Team Spirit vs TEAM VISION | 3-2 | 0.3016 | 1 |  |
+| 2026-09-06 | EPL Masters 2026  | 4ikibamboni vs Level UP esports | 2-0 | 0.3033 | 1 | cold_start |
+
+## esports_cs2
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 1148 | 0.3484 | 0.3815 | 0.0331 |
+| 40-50 | 668 | 0.4619 | 0.4671 | 0.0052 |
+| 50-60 | 1607 | 0.5537 | 0.56 | 0.0063 |
+| 60-70 | 1243 | 0.6576 | 0.642 | -0.0156 |
+| 70-100 | 805 | 0.7634 | 0.7578 | -0.0056 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 3655 | 0.6315 | 0.6441 | 0.2264 |
+| high_confidence | 885 | 0.7616 | 0.5976 | 0.1835 |
+| rest_uneven | 1612 | 0.6321 | 0.6456 | 0.2236 |
+| cold_start | 1165 | 0.6635 | 0.6426 | 0.218 |
+| league:2026 | 242 | 0.6322 | 0.667 | 0.2246 |
+| league:Advanced Europe season 58 2026 | 334 | 0.6347 | 0.6431 | 0.2259 |
+| league:Advanced Europe season 59 2026 | 209 | 0.5933 | 0.6681 | 0.2372 |
+| league:Season 1 2026 | 114 | 0.5877 | 0.6714 | 0.2394 |
+| league:Season 2 2026 | 126 | 0.5952 | 0.6838 | 0.2452 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 1284 |
+| cold_start | 1165 |
+| high_confidence_miss | 211 |
+| rest_mismatch | 1612 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-11-17 | Challengers #4 2026 | arroba vs RED Canids Academy | 2-1 | 0.0001 | 1 | high_confidence_miss, cold_start |
+| 2026-10-16 | 2026 | Off Chops vs Ground Zero | 2-1 | 0.0001 | 1 | high_confidence_miss, cold_start |
+| 2026-07-26 | July 2026 | METANOIA WOLVES vs largadosypelados | 2-0 | 0.0001 | 1 | high_confidence_miss, rest_mismatch |
+| 2026-09-09 | Closed Qualifier: Series #2 2026 | DNK vs BIG Academy | 2-1 | 0.0001 | 1 | high_confidence_miss |
+| 2026-09-14 | Season 7 2026 | Young27 vs WW Team | 2-0 | 0.0001 | 1 | high_confidence_miss, cold_start |
+| 2026-07-19 | July 2026 | METANOIA WOLVES vs largadosypelados | 1-0 | 0.0001 | 1 | high_confidence_miss, rest_mismatch |
+| 2026-07-24 | Summer 2026 | Liquid vs Vitality | 2-0 | 0.0928 | 1 | high_confidence_miss |
+| 2026-09-08 | Series 9 Closed Qualifier 2026 | BIG Academy vs Morrow Esports | 1-2 | 0.8438 | 0 | high_confidence_miss, cold_start |
+| 2026-09-07 | Season 6 2026 | BIG Academy vs BLUEJAYS.de | 0-2 | 0.8235 | 0 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-09-09 | Closed Qualifier 2026 | 100 Thieves vs BBL | 1-2 | 0.8235 | 0 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-08-08 | Open Qualifier 2026 | Eternal Fire vs NADE | 1-2 | 0.8235 | 0 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-07-18 | Series 8 2026 | Nuclear TigeRES vs Atreides | 0-2 | 0.7887 | 0 | high_confidence_miss, rest_mismatch |
+
+## esports_lol
+
+### Calibration buckets
+
+| Bucket | N | Predicted | Actual | Gap |
+|---|---:|---:|---:|---:|
+| 0-40 | 490 | 0.2513 | 0.298 | 0.0467 |
+| 40-50 | 211 | 0.4555 | 0.5355 | 0.0801 |
+| 50-60 | 234 | 0.5475 | 0.5812 | 0.0337 |
+| 60-70 | 194 | 0.6519 | 0.6804 | 0.0285 |
+| 70-100 | 390 | 0.8345 | 0.759 | -0.0755 |
+
+### Segments
+
+| Segment | N | Accuracy | Log loss | Brier |
+|---|---:|---:|---:|---:|
+| predicted_home | 818 | 0.6895 | 0.6228 | 0.2113 |
+| high_confidence | 700 | 0.7557 | 0.576 | 0.1877 |
+| rest_uneven | 351 | 0.7009 | 0.5958 | 0.2001 |
+| cold_start | 239 | 0.6987 | 0.595 | 0.201 |
+| league:2026 | 360 | 0.625 | 0.7034 | 0.2429 |
+| league:Split 2 2026 | 169 | 0.6982 | 0.6018 | 0.2069 |
+| league:Split 3 2026 | 107 | 0.5888 | 0.6533 | 0.2302 |
+| league:Summer 2026 | 816 | 0.6814 | 0.5905 | 0.2008 |
+
+### Error tags
+
+| Tag | Count |
+|---|---:|
+| coin_flip | 241 |
+| cold_start | 239 |
+| high_confidence_miss | 171 |
+| rest_mismatch | 351 |
+
+### Worst losses
+
+| Date | League | Match | Score | P(home) | Result | Tags |
+|---|---|---|---|---:|---|---|
+| 2026-07-27 | 2026 | T1 vs Nongshim Red Force | 0-1 | 0.9695 | 0 | high_confidence_miss, rest_mismatch |
+| 2026-09-20 | 2026 | EDward Gaming Youth Team vs T1 Academy | 1-0 | 0.0311 | 1 | high_confidence_miss, cold_start, rest_mismatch |
+| 2026-09-24 | 2026 | ⁠Movistar KOI Fénix vs Bilibili Gaming Junior | 0-1 | 0.9652 | 0 | high_confidence_miss |
+| 2026-10-23 | 2026 | Bilibili Gaming vs Movistar KOI | 0-1 | 0.9549 | 0 | high_confidence_miss |
+| 2026-08-16 | Summer 2026 | G2 Esports vs Fnatic | 0-2 | 0.954 | 0 | high_confidence_miss |
+| 2026-07-23 | Summer 2026 | Galions vs Vitality.Bee | 0-1 | 0.9533 | 0 | high_confidence_miss |
+| 2026-07-22 | Summer 2026 | Solary vs Joblife | 0-1 | 0.953 | 0 | high_confidence_miss |
+| 2026-09-27 | Summer 2026 | BIG vs Valerion | 0-1 | 0.95 | 0 | high_confidence_miss |
+| 2026-07-01 | Summer 2026 | Eintracht Spandau vs ROSSMANN Centaurs | 0-1 | 0.947 | 0 | high_confidence_miss |
+| 2026-07-02 | Summer 2026 | VfB eSports vs G2 NORD | 1-0 | 0.0531 | 1 | high_confidence_miss |
+| 2026-07-30 | Summer 2026 | Solary vs Vitality.Bee | 0-1 | 0.9466 | 0 | high_confidence_miss |
+| 2026-07-16 | 2026 | G2 Esports vs AG.AL | 0-1 | 0.9462 | 0 | high_confidence_miss, cold_start |
+
