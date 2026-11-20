@@ -229,6 +229,15 @@ its capture time is before the match and it was not written after the result.
 - Search snippets are never features. They can only point at a URL; the dated
   snapshot is the evidence.
 
+**Sourcing audit 2026-11-20** (`reports/wayback_github_sourcing_2026-11-20.md`):
+the official NBA injury-report PDFs are still served for 2018–2025 and cover
+the whole 2024-25 and 2025-26 holdouts, so the basketball experiment no longer
+depends on Wayback. ESPN injury pages have 2,200–2,600 daily captures each for
+NBA/NFL/MLB/NHL since 2016. ESPN's summary API exposes historical starting
+lineups for soccer and rugby (T-60 information). nflverse publishes weekly
+depth charts and referee assignments as release assets. Wayback replay is
+intermittent; CDX and the availability API are stable.
+
 **As-of rules**
 
 1. A snapshot is usable only when `captured_at <= start_time - 60 minutes`.
