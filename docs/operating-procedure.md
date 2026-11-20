@@ -66,6 +66,8 @@ Kaggle research sources (bulk history, private dataset only; not live app feeds)
 | HBL Sportradar embed API | Handball | free, no key | Official HBL site widget; research use, attribution | Cleared: HBL (248) 14,096 rows and 2. HBL (254) 4,653 rows exported; 306 matches/season, seasons back to 1966/67. Old seasons have local start times only. |
 | EHF competition APIs | Handball | free, no key | Official EHF sites; research use, attribution | Cleared: 738 men's Champions League matches 2021–2026; 132 in 2025-26. European League, European Cup and EHF EURO use the same API. |
 | Flashscore handball | Handball | free web; browser fetch | Public results page; internal use only | Cleared as a domestic-league fallback (LNH, ASOBAL, Nordic); same Playwright pattern as AIHL. |
+| Wayback Machine + ESPN injuries | NBA, NFL, MLB, NHL | free, no key | Archived pages; capture time is the as-of boundary | Pilot: 512 daily NBA captures 2023-10 to 2025-06; injury tables parse cleanly. Wayback throttles, so fetch every Nth day. |
+| Tavily / Firecrawl | Discovery for soccer, rugby, handball previews | keys, free tier | Search finds URLs only; dated snapshot is the evidence | Used within the existing search budget. |
 
 Bulk research files are normalized event rows and derived pre-match features
 only; no raw provider dump is uploaded, and the Kaggle dataset stays private.

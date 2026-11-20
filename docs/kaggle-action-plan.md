@@ -232,8 +232,12 @@ soccer, rugby and handball.
 **Rate limits**
 
 Wayback throttles after bursts. The collector uses one snapshot per day
-(`collapse=timestamp:8`), six workers, retry with backoff, and a persistent
-cache. Tavily/Firecrawl stay within the existing search budget.
+(`collapse=timestamp:8`), a persistent cache and retry with backoff. A burst of
+about fifty snapshot fetches caused `web.archive.org` to refuse connections from
+this server for the rest of the session; the CDX list of 512 daily captures was
+retrieved and 56 snapshots were parsed before the block. The collector resumes
+from the cache when access returns. Tavily/Firecrawl stay within the existing
+search budget.
 
 ## 9. Rules
 

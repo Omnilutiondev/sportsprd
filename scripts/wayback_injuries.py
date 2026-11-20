@@ -22,7 +22,7 @@ from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path("/var/lib/sports-prediction/wayback")
-ARCHIVE = "http://web.archive.org"
+ARCHIVE = "https://web.archive.org"
 REPORTS = ROOT / "reports"
 DATA = Path("/tmp/kaggle-multisport-v2/basketball.csv")
 
@@ -57,6 +57,9 @@ UA = {"User-Agent": "sportsprd-research/1.0"}
 
 
 def _cdx(sport: str, start: str, end: str) -> list[dict]:
+    cache = CACHE / sport / "cdx.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
     url = (
         f"{ARCHIVE}/cdx/search/cdx"
         f"?url={SOURCES[sport]}&from={start}&to={end}"
@@ -65,10 +68,13 @@ def _cdx(sport: str, start: str, end: str) -> list[dict]:
     resp = requests.get(url, headers=UA, timeout=120)
     resp.raise_for_status()
     rows = resp.json()
-    return [
+    items = [
         {"timestamp": row[1], "url": row[2], "digest": row[5]}
         for row in rows[1:]
     ]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(items))
+    return items
 
 
 def _snapshot(sport: str, item: dict) -> Path | None:
@@ -113,11 +119,11 @@ def _parse(path: Path) -> list[dict]:
     return rows
 
 
-def build(sport: str, start: str, end: str) -> dict:
-    items = _cdx(sport, start, end)
+def build(sport: str, start: str, end: str, every: int = 1) -> dict:
+    items = _cdx(sport, start, end)[::every]
     print(f"{sport}: {len(items)} snapshots")
     paths = []
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         for item, path in zip(items, pool.map(lambda i: _snapshot(sport, i), items)):
             if path:
                 paths.append((item, path))
@@ -278,12 +284,13 @@ def main() -> int:
     parser.add_argument("--sport", default="nba", choices=sorted(SOURCES))
     parser.add_argument("--from", dest="start", default="2023-10-01")
     parser.add_argument("--to", dest="end", default="2025-06-30")
+    parser.add_argument("--every", type=int, default=1, help="use every Nth daily snapshot")
     parser.add_argument("--experiment", action="store_true")
     args = parser.parse_args()
     start = args.start.replace("-", "")
     end = args.end.replace("-", "")
     if not args.experiment:
-        print(json.dumps(build(args.sport, start, end), indent=2))
+        print(json.dumps(build(args.sport, start, end, max(1, args.every)), indent=2))
     else:
         print(json.dumps(experiment(args.sport), indent=2))
     return 0
