@@ -376,11 +376,14 @@ bootstrap interval before acting.
 - Segment calibration did not clear the 0.002 bar on Kaggle; rugby improved
   only 0.0005, so global calibration stays.
 
-Next experiments: a minutes-weighted NBA availability block (unweighted status
-counts did not help, EXP-23), draw features for soccer (the three-way head
-alone did not help, EXP-30), and league-specific calibration revisited only
-when a segment has enough rows. The Wayback collector remains useful for
-seasons where no official feed exists, but is no longer on the critical path.
+Next experiments are data-heavy: backfill hockey game-level shots and special
+teams (the app table covers only 1,951 recent games; the NHL API has the full
+history), backfill OpenDota and PandaScore history for the three esports
+titles, add baseball starting-pitcher and bullpen quality from Retrosheet, and
+add Understat xG for a soccer draw-specific block. Cold-start priors and a
+two-stage draw model were tested and rejected (EXP-41, EXP-42). The Wayback
+collector remains useful where no official feed exists but is off the critical
+path.
 
 **Do not:** chase accuracy with threshold tuning, use final lineups in an
 earlier forecast, use odds or market-implied probabilities, promote on a small

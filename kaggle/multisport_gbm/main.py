@@ -242,6 +242,30 @@ def _lean_experiment(train, val, test, y_val, y_test, val_cal, test_cal):
     }
 
 
+def _cold_experiment(val, test, y_val, y_test, val_cal, test_cal):
+    cold_val = ((val["home_cold"] == 1) | (val["away_cold"] == 1)).to_numpy()
+    cold_test = ((test["home_cold"] == 1) | (test["away_cold"] == 1)).to_numpy()
+    if cold_val.sum() < 50 or cold_test.sum() < 50:
+        return None
+    factors = np.linspace(0.0, 1.0, 11)
+    losses = [
+        float(log_loss(y_val[cold_val], 0.5 + (val_cal[cold_val] - 0.5) * f))
+        for f in factors
+    ]
+    factor = float(factors[int(np.argmin(losses))])
+    adjusted = test_cal.copy()
+    adjusted[cold_test] = 0.5 + (adjusted[cold_test] - 0.5) * factor
+    return {
+        "cold_val": int(cold_val.sum()),
+        "cold_test": int(cold_test.sum()),
+        "shrink": round(factor, 2),
+        "cold_before": _score(y_test[cold_test], test_cal[cold_test]),
+        "cold_after": _score(y_test[cold_test], adjusted[cold_test]),
+        "test": _score(y_test, adjusted),
+        "delta_ci95": _bootstrap_delta(y_test, adjusted, test_cal),
+    }
+
+
 def _anomaly_features(frame, reference):
     """Recurring pre-game anomalies as 0/1 flags."""
     flags = pd.DataFrame(index=frame.index)
@@ -560,6 +584,9 @@ def _evaluate_frame(sport, frame):
     anomalies["with_lean"] = _lean_experiment(
         train, val, test, y_val, y_test, anom_val, anom_test
     )
+    cold = _cold_experiment(
+        val, test, y_val, y_test, calibrator.predict(val_raw), test_cal
+    )
 
     return {
         "sport": sport,
@@ -580,6 +607,7 @@ def _evaluate_frame(sport, frame):
         },
         "lean": lean,
         "anomalies": anomalies,
+        "cold": cold,
         "review": review,
     }
 
@@ -727,6 +755,68 @@ def evaluate_long_holdout(sport):
     return result
 
 
+def evaluate_soccer_draw_two_stage(binary_log_loss):
+    """Dedicated draw classifier, then home/away split among decisive games."""
+    frame = pd.read_csv(f"{DATA}/soccer.csv")
+    features = _features(frame)
+    y_draw = frame["target_result"].eq("D").astype(int).to_numpy()
+    y_home = frame["target_home_win"].to_numpy()
+    tr = np.arange(len(frame))[frame["split"].to_numpy() == "train"]
+    va = np.arange(len(frame))[frame["split"].to_numpy() == "val"]
+    te = np.arange(len(frame))[frame["split"].to_numpy() == "test"]
+
+    def best(candidates, x_train, y_train, x_val, y_val):
+        selected, model, loss_best = None, None, float("inf")
+        for name, candidate in candidates.items():
+            candidate.fit(x_train, y_train)
+            loss = float(log_loss(y_val, candidate.predict_proba(x_val)[:, 1]))
+            if loss < loss_best:
+                selected, model, loss_best = name, candidate, loss
+        return selected, model, loss_best
+
+    draw_name, draw_model, draw_loss = best(
+        _model_candidates(), frame.iloc[tr][features], y_draw[tr],
+        frame.iloc[va][features], y_draw[va],
+    )
+    home_name, home_model, home_loss = best(
+        _model_candidates(), frame.iloc[tr][features], y_home[tr],
+        frame.iloc[va][features], y_home[va],
+    )
+    draw_test = draw_model.predict_proba(frame.iloc[te][features])[:, 1]
+    home_val = home_model.predict_proba(frame.iloc[va][features])[:, 1]
+    home_test = home_model.predict_proba(frame.iloc[te][features])[:, 1]
+    home_cal = fit_calibrator(home_val, y_home[va], "platt")
+    home_test = home_cal.predict(home_test)
+
+    def combine(draw, home):
+        away = 1 - home
+        return np.column_stack([(1 - draw) * home, draw, (1 - draw) * away])
+
+    three_test = combine(draw_test, home_test)
+    y_three = frame.iloc[te]["target_result"].map({"H": 0, "D": 1, "A": 2}).to_numpy()
+    base = np.tile(np.bincount(y_three, minlength=3) / len(y_three), (len(y_three), 1))
+    binary_from = log_loss((y_three == 0).astype(int), _clip(three_test[:, 0]))
+    return {
+        "draw_model": draw_name,
+        "home_model": home_name,
+        "draw_validation_log_loss": round(draw_loss, 4),
+        "home_validation_log_loss": round(home_loss, 4),
+        "draw_test": {
+            "log_loss": round(float(log_loss(y_draw[te], _clip(draw_test))), 4),
+            "auc": round(float(roc_auc_score(y_draw[te], draw_test)), 4),
+            "mean": round(float(np.mean(draw_test)), 4),
+            "actual": round(float(np.mean(y_draw[te])), 4),
+        },
+        "three_way": _multiclass_score(y_three, three_test),
+        "base_rate": _multiclass_score(y_three, base),
+        "binary_from_three_way_log_loss": round(float(binary_from), 4),
+        "binary_existing_log_loss": binary_log_loss,
+        "confusion": pd.crosstab(
+            pd.Series(y_three, name="actual"), pd.Series(three_test.argmax(axis=1), name="predicted")
+        ).reindex(index=[0, 1, 2], columns=[0, 1, 2], fill_value=0).to_numpy().tolist(),
+    }
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     results = []
@@ -811,6 +901,31 @@ def main():
     ]
     with open(f"{OUT}/soccer_three_way.md", "w") as handle:
         handle.write("\n".join(three_lines) + "\n")
+
+    two_stage = evaluate_soccer_draw_two_stage(soccer_binary)
+    with open(f"{OUT}/soccer_draw_two_stage.json", "w") as handle:
+        json.dump(two_stage, handle, indent=2)
+    draw_lines = [
+        "# Soccer two-stage draw model",
+        "",
+        "A dedicated draw classifier is combined with the calibrated home-win model:",
+        "P(draw) = d, P(home) = (1-d)·p, P(away) = (1-d)·(1-p).",
+        "",
+        "| Variant | Log loss | Brier | Accuracy | Draw predicted | Draw actual | Draw AUC |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+        f"| three_way | {two_stage['three_way']['log_loss']} | {two_stage['three_way']['brier']} | "
+        f"{two_stage['three_way']['accuracy']} | {two_stage['draw_test']['mean']} | "
+        f"{two_stage['draw_test']['actual']} | {two_stage['draw_test']['auc']} |",
+        f"| base_rate | {two_stage['base_rate']['log_loss']} | {two_stage['base_rate']['brier']} | "
+        f"{two_stage['base_rate']['accuracy']} | - | - | 0.5 |",
+        "",
+        f"Draw model: {two_stage['draw_model']}; home model: {two_stage['home_model']}.",
+        f"Binary home-win log loss from the combination: "
+        f"{two_stage['binary_from_three_way_log_loss']} vs "
+        f"{two_stage['binary_existing_log_loss']} for the dedicated binary model.",
+    ]
+    with open(f"{OUT}/soccer_draw_two_stage.md", "w") as handle:
+        handle.write("\n".join(draw_lines) + "\n")
 
     lines = [
         "# sportsprd multisport v4 — calibrated experiment",
@@ -917,6 +1032,27 @@ def main():
             f"| {r['sport']} | {constrained['oof_slope']} | "
             f"{r['test_calibrated']['log_loss']} | {constrained['test']['log_loss']} | "
             f"{constrained['test']['calibration_slope']} |"
+        )
+    lines += [
+        "",
+        "## Cold-start shrinkage",
+        "",
+        "Cold events are those with a side that has fewer than five prior matches.",
+        "The calibrated probability is shrunk toward 0.5 by a factor tuned on",
+        "validation cold events.",
+        "",
+        "| Sport | Cold val | Cold test | Shrink | Cold LL before | Cold LL after | Overall Δ CI95 |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in results:
+        cold = r.get("cold")
+        if not cold:
+            continue
+        ci = cold["delta_ci95"]
+        lines.append(
+            f"| {r['sport']} | {cold['cold_val']} | {cold['cold_test']} | {cold['shrink']} | "
+            f"{cold['cold_before']['log_loss']} | {cold['cold_after']['log_loss']} | "
+            f"[{ci[0]}, {ci[1]}] |"
         )
     with open(f"{OUT}/multisport_gbm_results.md", "w") as handle:
         handle.write("\n".join(lines) + "\n")

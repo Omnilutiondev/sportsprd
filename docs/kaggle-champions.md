@@ -25,6 +25,10 @@ listed only when it cleared its pre-registered interval on the untouched test.
 - NFL depth charts and referee tendency (EXP-34).
 - Lean for volleyball and CS2; anomalies for volleyball and Dota 2.
 - Global slope rescaling: helps rugby/handball/tennis, hurts CS2/volleyball.
+- Cold-start priors, career features and shrinkage (EXP-41): validation prefers
+  v4, and the shrink factor chose no adjustment.
+- Two-stage soccer draw model (EXP-42): 1.0475 three-way vs 1.0126 softmax, and
+  a worse binary transfer.
 
 ## Build sports
 
