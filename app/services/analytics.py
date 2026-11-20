@@ -382,12 +382,6 @@ def data_quality(conn) -> dict:
         "ok" if repeats["repeat_groups"] == 0 else "warn",
         f"{repeats['repeat_groups']} upcoming fixture groups with more than one event",
     )
-    add(
-        "placeholder_events",
-        "ok" if repeats["placeholder_events"] == 0 else "warn",
-        f"{repeats['placeholder_events']} upcoming events still have TBD teams",
-    )
-
     models = conn.execute(
         "SELECT * FROM ("
         "  SELECT *, ROW_NUMBER() OVER (PARTITION BY sport, market ORDER BY trained_at DESC) AS rn"
